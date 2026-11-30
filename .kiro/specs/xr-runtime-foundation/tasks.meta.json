@@ -35,6 +35,18 @@
     "8.4 Write PBT for P11 — GLB reference-counted disposal": {
       "status": "passed",
       "lastRunTimestamp": 1796078427845
+    },
+    "15.1 Write PBT for P5 — Challenge single-emission invariant": {
+      "status": "passed",
+      "lastRunTimestamp": 1796079165434
+    },
+    "15.2 Write PBT for P6 — Non-target interaction isolation": {
+      "status": "passed",
+      "lastRunTimestamp": 1796079167235
+    },
+    "15.3 Write PBT for P7 — Challenge attempt recording completeness": {
+      "status": "passed",
+      "lastRunTimestamp": 1796079169251
     }
   },
   "executionHistory": {
@@ -359,6 +371,80 @@
         "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796078982179
+      }
+    ],
+    "14.1 Implement `ChallengeSystem` class": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079055790
+      },
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079115245
+      }
+    ],
+    "14.2 Write unit tests for `ChallengeSystem`": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079117463
+      },
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079179869
+      }
+    ],
+    "15.1 Write PBT for P5 — Challenge single-emission invariant": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079118165
+      },
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079180430
+      }
+    ],
+    "15.2 Write PBT for P6 — Non-target interaction isolation": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079119247
+      },
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079182211
+      }
+    ],
+    "15.3 Write PBT for P7 — Challenge attempt recording completeness": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079119970
+      },
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079184398
+      }
+    ],
+    "14. Implement `ChallengeSystem`": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079179936
+      }
+    ],
+    "15. Property-based tests for `ChallengeSystem` (P5–P7)": [
+      {
+        "executionId": "531d7a67-f285-4247-93a5-395f09c5ca2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079184430
       }
     ]
   }

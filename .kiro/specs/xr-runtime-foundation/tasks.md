@@ -152,8 +152,8 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 12: Interaction deduplication`
     - **Validates: Requirements 3.2, 3.4, 3.6**
 
-- [ ] 14. Implement `ChallengeSystem`
-  - [ ] 14.1 Implement `ChallengeSystem` class
+- [x] 14. Implement `ChallengeSystem`
+  - [x] 14.1 Implement `ChallengeSystem` class
     - Create `apps/xr-runtime/src/systems/ChallengeSystem.ts`
     - Internal state: `{ status: ChallengeState; targetId: string | null; emitted: boolean; attempts: ChallengeAttempt[] }`
     - `startChallenge(targetId)`: transition `idle → active` or `succeeded → active`; reset `emitted = false`; display prompt label; clear previous attempts list
@@ -161,7 +161,7 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - `requestHint()`: no-op unless `status === 'active'`; apply time-limited glow/particle cue to target entity, remove after configurable duration (default 2 s)
     - Export `ChallengeState`, `SuccessEvent`, `ChallengeAttempt` types from this module
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
-  - [ ] 14.2 Write unit tests for `ChallengeSystem`
+  - [x] 14.2 Write unit tests for `ChallengeSystem`
     - `startChallenge` transitions `idle → active`
     - `startChallenge` transitions `succeeded → active`
     - `requestHint` is a no-op outside `active` state (does not throw, does not apply cue)
@@ -169,18 +169,18 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - Non-target interaction records a `ChallengeAttempt` with correct `entityId` and timestamp
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7_
 
-- [ ] 15. Property-based tests for `ChallengeSystem` (P5–P7)
-  - [ ] 15.1 Write PBT for P5 — Challenge single-emission invariant
+- [x] 15. Property-based tests for `ChallengeSystem` (P5–P7)
+  - [x] 15.1 Write PBT for P5 — Challenge single-emission invariant
     - **Property 5: Challenge single-emission invariant**
     - Arbitrary target `entityId` + N (1–50) matching interactions → `SuccessEvent` count === 1 (never 0 on first, never >1 on subsequent)
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 5: Challenge single-emission invariant`
     - **Validates: Requirements 6.3, 6.4**
-  - [ ] 15.2 Write PBT for P6 — Non-target interaction isolation
+  - [x] 15.2 Write PBT for P6 — Non-target interaction isolation
     - **Property 6: Non-target interaction isolation**
     - Arbitrary target + N non-target `entityId`s with arbitrary interaction counts → `SuccessEvent` count === 0
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 6: Non-target interaction isolation`
     - **Validates: Requirements 6.5**
-  - [ ] 15.3 Write PBT for P7 — Challenge attempt recording completeness
+  - [x] 15.3 Write PBT for P7 — Challenge attempt recording completeness
     - **Property 7: Challenge attempt recording completeness**
     - Arbitrary N (0–50) non-target interactions → `attempts.length === N` after all interactions complete
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 7: Challenge attempt recording completeness`
