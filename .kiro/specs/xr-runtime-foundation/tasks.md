@@ -67,7 +67,7 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 13: Collision-safe entity ID assignment`
     - **Validates: Requirements 5.2, 5.4**
 
-- [ ] 6. Implement `GlbLoader`
+- [x] 6. Implement `GlbLoader`
   - Create `apps/xr-runtime/src/GlbLoader.ts`
   - Maintain `cache: Map<resolvedUrl, { gltf: GLTF; refCount: number }>` and `inflight: Map<resolvedUrl, Promise<GLTF>>`
   - `load(relativeUrl)`: resolve URL against `import.meta.env.VITE_ASSET_BASE_URL`; check cache (return new instance); check inflight (await existing promise, return new instance); else store new fetch promise in inflight before awaiting; on success move to cache, remove from inflight, return instance with opaque `instanceId: symbol`; on error remove from inflight, return `LoadError { url, reason }` without touching the scene
@@ -75,8 +75,8 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
   - Expose `loading: boolean` — true from start of `load()` call until asset is added to scene or error returned
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
 
-- [ ] 7. Unit tests for `GlbLoader`
-  - [ ] 7.1 Write unit tests for `GlbLoader`
+- [x] 7. Unit tests for `GlbLoader`
+  - [x] 7.1 Write unit tests for `GlbLoader`
     - `loading` is `true` during fetch and `false` after completion
     - Returns `LoadError` and leaves scene unchanged when fetch fails
     - Returns `LoadError` and leaves scene unchanged when `GLTFLoader.loadAsync` rejects
@@ -84,29 +84,29 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - Calling `load` twice for the same URL while the first is in-flight results in a single network request
     - _Requirements: 4.1, 4.3, 4.4, 4.6, 4.7_
 
-- [ ] 8. Property-based tests for `GlbLoader` (P8–P11)
-  - [ ] 8.1 Write PBT for P8 — GLB cache hit / no duplicate fetches
+- [x] 8. Property-based tests for `GlbLoader` (P8–P11)
+  - [x] 8.1 Write PBT for P8 — GLB cache hit / no duplicate fetches
     - **Property 8: GLB cache hit — no duplicate network requests**
     - Arbitrary URL + N (2–20) concurrent `load` calls → fetch mock called exactly once, including concurrent pre-completion requests
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 8: GLB cache hit — no duplicate network requests`
     - **Validates: Requirements 4.7**
-  - [ ] 8.2 Write PBT for P9 — GLB instance independence
+  - [x] 8.2 Write PBT for P9 — GLB instance independence
     - **Property 9: GLB instance independence**
     - Arbitrary URL + N (2–10) `load` calls → all returned `Object3D` instances are distinct object references
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 9: GLB instance independence`
     - **Validates: Requirements 4.2**
-  - [ ] 8.3 Write PBT for P10 — GLB load error leaves scene unchanged
+  - [x] 8.3 Write PBT for P10 — GLB load error leaves scene unchanged
     - **Property 10: GLB load error leaves scene unchanged**
     - Any URL whose mock rejects → `scene.children.length` after failed load equals `scene.children.length` before
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 10: GLB load error leaves scene unchanged`
     - **Validates: Requirements 4.4**
-  - [ ] 8.4 Write PBT for P11 — GLB reference-counted disposal
+  - [x] 8.4 Write PBT for P11 — GLB reference-counted disposal
     - **Property 11: GLB reference-counted disposal**
     - Arbitrary N (1–10) instances from same URL → shared GLTF resource not disposed after first N−1 disposals; disposed after Nth
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 11: GLB reference-counted disposal`
     - **Validates: Requirements 4.5**
 
-- [ ] 9. Checkpoint — Ensure all tests pass
+- [x] 9. Checkpoint — Ensure all tests pass
   - Run `vitest --run` from the workspace root; all `EntityRegistry` and `GlbLoader` unit and property-based tests must pass. Ask the user if any test failures need clarification before continuing.
 
 - [ ] 10. Implement `EntityIdTag` ECS component

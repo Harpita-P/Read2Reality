@@ -19,6 +19,22 @@
     "5.2 Write PBT for P2 — Entity ID slug-derivation determinism": {
       "status": "passed",
       "lastRunTimestamp": 1796078013377
+    },
+    "8.1 Write PBT for P8 — GLB cache hit / no duplicate fetches": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078426392
+    },
+    "8.2 Write PBT for P9 — GLB instance independence": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078426650
+    },
+    "8.3 Write PBT for P10 — GLB load error leaves scene unchanged": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078427559
+    },
+    "8.4 Write PBT for P11 — GLB reference-counted disposal": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078427845
     }
   },
   "executionHistory": {
@@ -152,6 +168,104 @@
         "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796078028606
+      }
+    ],
+    "6. Implement `GlbLoader`": [
+      {
+        "executionId": "1f080420-4817-4040-a18b-fe11fe45a0c1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078142408
+      },
+      {
+        "executionId": "1f080420-4817-4040-a18b-fe11fe45a0c1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078198057
+      }
+    ],
+    "7.1 Write unit tests for `GlbLoader`": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078292900
+      },
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078370431
+      }
+    ],
+    "7. Unit tests for `GlbLoader`": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078370489
+      }
+    ],
+    "8.1 Write PBT for P8 — GLB cache hit / no duplicate fetches": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078371176
+      },
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078435253
+      }
+    ],
+    "8.2 Write PBT for P9 — GLB instance independence": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078373292
+      },
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078436947
+      }
+    ],
+    "8.3 Write PBT for P10 — GLB load error leaves scene unchanged": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078374015
+      },
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078438591
+      }
+    ],
+    "8.4 Write PBT for P11 — GLB reference-counted disposal": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078374550
+      },
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078440672
+      }
+    ],
+    "8. Property-based tests for `GlbLoader` (P8–P11)": [
+      {
+        "executionId": "51fe35fb-9138-4d22-8858-70c0ee747bd0",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078440699
+      }
+    ],
+    "9. Checkpoint — Ensure all tests pass": [
+      {
+        "executionId": "eeeb41f1-9f33-499a-b6ef-96564f95f917",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078481327
+      },
+      {
+        "executionId": "eeeb41f1-9f33-499a-b6ef-96564f95f917",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078522123
       }
     ]
   }
