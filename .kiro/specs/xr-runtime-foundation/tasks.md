@@ -22,7 +22,7 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
   - Add a top-level catch on `World.create` that renders a human-readable error element
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.3_
 
-- [ ] 3. Implement `EntityRegistry`
+- [x] 3. Implement `EntityRegistry`
   - Create `apps/xr-runtime/src/EntityRegistry.ts`
   - Maintain `activationRecord: Map<originalSlug, assignedId>` (permanent) and `activeKeys: Set<string>` (live)
   - Implement `resolve(slug)`: sanitize to lowercase kebab-case; look up in `activationRecord` first (return existing ID if found); derive candidate from canonical key; if candidate is taken in `activeKeys` by a different original slug, append `-2`, `-3`, … until free; store in `activationRecord` and `activeKeys`; return assigned ID
@@ -31,8 +31,8 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
   - Implement `activeIds()`: return `ReadonlySet<string>` derived from `activeKeys`
   - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 4. Unit tests for `EntityRegistry`
-  - [ ] 4.1 Write unit tests for `EntityRegistry`
+- [x] 4. Unit tests for `EntityRegistry`
+  - [x] 4.1 Write unit tests for `EntityRegistry`
     - `resolve` returns a non-empty string for any slug
     - `resolve` returns the same value on repeated calls with the same slug
     - `deactivate` + `activate` round-trip preserves the assigned ID
@@ -40,28 +40,28 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - Two simultaneously active objects with distinct slugs that sanitize identically receive distinct IDs (the second gets `-2`)
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.5_
 
-- [ ] 5. Property-based tests for `EntityRegistry` (P1–P4, P13)
-  - [ ] 5.1 Write PBT for P1 — Entity ID uniqueness invariant
+- [x] 5. Property-based tests for `EntityRegistry` (P1–P4, P13)
+  - [x] 5.1 Write PBT for P1 — Entity ID uniqueness invariant
     - **Property 1: Entity ID uniqueness invariant**
     - Arbitrary arrays of distinct slugs → `new Set(resolvedIds).size === slugs.length`
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 1: Entity ID uniqueness invariant`
     - **Validates: Requirements 5.2**
-  - [ ] 5.2 Write PBT for P2 — Entity ID slug-derivation determinism
+  - [x] 5.2 Write PBT for P2 — Entity ID slug-derivation determinism
     - **Property 2: Entity ID slug-derivation determinism**
     - Arbitrary slug string → `resolve(slug) === resolve(slug)` on N repeated calls
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 2: Entity ID slug-derivation determinism`
     - **Validates: Requirements 5.4**
-  - [ ] 5.3 Write PBT for P3 — Entity ID stability round-trip
+  - [x] 5.3 Write PBT for P3 — Entity ID stability round-trip
     - **Property 3: Entity ID stability round-trip**
     - Arbitrary slug → `resolve(slug)` before equals `resolve(slug)` after `deactivate` + `activate` cycle
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 3: Entity ID stability round-trip`
     - **Validates: Requirements 5.3**
-  - [ ] 5.4 Write PBT for P4 — Entity ID render-frame idempotence
+  - [x] 5.4 Write PBT for P4 — Entity ID render-frame idempotence
     - **Property 4: Entity ID render-frame idempotence**
     - Arbitrary slug + N (1–500): `entityId` returned by `resolve` is unchanged after N simulated no-op frame ticks
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 4: Entity ID render-frame idempotence`
     - **Validates: Requirements 5.5**
-  - [ ] 5.5 Write PBT for P13 — Collision-safe entity ID assignment
+  - [x] 5.5 Write PBT for P13 — Collision-safe entity ID assignment
     - **Property 13: Collision-safe entity ID assignment**
     - Arbitrary pairs of distinct slugs that sanitize to the same kebab-case key → assigned IDs are distinct when both simultaneously active; re-activating the first slug after deactivation returns the original base key (no suffix change)
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 13: Collision-safe entity ID assignment`

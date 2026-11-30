@@ -1,5 +1,26 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "5.1 Write PBT for P1 — Entity ID uniqueness invariant": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078009620
+    },
+    "5.3 Write PBT for P3 — Entity ID stability round-trip": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078010519
+    },
+    "5.4 Write PBT for P4 — Entity ID render-frame idempotence": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078010872
+    },
+    "5.5 Write PBT for P13 — Collision-safe entity ID assignment": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078011531
+    },
+    "5.2 Write PBT for P2 — Entity ID slug-derivation determinism": {
+      "status": "passed",
+      "lastRunTimestamp": 1796078013377
+    }
+  },
   "executionHistory": {
     "1. Scaffold monorepo and `packages/shared` types": [
       {
@@ -23,6 +44,114 @@
         "executionId": "cb69e77d-5d03-4029-a407-ccd7a2003f32",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796076303363
+      }
+    ],
+    "3. Implement `EntityRegistry`": [
+      {
+        "executionId": "baa4ecb2-0ec8-4613-95d0-052c204b234d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077107142
+      },
+      {
+        "executionId": "baa4ecb2-0ec8-4613-95d0-052c204b234d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077161543
+      },
+      {
+        "executionId": "f0b5b1b0-e8cd-4b3e-850b-cd801e05c69a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077850840
+      },
+      {
+        "executionId": "f0b5b1b0-e8cd-4b3e-850b-cd801e05c69a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077852585
+      }
+    ],
+    "4.1 Write unit tests for `EntityRegistry`": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077896941
+      },
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077947980
+      }
+    ],
+    "4. Unit tests for `EntityRegistry`": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077948053
+      }
+    ],
+    "5.1 Write PBT for P1 — Entity ID uniqueness invariant": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077948585
+      },
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078021821
+      }
+    ],
+    "5.2 Write PBT for P2 — Entity ID slug-derivation determinism": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077951316
+      },
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078023417
+      }
+    ],
+    "5.3 Write PBT for P3 — Entity ID stability round-trip": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077951694
+      },
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078025093
+      }
+    ],
+    "5.4 Write PBT for P4 — Entity ID render-frame idempotence": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077952236
+      },
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078026804
+      }
+    ],
+    "5.5 Write PBT for P13 — Collision-safe entity ID assignment": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796077952921
+      },
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078028539
+      }
+    ],
+    "5. Property-based tests for `EntityRegistry` (P1–P4, P13)": [
+      {
+        "executionId": "ed0b7e69-4828-470d-be49-3f6294420fc1",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078028606
       }
     ]
   }
