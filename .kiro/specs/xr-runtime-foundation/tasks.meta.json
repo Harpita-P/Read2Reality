@@ -310,6 +310,56 @@
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796078685011
       }
+    ],
+    "12.1 Implement `InteractionSystem` class": [
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078769971
+      },
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078911895
+      }
+    ],
+    "12.2 Write unit tests for `InteractionSystem`": [
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078913986
+      },
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078982029
+      }
+    ],
+    "13.1 Write PBT for P12 — Interaction deduplication": [
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078914580
+      },
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078982137
+      }
+    ],
+    "12. Implement `InteractionSystem`": [
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078982098
+      }
+    ],
+    "13. Property-based test for `InteractionSystem` (P12)": [
+      {
+        "executionId": "a89fdf96-d73b-4a70-862f-0674214dd86a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078982179
+      }
     ]
   }
 }

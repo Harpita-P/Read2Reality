@@ -127,8 +127,8 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - No warning when fps stays at or above 36
     - _Requirements: 2.5_
 
-- [ ] 12. Implement `InteractionSystem`
-  - [ ] 12.1 Implement `InteractionSystem` class
+- [x] 12. Implement `InteractionSystem`
+  - [x] 12.1 Implement `InteractionSystem` class
     - Create `apps/xr-runtime/src/systems/InteractionSystem.ts`
     - Define ECS query `poked` requiring `[Transform, PokeInteractable, Pressed]` and `grabbed` requiring `[Transform, OneHandGrabbable]`
     - In `init()` subscribe `poked.qualify` → read `EntityIdTag.value`, emit `world.emit('interaction', { entityId, type: 'poke' })` (gated by `trackingLost` flag)
@@ -136,7 +136,7 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - Register a `world.onXRFrame` callback: check joint pose availability; set module-level `trackingLost = true` when poses absent; set `trackingLost = false` and log "tracking restored" when poses return; log "tracking lost" on transition to lost
     - On `hand-tracking` feature unavailable: catch the missing feature error, `console.warn`, set `handTrackingEnabled = false`, skip all interaction setup
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 8.3, 8.4_
-  - [ ] 12.2 Write unit tests for `InteractionSystem`
+  - [x] 12.2 Write unit tests for `InteractionSystem`
     - `qualify` subscription fires exactly once when `Pressed` tag is first applied to a poke entity
     - `qualify` subscription fires exactly once at grab start for a grab entity
     - Interaction events are suppressed while `trackingLost` is true
@@ -144,8 +144,8 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - `console.warn` and `handTrackingEnabled = false` when hand-tracking feature is unavailable
     - _Requirements: 3.2, 3.4, 3.5, 3.6, 8.3, 8.4_
 
-- [ ] 13. Property-based test for `InteractionSystem` (P12)
-  - [ ] 13.1 Write PBT for P12 — Interaction deduplication
+- [x] 13. Property-based test for `InteractionSystem` (P12)
+  - [x] 13.1 Write PBT for P12 — Interaction deduplication
     - **Property 12: Interaction deduplication**
     - Arbitrary entity + N (1–50) simulated frame ticks with `Pressed` tag held → exactly 1 `interaction` event of type `poke` emitted total
     - Repeat with continuous grab: N frames with `OneHandGrabbable` component present → exactly 1 `interaction` event of type `grab`
