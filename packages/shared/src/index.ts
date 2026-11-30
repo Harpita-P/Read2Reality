@@ -1,0 +1,31 @@
+// Shared across all packages. No runtime dependencies.
+
+export interface SceneGraph {
+  entities: SceneEntity[];
+}
+
+export interface SceneEntity {
+  slug: string;           // stable semantic identifier → entityId
+  label: string;          // human-readable display name
+  assetUrl: string;       // relative URL resolved against VITE_ASSET_BASE_URL
+  interactionType: 'poke' | 'grab';
+  position: Vector3Like;
+  rotation: EulerLike;
+  scale: number;
+}
+
+export interface SessionState {
+  sessionId: string;
+  bookId: string;
+  pageIndex: number;
+  startedAt: string;      // ISO 8601
+}
+
+export interface VocabularyEntry {
+  slug: string;
+  label: string;
+  seenAt: string[];       // ISO 8601 timestamps
+}
+
+export type Vector3Like = { x: number; y: number; z: number };
+export type EulerLike   = { x: number; y: number; z: number; order?: string };

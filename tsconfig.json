@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "composite": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "strict": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "paths": {
+      "@wonderpages/shared": ["./packages/shared/src/index.ts"],
+      "@wonderpages/generation-engine": ["./packages/generation-engine/src/index.ts"],
+      "@wonderpages/xr-behaviors": ["./packages/xr-behaviors/src/index.ts"],
+      "@wonderpages/backend": ["./services/backend/src/index.ts"]
+    }
+  },
+  "references": [
+    { "path": "./packages/shared" },
+    { "path": "./packages/generation-engine" },
+    { "path": "./packages/xr-behaviors" },
+    { "path": "./services/backend" },
+    { "path": "./apps/xr-runtime" }
+  ],
+  "files": []
+}
