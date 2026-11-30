@@ -4,13 +4,13 @@
 
 The `xr-runtime-foundation` milestone delivers the minimum viable IWSDK ECS application for WonderPages XR. It establishes the TypeScript monorepo, boots a WebXR AR session on Meta Quest 3S, integrates IWSDK hand-tracking interactions, provides a GLB loader with shared resource caching and reference-counted disposal, assigns stable slug-derived entity IDs to every interactive object, and runs a single object-identification challenge mechanic. Everything else — OCR, Meshy asset generation, speech, Supabase, the companion app, and agent orchestration — is deferred.
 
-The design is built on IWSDK v0.5.3, which uses the **elics** Entity Component System on top of Three.js. All application behaviour lives in ECS Systems. There is no React in `apps/xr-runtime`.
+The design is built on IWSDK v1.1.0, which uses the **elics** Entity Component System on top of Three.js. All application behaviour lives in ECS Systems. There is no React in `apps/xr-runtime`.
 
 **Key design decisions:**
 
 | Decision | Choice | Rationale |
 |---|---|---|
-| XR framework | IWSDK v0.5.3 ECS | Official Meta WebXR SDK; built-in hand tracking, grabbing, and IWER emulation |
+| XR framework | IWSDK v1.1.0 ECS | Official Meta WebXR SDK; built-in hand tracking, grabbing, and IWER emulation |
 | State management | ECS tags + typed System queries | Idiomatic IWSDK; avoids custom event buses |
 | GLB caching | URL-keyed `Map<string, GLTF>` with reference counts | Prevents duplicate network requests; safe multi-instance disposal |
 | Entity IDs | Stable slugs (e.g. `"dragon"`) | Session-stable, human-readable, decoupled from backend asset-cache keys |
@@ -32,8 +32,7 @@ graph TD
     F[GlbLoader<br/>standalone module] --> B
     G[EntityRegistry<br/>slug → entityId map] --> C
     G --> D
-    H[iwsdk.config.json<br/>handTracking + grabbing] --> B
-    I[virtual:iwsdk-project<br/>projectOptions] --> A
+    H[WorldOptions<br/>sessionMode + handTracking + grabbing] --> A
 ```
 
 **Layers:**
@@ -47,42 +46,58 @@ graph TD
 
 ## Components and Interfaces
 
-### `iwsdk.config.json`
+### `WorldOptions` — XR session configuration
 
-```json
-{
-  "$schema": "./node_modules/@iwsdk/core/dist/schemas/iwsdk-project.v1.schema.json",
-  "version": "iwsdk.project.v1",
-  "scene": "./public/scenes/main.iwsdk.scene.json",
-  "world": {
-    "xr": {
-      "mode": "ar",
-      "features": {
-        "handTracking": true
-      }
+> **v1.1.0 note:** `@iwsdk/core` v1.1.0 removed the `iwsdk.config.json` file and the
+> `virtual:iwsdk-project` virtual module. XR session mode and features are now passed
+> directly as a `WorldOptions` object to `World.create()`. The design intent is unchanged:
+> AR mode, hand tracking, and grabbing are configured in one place and not duplicated.
+
+```ts
+// Passed as the second argument to World.create()
+const worldOptions = {
+  xr: {
+    sessionMode: SessionMode.ImmersiveAR,      // immersive-ar
+    referenceSpace: ReferenceSpaceType.LocalFloor,
+    features: {
+      handTracking: true,
     },
-    "features": {
-      "grabbing": true
-    }
-  }
-}
+    offer: 'once',   // present the Enter AR button once on load
+  },
+  features: {
+    grabbing: true,
+  },
+};
 ```
 
-This is the single source of truth for the WebXR session mode, hand-tracking opt-in, and grabbing enablement. No code duplicates these flags.
+This object is the single source of truth for the WebXR session mode, hand-tracking opt-in,
+and grabbing enablement. No other code duplicates these flags.
+
+> **Known UI quirk (Quest 3S, v1.1.0):** The IWSDK-rendered entry button displays "Enter VR"
+> regardless of session mode. This is a cosmetic label issue in the SDK and does not affect
+> the actual session type, which is confirmed as `immersive-ar` with passthrough active.
 
 ---
 
 ### `index.ts` — World bootstrap
 
 ```ts
-import { World } from '@iwsdk/core';
-import projectOptions from 'virtual:iwsdk-project';
+// @iwsdk/core v1.1.0 — WorldOptions replaces virtual:iwsdk-project
+import { World, SessionMode, ReferenceSpaceType } from '@iwsdk/core';
 import { InteractionSystem } from './systems/InteractionSystem';
 import { ChallengeSystem } from './systems/ChallengeSystem';
 import { PerformanceSystem } from './systems/PerformanceSystem';
 
 const container = document.getElementById('app')!;
-const world = await World.create(container, projectOptions);
+const world = await World.create(container, {
+  xr: {
+    sessionMode: SessionMode.ImmersiveAR,
+    referenceSpace: ReferenceSpaceType.LocalFloor,
+    features: { handTracking: true },
+    offer: 'once',
+  },
+  features: { grabbing: true },
+});
 
 world.registerSystem(InteractionSystem, { priority: 0 });
 world.registerSystem(ChallengeSystem,   { priority: 1 });

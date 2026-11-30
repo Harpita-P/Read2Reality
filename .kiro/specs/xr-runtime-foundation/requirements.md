@@ -6,14 +6,14 @@ The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime 
 
 ## Glossary
 
-- **XR_Runtime**: The `apps/xr-runtime` IWSDK ECS application that runs on Meta Quest 3S. It is initialized via `World.create(container, projectOptions)` from `@iwsdk/core` and uses ECS Systems for all application behaviour. React is not used in this app.
+- **XR_Runtime**: The `apps/xr-runtime` IWSDK ECS application that runs on Meta Quest 3S. It is initialized via `World.create(container, worldOptions)` from `@iwsdk/core`, where `worldOptions` is a `WorldOptions` object passed directly (no config file) and uses ECS Systems for all application behaviour. React is not used in this app.
 - **Scene**: The Three.js scene graph managed by the IWSDK World, rendered in immersive AR passthrough mode.
 - **Interactive_Object**: A Three.js object that carries a semantic entity ID and participates in IWSDK-driven hand interaction via `PokeInteractable`, `OneHandGrabbable`, or equivalent IWSDK components.
 - **Entity_ID**: A unique, stable `string` identifier (`entityId`) attached to every Interactive_Object. Derived from a stable semantic identifier for the logical entity (such as a canonical label or slug) so it is consistent across sessions referencing the same entity.
 - **GLB_Loader**: The module within XR_Runtime responsible for fetching, parsing, caching, instancing, and disposing of `.glb` model files at runtime.
 - **IWSDK_Input_System**: The built-in IWSDK input subsystem that reads hand joint poses from the Meta Quest 3S, manages `PokeInteractable` and `OneHandGrabbable` interactions, and applies `Hovered` and `Pressed` ECS tags to entities.
 - **PokeInteractable**: An IWSDK ECS component added to an entity to enable touch/poke interactions. The IWSDK_Input_System applies transient `Hovered` and `Pressed` ECS tags when interaction occurs.
-- **OneHandGrabbable**: An IWSDK ECS component added to an entity to enable one-handed grab interactions. Grabbing is enabled globally via `iwsdk.config.json`.
+- **OneHandGrabbable**: An IWSDK ECS component added to an entity to enable one-handed grab interactions. Grabbing is enabled globally via the `features.grabbing` field in `WorldOptions` passed to `World.create()`.
 - **IWER**: The IWSDK built-in desktop XR emulator that allows developers to test WebXR interactions without a physical headset.
 - **Challenge**: A single round of the object-identification mechanic — a target Entity_ID is active and the child must touch or grab the matching Interactive_Object.
 - **Challenge_Attempt**: An internally recorded event capturing the Entity_ID of the Interactive_Object the child interacted with and the timestamp, used for future progress analytics without being surfaced to the child.
@@ -43,7 +43,7 @@ The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime 
 
 #### Acceptance Criteria
 
-1. THE XR_Runtime SHALL be initialized using `World.create(container, projectOptions)` from `@iwsdk/core`, where `projectOptions` is exported from `virtual:iwsdk-project` via the IWSDK Vite build configuration. The project SHALL be scaffolded with `npm create @iwsdk@latest` selecting the TypeScript, AR experience type, hand tracking enabled, and grabbing enabled options.
+1. THE XR_Runtime SHALL be initialized using `World.create(container, worldOptions)` from `@iwsdk/core`, where `worldOptions` is a `WorldOptions` object passed directly to `World.create()`. The Vite dev plugin (`@iwsdk/vite-plugin-dev`) handles HTTPS and IWER emulation; there is no `iwsdk.config.json` or `virtual:iwsdk-project` virtual module in `@iwsdk/core` v1.1.0.
 2. WHEN the XR_Runtime is opened in the Meta Quest 3S browser, THE XR_Runtime SHALL request an `immersive-ar` WebXR session with the `local-floor` reference space.
 3. WHILE an immersive AR session is active, THE XR_Runtime SHALL render the Three.js Scene with a transparent background so the physical environment remains visible through passthrough. THE XR_Runtime SHALL NOT clear the framebuffer with an opaque colour.
 4. WHEN the device does not support `immersive-ar`, THE XR_Runtime SHALL display a human-readable error message indicating that a Meta Quest 3S is required, without crashing or showing a blank screen.
@@ -57,9 +57,9 @@ The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime 
 
 #### Acceptance Criteria
 
-1. THE XR_Runtime SHALL enable hand tracking in `iwsdk.config.json` via `world.xr.features.handTracking: true`. THE IWSDK_Input_System SHALL read joint poses for both hands each frame.
+1. THE XR_Runtime SHALL enable hand tracking via `xr.features.handTracking: true` in the `WorldOptions` passed to `World.create()`. THE IWSDK_Input_System SHALL read joint poses for both hands each frame.
 2. WHEN an Interactive_Object requires touch interaction, THE XR_Runtime SHALL add a `PokeInteractable` component to that entity. THE IWSDK_Input_System SHALL apply the `Pressed` ECS tag when the entity is poked, and application ECS Systems SHALL observe the `Pressed` tag to detect the interaction.
-3. WHEN an Interactive_Object requires grab interaction, THE XR_Runtime SHALL add a `OneHandGrabbable` component to that entity. Grabbing SHALL be enabled globally in `iwsdk.config.json`. The IWSDK grabbing system (registered at ECS priority −3) SHALL handle the interaction lifecycle.
+3. WHEN an Interactive_Object requires grab interaction, THE XR_Runtime SHALL add a `OneHandGrabbable` component to that entity. Grabbing SHALL be enabled globally via `features.grabbing: true` in `WorldOptions`. The IWSDK grabbing system (registered at ECS priority −3) SHALL handle the interaction lifecycle.
 4. WHEN the IWSDK_Input_System applies a `Pressed` ECS tag or fires a grab lifecycle event on an Interactive_Object, THE XR_Runtime SHALL identify the interaction using the entity's Entity_ID and the interaction type (`poke` or `grab`).
 5. IF the `hand-tracking` WebXR feature is unavailable, THEN THE XR_Runtime SHALL log a warning to the browser console and disable all hand-interaction functionality without crashing the XR_Runtime.
 6. WHILE hand tracking is active, THE IWSDK_Input_System SHALL apply `Pressed` tags transiently — the tag is present only while contact is active — so the tag may persist for multiple frames during a single continuous contact. IWSDK provides `qualify` and `disqualify` subscription callbacks on ECS queries; THE XR_Runtime SHALL use `qualify` subscriptions (not per-frame iteration) to detect interactions, ensuring at most one `interaction` event is emitted per continuous contact regardless of contact duration.

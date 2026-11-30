@@ -12,6 +12,18 @@
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796074484172
       }
+    ],
+    "2. Bootstrap IWSDK world and XR application shell": [
+      {
+        "executionId": "cb69e77d-5d03-4029-a407-ccd7a2003f32",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796074856869
+      },
+      {
+        "executionId": "cb69e77d-5d03-4029-a407-ccd7a2003f32",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796076303363
+      }
     ]
   }
 }

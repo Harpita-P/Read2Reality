@@ -14,10 +14,10 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
   - Create `docs/hackathon/kiro-usage-log.md` with the four sections: IDE, CLI V3, Crew, MCP; add an entry recording this spec authoring session
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.1, 7.2_
 
-- [ ] 2. Bootstrap IWSDK world and XR application shell
-  - Scaffold `apps/xr-runtime` with `npm create @iwsdk@latest` (TypeScript, AR, hand tracking, grabbing), producing `iwsdk.config.json`, `vite.config.ts`, and the IWSDK Vite plugin wiring
-  - Verify `iwsdk.config.json` sets `world.xr.mode: "ar"`, `world.xr.features.handTracking: true`, and `world.features.grabbing: true`
-  - Write `apps/xr-runtime/src/index.ts`: check `navigator.xr?.isSessionSupported('immersive-ar')`; on false/absent render `<div id="xr-error">` and exit; on true call `World.create(container, projectOptions)` and register `InteractionSystem` (priority 0), `ChallengeSystem` (priority 1), `PerformanceSystem` (priority 2)
+- [x] 2. Bootstrap IWSDK world and XR application shell
+  - Install `@iwsdk/core` v1.1.0 and `@iwsdk/vite-plugin-dev` into `apps/xr-runtime`; configure `vite.config.ts` with the `iwsdkDev` plugin (HTTPS + IWER emulation). Note: `iwsdk.config.json` and `virtual:iwsdk-project` do not exist in v1.1.0.
+  - Configure XR mode and features via `WorldOptions` passed directly to `World.create()`: `sessionMode: SessionMode.ImmersiveAR`, `referenceSpace: ReferenceSpaceType.LocalFloor`, `xr.features.handTracking: true`, `features.grabbing: true`
+  - Write `apps/xr-runtime/src/index.ts`: check `navigator.xr?.isSessionSupported('immersive-ar')`; on false/absent render `<div id="xr-error">` and exit; on true call `World.create(container, worldOptions)` and register `InteractionSystem` (priority 0), `ChallengeSystem` (priority 1), `PerformanceSystem` (priority 2)
   - Set renderer `background` to `null` and ensure no opaque framebuffer clear so passthrough is visible
   - Add a top-level catch on `World.create` that renders a human-readable error element
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.3_

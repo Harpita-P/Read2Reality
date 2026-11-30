@@ -6,7 +6,8 @@
     "declarationMap": true,
     "outDir": "./dist",
     "rootDir": "./src",
-    "noEmit": false
+    "noEmit": false,
+    "types": ["vite/client"]
   },
   "include": ["src/**/*"],
   "references": [

@@ -9,3 +9,4 @@ coverage/
 *.tsbuildinfo
 *.pem
 *.key
+.iwsdk/
