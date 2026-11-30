@@ -267,6 +267,49 @@
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796078522123
       }
+    ],
+    "10. Implement `EntityIdTag` ECS component": [
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078586397
+      },
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078625251
+      }
+    ],
+    "11.1 Implement `PerformanceSystem` class": [
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078586467
+      },
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078625730
+      }
+    ],
+    "11.2 Write unit tests for `PerformanceSystem`": [
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078627501
+      },
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078684961
+      }
+    ],
+    "11. Implement `PerformanceSystem`": [
+      {
+        "executionId": "863611ad-a520-4366-9e0e-0df0e59a4639",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796078685011
+      }
     ]
   }
 }

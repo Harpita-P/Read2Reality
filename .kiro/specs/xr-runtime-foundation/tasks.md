@@ -109,19 +109,19 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
 - [x] 9. Checkpoint — Ensure all tests pass
   - Run `vitest --run` from the workspace root; all `EntityRegistry` and `GlbLoader` unit and property-based tests must pass. Ask the user if any test failures need clarification before continuing.
 
-- [ ] 10. Implement `EntityIdTag` ECS component
+- [x] 10. Implement `EntityIdTag` ECS component
   - Create `apps/xr-runtime/src/components/EntityIdTag.ts`
   - Use `createComponent({ value: Types.String })` from `@iwsdk/core`
   - Export the component for use by `InteractionSystem`, `ChallengeSystem`, and the bootstrap
   - _Requirements: 5.1_
 
-- [ ] 11. Implement `PerformanceSystem`
-  - [ ] 11.1 Implement `PerformanceSystem` class
+- [x] 11. Implement `PerformanceSystem`
+  - [x] 11.1 Implement `PerformanceSystem` class
     - Create `apps/xr-runtime/src/systems/PerformanceSystem.ts`
     - Extend `createSystem({})` with no queries
     - In `update(delta, _time)`: compute `fps = 1 / delta` (delta is seconds per IWSDK convention); track `slowFrameStart: number | null`; if `fps < 36` start or continue the slow-frame window; `console.warn` once after 200 ms sustained sub-36-fps wall-clock time, then reset `slowFrameStart` to avoid flooding
     - _Requirements: 2.5_
-  - [ ] 11.2 Write unit tests for `PerformanceSystem`
+  - [x] 11.2 Write unit tests for `PerformanceSystem`
     - `console.warn` fires only after 200 ms of sub-36-fps frames, not before
     - `console.warn` fires at most once per drop event (resets after firing)
     - No warning when fps stays at or above 36
