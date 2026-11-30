@@ -19,6 +19,11 @@ export default defineConfig({
       https: true,
     }),
   ],
+  build: {
+    // src/index.ts uses top-level await. Quest Browser is a current Chromium,
+    // so there is no need to down-level to Vite's default (chrome87) target.
+    target: 'esnext',
+  },
   server: {
     host: '0.0.0.0', // Expose on LAN so Quest Browser can reach it
     port: 5173,

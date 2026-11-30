@@ -210,12 +210,22 @@ export function createChallengeController(
   };
 }
 
+let injectedPresenter: ChallengePresenter | undefined;
+
+/**
+ * Supplies the presenter used by the next `ChallengeSystem.init()`. Call before
+ * `world.registerSystem(ChallengeSystem)`. Pass `undefined` to restore the default.
+ */
+export function setChallengePresenter(presenter: ChallengePresenter | undefined): void {
+  injectedPresenter = presenter;
+}
+
 export class ChallengeSystem extends createSystem({}) {
   /** Available after `init()`; used by task 16 wiring. */
   controller!: ChallengeController;
 
   init(): void {
-    this.controller = createChallengeController();
+    this.controller = createChallengeController({ presenter: injectedPresenter });
   }
 
   startChallenge(targetId: string, label?: string): void {

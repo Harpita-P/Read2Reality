@@ -186,13 +186,13 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - 100+ iterations; tag `// Feature: xr-runtime-foundation, Property 7: Challenge attempt recording completeness`
     - **Validates: Requirements 6.6**
 
-- [ ] 16. Wire systems, registry, and loader into the XR application
-  - [ ] 16.1 Implement scene wiring in `index.ts`
+- [x] 16. Wire systems, registry, and loader into the XR application
+  - [x] 16.1 Implement scene wiring in `index.ts`
     - In `apps/xr-runtime/src/index.ts`, import and instantiate `EntityRegistry` as a module-level singleton
     - For each `SceneEntity` received (use a hard-coded test scene for this milestone): call `EntityRegistry.resolve(entity.slug)` to obtain `entityId`; call `GlbLoader.load(entity.assetUrl)` to get a `THREE.Object3D` instance; set `EntityIdTag` on the ECS entity; add `PokeInteractable` or `OneHandGrabbable` per `entity.interactionType`; position the object per `entity.position`, `entity.rotation`, `entity.scale`
     - Confirm `InteractionSystem` and `ChallengeSystem` receive events correctly by calling `startChallenge` with the first entity's `entityId` after scene load
     - _Requirements: 2.1, 3.2, 3.3, 5.1, 6.1_
-  - [ ] 16.2 Write integration smoke tests for the wired scene
+  - [x] 16.2 Write integration smoke tests for the wired scene
     - Verify that after loading the test scene, all entities have distinct `entityId` values (no duplicates)
     - Verify that simulating a poke on the target entity causes `ChallengeSystem` to transition to `succeeded`
     - _Requirements: 5.2, 6.3_

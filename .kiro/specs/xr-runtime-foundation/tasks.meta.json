@@ -446,6 +446,37 @@
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796079184430
       }
+    ],
+    "16.1 Implement scene wiring in `index.ts`": [
+      {
+        "executionId": "c67898df-1f43-4fe4-93b9-d8805b6bef4c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079292430
+      },
+      {
+        "executionId": "c67898df-1f43-4fe4-93b9-d8805b6bef4c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079580169
+      }
+    ],
+    "16.2 Write integration smoke tests for the wired scene": [
+      {
+        "executionId": "c67898df-1f43-4fe4-93b9-d8805b6bef4c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079581950
+      },
+      {
+        "executionId": "c67898df-1f43-4fe4-93b9-d8805b6bef4c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079712228
+      }
+    ],
+    "16. Wire systems, registry, and loader into the XR application": [
+      {
+        "executionId": "c67898df-1f43-4fe4-93b9-d8805b6bef4c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796079712276
+      }
     ]
   }
 }

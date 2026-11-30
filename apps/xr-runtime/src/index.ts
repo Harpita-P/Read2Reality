@@ -15,6 +15,12 @@ import { World, SessionMode, ReferenceSpaceType } from '@iwsdk/core';
 import { InteractionSystem } from './systems/InteractionSystem';
 import { ChallengeSystem } from './systems/ChallengeSystem';
 import { PerformanceSystem } from './systems/PerformanceSystem';
+// Temporary milestone fixture (not book content); see testScene/testScene.ts.
+import {
+  prepareTestScene,
+  registerTestSceneSystems,
+  startTestScene,
+} from './testScene/startTestScene';
 
 // --- Capability check ---
 const container = document.getElementById('app') as HTMLElement;
@@ -57,17 +63,26 @@ if (!xrSupported) {
 
     // Requirement 2.3: transparent background — no opaque framebuffer clear.
     // world.renderer is a typed WebGLRenderer property in @iwsdk/core v1.1.0.
+    // IWSDK already creates the renderer with `alpha: true` for immersive-ar and
+    // leaves scene.background null. autoClear stays at three's default (true) so
+    // each frame is cleared to alpha 0; `autoClear = false` would leave stale
+    // colour/depth between frames.
     world.renderer.setClearColor(0x000000, 0);
-    world.renderer.autoClear = false;
+    world.scene.background = null;
 
     // Register application systems.
-    // Systems are stubs until tasks 11–14 are implemented.
     // InteractionSystem (priority 0): poke/grab event detection via qualify subscriptions
     // ChallengeSystem   (priority 1): challenge state machine
     // PerformanceSystem (priority 2): fps monitoring, sub-36fps warning
+    // The scene presenter must exist before ChallengeSystem.init() creates its controller.
+    const presenter = prepareTestScene(world);
     world.registerSystem(InteractionSystem, { priority: 0 });
     world.registerSystem(ChallengeSystem, { priority: 1 });
     world.registerSystem(PerformanceSystem, { priority: 2 });
+    registerTestSceneSystems(world);
+
+    // Temporary test scene; failures are logged inside and never crash the session.
+    void startTestScene(world, presenter);
 
   } catch (err) {
     showError(
