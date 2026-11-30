@@ -1,0 +1,132 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create shared analysis contracts": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796081711957
+      },
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796081754404
+      }
+    ],
+    "2.1 Implement `segmentStory` and `normalizeWhitespace` in `packages/generation-engine/src/analysis/segmenter.ts`": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796081759763
+      },
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082305430
+      }
+    ],
+    "12.1 Implement `validateAgentOutput` in `packages/generation-engine/src/analysis/validator.ts`": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796081759809
+      },
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082313564
+      }
+    ],
+    "2.2 Write unit tests for Segmenter fixed-rule behaviors": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082307446
+      }
+    ],
+    "2. Implement the Segmenter": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082307476
+      }
+    ],
+    "2.3 Write property test for Property 1 — Segmentation covers the source exactly once with sequential identity": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082310641
+      }
+    ],
+    "2.4 Write property test for Property 2 — Sentence text is the exact whitespace-normalized slice": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082310720
+      }
+    ],
+    "3. Checkpoint — Ensure Segmenter tests pass": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082311207
+      }
+    ],
+    "12.2 Implement error-class mapping and precedence in `packages/generation-engine/src/analysis/errors.ts`": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082314445
+      }
+    ],
+    "12.3 Implement a valid-`AgentOutput` generator for property tests in `packages/generation-engine/test/support/agentOutputArbitrary.ts`": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082314989
+      }
+    ],
+    "12. Implement the validator": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082315023
+      }
+    ],
+    "12.4 Write property test for Property 12 — Validator rejects each single injected fault with its specific issue code": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082318290
+      }
+    ],
+    "12.5 Write property test for Property 13 — Sentence-identity mismatches are always detected": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082318357
+      }
+    ],
+    "12.6 Write property test for Property 14 — Multiple simultaneous faults are all reported": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082319258
+      }
+    ],
+    "12.7 Write property test for Property 15 — Error class precedence is deterministic and failures carry no partial analysis": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082319958
+      }
+    ],
+    "13. Checkpoint — Ensure validator tests pass": [
+      {
+        "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082320591
+      }
+    ]
+  }
+}

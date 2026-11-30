@@ -4,12 +4,20 @@
     "composite": true,
     "declaration": true,
     "declarationMap": true,
-    "outDir": "./dist",
+    "outDir": "./.tsc-out",
     "rootDir": "./src",
-    "noEmit": false
+    "noEmit": false,
+    "tsBuildInfoFile": "./.tsc-out/tsconfig.tsbuildinfo"
   },
-  "include": ["src/**/*"],
+  "include": [
+    "src/**/*"
+  ],
   "references": [
-    { "path": "../../packages/shared" }
+    {
+      "path": "../../packages/shared"
+    }
+  ],
+  "exclude": [
+    "src/**/*.test.ts"
   ]
 }

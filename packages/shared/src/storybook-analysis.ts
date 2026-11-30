@@ -1,0 +1,145 @@
+// Storybook analysis contracts. Types and plain constants only; no runtime dependencies.
+
+export const STORYBOOK_ANALYSIS_SCHEMA_VERSION = 'storybook-analysis.v1' as const;
+export const AGENT_OUTPUT_SCHEMA_VERSION = 'storybook-analysis.agent.v1' as const;
+
+export const ANALYSIS_LIMITS = {
+  maxSourceChars: 20_000,
+  maxSentences: 200,
+  maxEntities: 100,
+  maxVocabulary: 300,
+  maxActionsPerSentence: 20,
+  maxWarnings: 20,
+  maxSlugChars: 64,
+  maxLabelChars: 100,
+  maxDescriptionChars: 300,
+  maxWordChars: 64,
+  maxWarningChars: 300,
+} as const;
+
+/** Half-open range in UTF-16 code units of the original source. */
+export interface SourceRange {
+  readonly start: number;
+  readonly end: number;
+}
+
+export interface SegmentedSentence {
+  readonly id: string; // 's1', 's2', ...
+  readonly index: number; // zero-based
+  readonly text: string; // whitespace-normalized slice of the source
+  readonly sourceRange: SourceRange;
+}
+
+export type EntityKind = 'character' | 'object';
+export type DescriptionSource = 'text' | 'generic';
+
+export interface AnalysisAction {
+  id: string;
+  verb: string;
+  actorSlug: string | null;
+  targetSlug: string | null;
+  description: string;
+}
+
+export interface AnalysisEntity {
+  slug: string;
+  label: string;
+  kind: EntityKind;
+  visualDescription: string;
+  descriptionSource: DescriptionSource;
+  firstSentenceId: string;
+  sentenceIds: string[];
+}
+
+export interface AnalysisVocabularyEntry {
+  word: string;
+  sentenceIds: string[];
+  entitySlugs: string[];
+}
+
+export interface AgentSentenceAnalysis {
+  id: string;
+  index: number;
+  entitySlugs: string[];
+  actions: AnalysisAction[];
+}
+
+export interface AgentOutput {
+  schemaVersion: typeof AGENT_OUTPUT_SCHEMA_VERSION;
+  sentences: AgentSentenceAnalysis[];
+  entities: AnalysisEntity[];
+  vocabulary: AnalysisVocabularyEntry[];
+  warnings: string[];
+}
+
+export interface AnalyzedSentence extends AgentSentenceAnalysis {
+  text: string;
+  sourceRange: SourceRange;
+}
+
+export interface StorybookAnalysis {
+  schemaVersion: typeof STORYBOOK_ANALYSIS_SCHEMA_VERSION;
+  sentences: AnalyzedSentence[];
+  entities: AnalysisEntity[];
+  vocabulary: AnalysisVocabularyEntry[];
+  warnings: string[];
+}
+
+export type ValidationIssueCode =
+  | 'SCHEMA_VERSION_MISMATCH'
+  | 'MISSING_FIELD'
+  | 'UNKNOWN_FIELD'
+  | 'INVALID_TYPE'
+  | 'INVALID_ENUM'
+  | 'INVALID_SLUG'
+  | 'INVALID_ACTION_ID'
+  | 'LIMIT_EXCEEDED'
+  | 'DANGLING_REFERENCE'
+  | 'SENTENCE_MISMATCH'
+  | 'DUPLICATE_SENTENCE_ID'
+  | 'DUPLICATE_ACTION_ID'
+  | 'DUPLICATE_ENTITY_SLUG'
+  | 'DUPLICATE_VOCAB_WORD'
+  | 'ENTITY_SENTENCE_INCONSISTENT'
+  | 'FIRST_SENTENCE_NOT_MEMBER'
+  | 'VOCAB_NOT_IN_TEXT';
+
+export interface ValidationIssue {
+  path: string;
+  code: ValidationIssueCode;
+  message: string;
+}
+
+export type AnalysisErrorCode =
+  | 'CLI_NOT_FOUND'
+  | 'SPAWN_FAILED'
+  | 'TIMEOUT'
+  | 'ABORTED'
+  | 'NON_ZERO_EXIT'
+  | 'OUTPUT_TOO_LARGE'
+  | 'NO_RUN_FINISHED'
+  | 'RUN_NOT_SUCCESSFUL'
+  | 'TEXT_TRUNCATED'
+  | 'MALFORMED_JSON'
+  | 'SCHEMA_INVALID'
+  | 'INTEGRITY_VIOLATION'
+  | 'SEGMENTATION_MISMATCH'
+  | 'INPUT_TOO_LARGE';
+
+export interface AnalysisError {
+  code: AnalysisErrorCode;
+  message: string;
+  /** Never env, credentials, or the full prompt. */
+  details: Readonly<Record<string, unknown>>;
+}
+
+export interface AnalysisMetrics {
+  durationMs: number;
+  inputChars: number;
+  sentenceCount: number;
+  entityCount: number;
+  vocabularyCount: number;
+  attempts: number;
+  turnDurationMs?: number;
+  meteringUsage?: unknown;
+}

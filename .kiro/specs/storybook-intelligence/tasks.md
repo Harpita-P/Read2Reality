@@ -6,7 +6,7 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
 
 ## Tasks
 
-- [ ] 1. Create shared analysis contracts
+- [x] 1. Create shared analysis contracts
   - Create `packages/generation-engine/src/analysis/` directory (if absent) and confirm `packages/shared` and `packages/generation-engine` package scaffolding from `xr-runtime-foundation` is in place
   - In `packages/shared/src/storybook-analysis.ts` define `SourceRange`, `SegmentedSentence`, `EntityKind`, `DescriptionSource`, `AnalysisAction`, `AnalysisEntity`, `AnalysisVocabularyEntry`, `AgentSentenceAnalysis`, `AgentOutput`, `AnalyzedSentence`, `StorybookAnalysis`, `ValidationIssueCode`, `ValidationIssue`, `AnalysisErrorCode`, `AnalysisError`, and `AnalysisMetrics` exactly as specified in the design's Components and Interfaces section
   - Export the constants `STORYBOOK_ANALYSIS_SCHEMA_VERSION`, `AGENT_OUTPUT_SCHEMA_VERSION`, and `ANALYSIS_LIMITS`
@@ -14,13 +14,13 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
   - Confirm `packages/shared/package.json` declares no new runtime dependency
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6_
 
-- [ ] 2. Implement the Segmenter
-  - [ ] 2.1 Implement `segmentStory` and `normalizeWhitespace` in `packages/generation-engine/src/analysis/segmenter.ts`
+- [x] 2. Implement the Segmenter
+  - [x] 2.1 Implement `segmentStory` and `normalizeWhitespace` in `packages/generation-engine/src/analysis/segmenter.ts`
     - Implement the single left-to-right scan algorithm from the design: hard boundary on blank lines, terminal-run + closer consumption, abbreviation/initial exception, ellipsis/`!`/`?` lowercase-continuation exception, CJK terminal handling, end-of-input flush
     - Implement `normalizeWhitespace` collapsing any whitespace run to one U+0020 character
     - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7, 2.8, 2.9, 2.10, 2.11_
 
-  - [ ] 2.2 Write unit tests for Segmenter fixed-rule behaviors
+  - [x] 2.2 Write unit tests for Segmenter fixed-rule behaviors
     - Abbreviations (`Mr.`, `Dr.`, `St.`, single-letter initials) do not end a sentence; an ordinary period does
     - Ellipsis followed by a lowercase word stays in the sentence; followed by an uppercase word or end of input, it ends the sentence
     - Closing quotes/brackets after terminal punctuation stay in the same sentence
@@ -28,21 +28,21 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
     - Empty string and whitespace-only string return `[]`
     - _Requirements: 2.5, 2.6, 2.7, 2.8, 2.9, 2.10_
 
-  - [ ]* 2.3 Write property test for Property 1 — Segmentation covers the source exactly once with sequential identity
+  - [x]* 2.3 Write property test for Property 1 — Segmentation covers the source exactly once with sequential identity
     - **Property 1: Segmentation covers the source exactly once with sequential identity**
     - Generate arbitrary strings (including empty, whitespace-only, CJK, emoji, lone surrogates) with `fc.string()` / `fc.unicodeString()`; assert ids are `s1..sN` in order, indices `0..N-1`, ranges ascending and non-overlapping, each range bounded by non-whitespace, and the union of ranges equals exactly the non-whitespace positions of the source; assert no exception is thrown
     - Tag: `// Feature: storybook-intelligence, Property 1: Segmentation covers the source exactly once with sequential identity`
     - 100+ iterations
     - **Validates: Requirements 2.2, 2.3, 2.5, 2.11**
 
-  - [ ]* 2.4 Write property test for Property 2 — Sentence text is the exact whitespace-normalized slice
+  - [x]* 2.4 Write property test for Property 2 — Sentence text is the exact whitespace-normalized slice
     - **Property 2: Sentence text is the exact whitespace-normalized slice**
     - Generate arbitrary strings; for each resulting sentence, assert `text === normalizeWhitespace(source.slice(range.start, range.end))`
     - Tag: `// Feature: storybook-intelligence, Property 2: Sentence text is the exact whitespace-normalized slice`
     - 100+ iterations
     - **Validates: Requirements 2.4**
 
-- [ ] 3. Checkpoint — Ensure Segmenter tests pass
+- [x] 3. Checkpoint — Ensure Segmenter tests pass
   - Run `vitest --run` scoped to the segmenter tests; ensure all pass. Ask the user if questions arise.
 
 - [ ] 4. Revise the `storybook-analyst` agent configuration
@@ -215,49 +215,49 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
   - Update the design document's Assumptions table with the confirmed findings
   - _Requirements: 8.5_
 
-- [ ] 12. Implement the validator
-  - [ ] 12.1 Implement `validateAgentOutput` in `packages/generation-engine/src/analysis/validator.ts`
+- [x] 12. Implement the validator
+  - [x] 12.1 Implement `validateAgentOutput` in `packages/generation-engine/src/analysis/validator.ts`
     - Implement structural checks (exact field sets, types, enums), slug/action-id pattern checks, uniqueness checks, the `ANALYSIS_LIMITS` bound checks, sentence-identity comparison against the Segmenter output, dangling-reference checks, `firstSentenceId`/`sentenceIds` consistency checks, and the case-insensitive whole-word vocabulary grounding check against the Segmenter's authoritative sentence text
     - Collect and return every issue rather than stopping at the first
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 6.8, 6.9, 6.10_
 
-  - [ ] 12.2 Implement error-class mapping and precedence in `packages/generation-engine/src/analysis/errors.ts`
+  - [x] 12.2 Implement error-class mapping and precedence in `packages/generation-engine/src/analysis/errors.ts`
     - Map validator issues to `SEGMENTATION_MISMATCH`, `SCHEMA_INVALID`, or `INTEGRITY_VIOLATION` using the precedence order from the design, capping `details.issues` at 100 with `details.issueCount` holding the total
     - _Requirements: 6.11_
 
-  - [ ] 12.3 Implement a valid-`AgentOutput` generator for property tests in `packages/generation-engine/test/support/agentOutputArbitrary.ts`
+  - [x] 12.3 Implement a valid-`AgentOutput` generator for property tests in `packages/generation-engine/test/support/agentOutputArbitrary.ts`
     - Build a fast-check arbitrary that, given a list of Segmenter sentences, produces a structurally valid, internally consistent `AgentOutput` (consistent slugs, action ids, sentence references, vocabulary grounded in the sentence text)
     - _Requirements: (test infrastructure only, no direct requirement)_
 
-  - [ ]* 12.4 Write property test for Property 12 — Validator rejects each single injected fault with its specific issue code
+  - [x]* 12.4 Write property test for Property 12 — Validator rejects each single injected fault with its specific issue code
     - **Property 12: Validator rejects each single injected fault with its specific issue code**
     - Using the valid-output generator, apply exactly one randomly chosen fault kind from the design's fault-kind list; assert `validateAgentOutput` reports the corresponding issue code and the unmutated object reports none
     - Tag: `// Feature: storybook-intelligence, Property 12: Validator rejects each single injected fault with its specific issue code`
     - 100+ iterations
     - **Validates: Requirements 6.1, 6.2, 6.3, 6.4, 6.6, 6.7, 6.8, 6.9**
 
-  - [ ]* 12.5 Write property test for Property 13 — Sentence-identity mismatches are always detected
+  - [x]* 12.5 Write property test for Property 13 — Sentence-identity mismatches are always detected
     - **Property 13: Sentence-identity mismatches are always detected**
     - Using the valid-output generator, apply a random reorder/renumber/add/remove mutation to the sentence id list; assert `SENTENCE_MISMATCH` from the validator and `SEGMENTATION_MISMATCH` from a wrapping call that mimics the service's error mapping
     - Tag: `// Feature: storybook-intelligence, Property 13: Sentence-identity mismatches are always detected`
     - 100+ iterations
     - **Validates: Requirements 6.5**
 
-  - [ ]* 12.6 Write property test for Property 14 — Multiple simultaneous faults are all reported
+  - [x]* 12.6 Write property test for Property 14 — Multiple simultaneous faults are all reported
     - **Property 14: Multiple simultaneous faults are all reported**
     - Using the valid-output generator, apply two or more independently chosen fault kinds at once; assert the returned issues include the specific code for every injected fault
     - Tag: `// Feature: storybook-intelligence, Property 14: Multiple simultaneous faults are all reported`
     - 100+ iterations
     - **Validates: Requirements 6.10**
 
-  - [ ]* 12.7 Write property test for Property 15 — Error class precedence is deterministic and failures carry no partial analysis
+  - [x]* 12.7 Write property test for Property 15 — Error class precedence is deterministic and failures carry no partial analysis
     - **Property 15: Error class precedence is deterministic and failures carry no partial analysis**
     - Using the valid-output generator, apply faults from exactly one class at a time; assert the resulting error code matches the stated precedence and that every failure result has no `analysis` field
     - Tag: `// Feature: storybook-intelligence, Property 15: Error class precedence is deterministic and failures carry no partial analysis`
     - 100+ iterations
     - **Validates: Requirements 6.11**
 
-- [ ] 13. Checkpoint — Ensure validator tests pass
+- [x] 13. Checkpoint — Ensure validator tests pass
   - Run `vitest --run` scoped to the validator tests; ensure all pass. Ask the user if questions arise.
 
 - [ ] 14. Implement the result assembler and analysis service

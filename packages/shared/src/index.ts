@@ -29,3 +29,5 @@ export interface VocabularyEntry {
 
 export type Vector3Like = { x: number; y: number; z: number };
 export type EulerLike   = { x: number; y: number; z: number; order?: string };
+
+export * from './storybook-analysis';
