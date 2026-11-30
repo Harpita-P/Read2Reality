@@ -477,6 +477,37 @@
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796079712276
       }
+    ],
+    "17.1 Write unit tests for passthrough rendering": [
+      {
+        "executionId": "21342750-fdc9-4414-b03c-c92b7834257e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796080339260
+      },
+      {
+        "executionId": "21342750-fdc9-4414-b03c-c92b7834257e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796080499380
+      }
+    ],
+    "17. Passthrough and performance smoke tests": [
+      {
+        "executionId": "21342750-fdc9-4414-b03c-c92b7834257e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796080499418
+      }
+    ],
+    "18. Final checkpoint — Ensure all tests pass": [
+      {
+        "executionId": "21342750-fdc9-4414-b03c-c92b7834257e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796080501326
+      },
+      {
+        "executionId": "21342750-fdc9-4414-b03c-c92b7834257e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796080504647
+      }
     ]
   }
 }

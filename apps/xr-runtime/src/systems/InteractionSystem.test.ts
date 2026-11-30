@@ -12,7 +12,7 @@ import {
 // Requirements 3.2, 3.4, 3.5, 3.6, 8.3, 8.4.
 
 function setup() {
-  const emit = vi.fn<(e: InteractionEvent) => void>();
+  const emit = vi.fn<[InteractionEvent], void>();
   const warn = vi.fn();
   const log = vi.fn();
   const t = createInteractionTracker({ emit, warn, log });

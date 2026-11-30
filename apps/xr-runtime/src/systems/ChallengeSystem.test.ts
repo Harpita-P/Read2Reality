@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, type Mock } from 'vitest';
 import {
   createChallengeController,
   DEFAULT_HINT_DURATION_MS,
@@ -62,11 +62,11 @@ function makeScheduler() {
 
 function makePresenter() {
   return {
-    showPrompt: vi.fn<(label: string, targetId: string) => void>(),
-    clearPrompt: vi.fn<() => void>(),
-    pulseEntity: vi.fn<(id: string) => void>(),
-    showHint: vi.fn<(id: string) => void>(),
-    clearHint: vi.fn<(id: string) => void>(),
+    showPrompt: vi.fn<[string, string], void>(),
+    clearPrompt: vi.fn<[], void>(),
+    pulseEntity: vi.fn<[string], void>(),
+    showHint: vi.fn<[string], void>(),
+    clearHint: vi.fn<[string], void>(),
   } satisfies ChallengePresenter;
 }
 
@@ -78,7 +78,7 @@ describe('ChallengeSystem controller', () => {
   let sch: ReturnType<typeof makeScheduler>;
   let presenter: ReturnType<typeof makePresenter>;
   let clock: number;
-  let onSuccess: ReturnType<typeof vi.fn<(e: SuccessEvent) => void>>;
+  let onSuccess: Mock<[SuccessEvent], void>;
   let c: ChallengeController;
 
   function make(extra: { hintDurationMs?: number } = {}) {
@@ -98,7 +98,7 @@ describe('ChallengeSystem controller', () => {
     sch = makeScheduler();
     presenter = makePresenter();
     clock = 1000;
-    onSuccess = vi.fn<(e: SuccessEvent) => void>();
+    onSuccess = vi.fn<[SuccessEvent], void>();
     make();
   });
 

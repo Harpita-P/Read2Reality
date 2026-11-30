@@ -12,7 +12,8 @@
     "build": "tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --build --noEmit"
+    "typecheck": "tsc --build --noEmit",
+    "typecheck:tests": "npm --workspace=apps/xr-runtime run typecheck:test"
   },
   "devDependencies": {
     "typescript": "^5.4.5",

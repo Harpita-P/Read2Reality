@@ -197,13 +197,13 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
     - Verify that simulating a poke on the target entity causes `ChallengeSystem` to transition to `succeeded`
     - _Requirements: 5.2, 6.3_
 
-- [ ] 17. Passthrough and performance smoke tests
-  - [ ] 17.1 Write unit tests for passthrough rendering
+- [x] 17. Passthrough and performance smoke tests
+  - [x] 17.1 Write unit tests for passthrough rendering
     - Assert renderer `background` is `null` after `World.create` (no opaque clear)
     - Assert the error element is rendered when `isSessionSupported('immersive-ar')` returns false
     - _Requirements: 2.3, 2.4_
 
-- [ ] 18. Final checkpoint — Ensure all tests pass
+- [x] 18. Final checkpoint — Ensure all tests pass
   - Run `vitest --run` from the workspace root; every unit and property-based test must pass. Confirm the monorepo builds cleanly with `tsc --build`. Ask the user if any issues arise.
 
 ## Notes

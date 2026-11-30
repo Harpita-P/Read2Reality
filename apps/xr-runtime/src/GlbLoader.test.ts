@@ -73,7 +73,7 @@ describe('GlbLoader loading flag', () => {
     const d1 = deferred<GLTF>();
     const d2 = deferred<GLTF>();
     const fetchGltf = vi
-      .fn<(u: string) => Promise<GLTF>>()
+      .fn<[string], Promise<GLTF>>()
       .mockReturnValueOnce(d1.promise)
       .mockReturnValueOnce(d2.promise);
     const loader = createGlbLoader({ fetchGltf, baseUrl: BASE });
@@ -280,7 +280,7 @@ describe('GlbLoader disposal', () => {
     const first = makeFakeGltf();
     const second = makeFakeGltf();
     const fetchGltf = vi
-      .fn<(u: string) => Promise<GLTF>>()
+      .fn<[string], Promise<GLTF>>()
       .mockResolvedValueOnce(first.gltf)
       .mockReturnValueOnce(d.promise);
     const loader = createGlbLoader({ fetchGltf, baseUrl: BASE });
@@ -312,7 +312,7 @@ describe('GlbLoader retry after failure', () => {
   it('clears inflight on failure and succeeds on retry', async () => {
     const good = makeFakeGltf();
     const fetchGltf = vi
-      .fn<(u: string) => Promise<GLTF>>()
+      .fn<[string], Promise<GLTF>>()
       .mockRejectedValueOnce(new Error('first fails'))
       .mockResolvedValueOnce(good.gltf);
     const loader = createGlbLoader({ fetchGltf, baseUrl: BASE });
@@ -331,7 +331,7 @@ describe('GlbLoader retry after failure', () => {
   it('fails every concurrent waiter, then allows a later success', async () => {
     const d = deferred<GLTF>();
     const fetchGltf = vi
-      .fn<(u: string) => Promise<GLTF>>()
+      .fn<[string], Promise<GLTF>>()
       .mockReturnValueOnce(d.promise)
       .mockResolvedValueOnce(makeFakeGltf().gltf);
     const loader = createGlbLoader({ fetchGltf, baseUrl: BASE });

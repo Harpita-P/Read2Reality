@@ -4,7 +4,8 @@
     "composite": true,
     "declaration": true,
     "declarationMap": true,
-    "outDir": "./dist",
+    "outDir": "./.tsc-out",
+    "tsBuildInfoFile": "./.tsc-out/tsconfig.tsbuildinfo",
     "rootDir": "./src",
     "noEmit": false,
     "types": ["vite/client"]

@@ -6,8 +6,9 @@
 // **Validates: Requirements 5.2, 6.3**
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { Object3D } from 'three';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { World } from '@iwsdk/core';
 import { EntityIdTag } from '../components/EntityIdTag';
 import { createEntityRegistry, type EntityRegistry } from '../EntityRegistry';
@@ -56,7 +57,7 @@ function makePresenter() {
 describe('wired test scene (fake world, real registry/loader/controller)', () => {
   let registry: EntityRegistry;
   let loader: GlbLoader;
-  let fetchGltf: ReturnType<typeof vi.fn>;
+  let fetchGltf: Mock<[string], Promise<GLTF>>;
   let failUrls: Set<string>;
   let scene: BuiltScene;
   let fake: ReturnType<typeof makeFakeWorld>;

@@ -15,6 +15,7 @@ import { World, SessionMode, ReferenceSpaceType } from '@iwsdk/core';
 import { InteractionSystem } from './systems/InteractionSystem';
 import { ChallengeSystem } from './systems/ChallengeSystem';
 import { PerformanceSystem } from './systems/PerformanceSystem';
+import { applyPassthroughSettings, checkImmersiveArSupport, showError } from './xrBootstrap';
 // Temporary milestone fixture (not book content); see testScene/testScene.ts.
 import {
   prepareTestScene,
@@ -25,20 +26,12 @@ import {
 // --- Capability check ---
 const container = document.getElementById('app') as HTMLElement;
 
-function showError(message: string): void {
-  const errorEl = document.createElement('div');
-  errorEl.id = 'xr-error';
-  errorEl.textContent = message;
-  document.body.appendChild(errorEl);
-}
-
-const xrSupported = await navigator.xr
-  ?.isSessionSupported('immersive-ar')
-  .catch(() => false);
+const xrSupported = await checkImmersiveArSupport(navigator);
 
 if (!xrSupported) {
   showError(
     'WonderPages XR requires a Meta Quest 3S. Please open this page in Quest Browser.',
+    document,
   );
 } else {
   // --- IWSDK World bootstrap ---
@@ -67,8 +60,7 @@ if (!xrSupported) {
     // leaves scene.background null. autoClear stays at three's default (true) so
     // each frame is cleared to alpha 0; `autoClear = false` would leave stale
     // colour/depth between frames.
-    world.renderer.setClearColor(0x000000, 0);
-    world.scene.background = null;
+    applyPassthroughSettings(world);
 
     // Register application systems.
     // InteractionSystem (priority 0): poke/grab event detection via qualify subscriptions
@@ -87,6 +79,7 @@ if (!xrSupported) {
   } catch (err) {
     showError(
       'Failed to initialize XR world. See browser console for details.',
+      document,
     );
     console.error('[WonderPages] World.create failed:', err);
   }
