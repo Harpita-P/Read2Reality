@@ -1,0 +1,17 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Scaffold monorepo and `packages/shared` types": [
+      {
+        "executionId": "aed2413a-454d-410a-aba1-2be123731058",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796074373263
+      },
+      {
+        "executionId": "aed2413a-454d-410a-aba1-2be123731058",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796074484172
+      }
+    ]
+  }
+}
