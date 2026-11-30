@@ -33,7 +33,8 @@ This log records meaningful uses of Kiro features during the development of Wond
 
 | Date | Feature | What was accomplished |
 |---|---|---|
-| _(pending)_ | Headless generation pipeline | — |
+| 2026-11-30 | Custom agent (V3 format) | Created the first application-facing CLI V3 custom agent, `.kiro/agents/storybook-analyst.json`: no tools, no MCP servers or Powers, deny rules for write, shell, web, MCP and subagent capabilities, and a prompt that returns a single `storybook-analysis.v1` JSON object (sentences, entities, actions, vocabulary) while treating story text as data. Built from the current CLI V3 configuration reference rather than legacy V2 fields. |
+| 2026-11-30 | Headless custom agent experiments (real CLI) | Confirmed on Kiro CLI 3.6.2: the workspace custom agent is recognised in V3 format and runs headlessly with `--v3 --agent storybook-analyst --no-interactive --trust-workspace --trust-tools= --output-format stream-json`. The `runFinished` event carries `status`, `finalText` and `finalTextTruncated`; `metadata` carries `meteringUsage` and `turnDurationMs`. Measured one small inference: 7806 ms and 0.18224350679933665 credits. Defect observed: the first inference merged "of the" into "ofthe" in the returned sentence text, while the second run preserved it. Consequence: the model must not own the text shown to children. The `storybook-intelligence` spec therefore makes deterministic segmentation the source of truth for sentence text and IDs, passes those into the agent, validates the response against the source, and tests with mocked CLI responses to avoid spending credits. |
 
 ---
 
