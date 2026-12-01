@@ -17,6 +17,12 @@ const compiled = () => {
   return r.plan;
 };
 
+/** The fixture intent as the retired-category-free agent would now write it (no see-and-speak). */
+const modernIntent = (): any => {
+  const intent = structuredClone(FIXTURE_INTENT) as any;
+  for (const s of intent.sentences) s.activities = s.activities.filter((a: any) => a.category !== 'see-and-speak');
+  return intent;
+};
 describe('four-activity fixture', () => {
   it('validates and compiles, covering all four categories', () => {
     expect(FIXTURE_ANALYSIS.sentences.map((s) => s.id)).toEqual(['s1', 's2', 's3', 's4']);
@@ -88,12 +94,14 @@ describe('four-activity fixture', () => {
 describe('planScene (mocked CLI stream)', () => {
   it('invokes scene-architect, validates and compiles the agent output', async () => {
     const runner = new ScriptedRunner([
-      streamScript(buildStream({ finalText: JSON.stringify(FIXTURE_INTENT), credits: 0.15, turnDurationMs: 5000 }), [37, 400]),
+      streamScript(buildStream({ finalText: JSON.stringify(modernIntent()), credits: 0.15, turnDurationMs: 5000 }), [37, 400]),
     ]);
     const r = await planScene(FIXTURE_ANALYSIS, { runner });
     expect(r.ok, JSON.stringify(r)).toBe(true);
     if (!r.ok) return;
-    expect(r.plan).toEqual(compiled());
+    const expected = compileScenePlan(modernIntent(), FIXTURE_ANALYSIS);
+    expect(expected.ok).toBe(true);
+    expect(r.plan).toEqual(expected.ok ? expected.plan : undefined);
     expect(r.metrics).toMatchObject({ attempts: 1, credits: 0.15, turnDurationMs: 5000, sentenceCount: 4 });
     const args = runner.requests[0]!.args;
     expect(args[AGENT_ARGS.indexOf('--agent') + 1]).toBe('scene-architect');
@@ -104,7 +112,7 @@ describe('planScene (mocked CLI stream)', () => {
 
   it('maps stream and intent failures to structured errors without throwing', async () => {
     const run = (stream: string) => planScene(FIXTURE_ANALYSIS, { runner: new ScriptedRunner([streamScript(stream)]) });
-    const finalText = JSON.stringify(FIXTURE_INTENT);
+    const finalText = JSON.stringify(modernIntent());
     expect((await run(buildStream({ finalText, truncated: true }))).ok).toBe(false);
     const cases: Array<[string, string]> = [
       [buildStream({ finalText, truncated: true }), 'TEXT_TRUNCATED'],
@@ -116,7 +124,9 @@ describe('planScene (mocked CLI stream)', () => {
       const r = await run(stream);
       expect(r.ok ? 'ok' : r.error.code).toBe(code);
     }
-    const bad = structuredClone(FIXTURE_INTENT) as any;
+    const retired = await run(buildStream({ finalText: JSON.stringify(FIXTURE_INTENT) })); // still has see-and-speak
+    expect(retired.ok ? 'ok' : retired.error.code).toBe('SCHEMA_INVALID');
+    const bad = modernIntent();
     bad.sentences[3].activities[0].relation = 'inside'; // kitten is not a container
     const r = await run(buildStream({ finalText: JSON.stringify(bad) }));
     expect(r.ok).toBe(false);
@@ -149,7 +159,7 @@ describe('scene-architect agent config', () => {
   });
 
   it('describes the input block, output schema and all four categories', () => {
-    for (const s of ['<story_analysis>', 'scene-plan.agent.v1', 'see-and-speak', 'spatial-placement', 'sound-association', 'word-building']) {
+    for (const s of ['<story_analysis>', 'scene-plan.agent.v1', 'color-and-paint', 'spatial-placement', 'sound-association', 'word-building']) {
       expect(cfg.prompt).toContain(s);
     }
   });

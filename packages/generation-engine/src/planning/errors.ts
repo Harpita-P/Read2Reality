@@ -20,6 +20,7 @@ function familyOf(code: PlanValidationIssueCode): Family {
       return 'grounding';
     case 'ASSET_CONFLICT':
       return 'integrity';
+    case 'ACTIVITY_CATEGORY_RETIRED':
     case 'ACTIVITY_CATEGORY_MISMATCH': // surfaces as SCHEMA_INVALID (design: Error Handling)
       return 'schema';
     case 'INTERACTION_CONFLICT': // raised by the Compiler, never by the validator

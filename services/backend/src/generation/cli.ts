@@ -7,7 +7,7 @@ import { createContext } from './context';
 import { generationBin, installAgents } from './crew';
 import { generateExperience } from './pipeline';
 import { startMcpServer, type Role } from './mcpServer';
-import { pageFiles, recordStory, requirementSummaries } from './page';
+import { pageFiles, recompilePlan, recordStory, requirementSummaries } from './page';
 import { assertId, bookPaths, GenerationError } from './paths';
 import { readRunConfig, writeRunConfig } from './runConfig';
 import { reconcile } from './steps';
@@ -53,6 +53,8 @@ const USAGE = `usage: generation <command> [flags]
   story --book <id> --page <id> --file <path>       record the page's story text
   budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N]
   approve --book <id> [--meshy] [--elevenlabs] [--revoke]
+  recompile-plan --book <id> --page <id> (--intent <file> | --plan <file>) [--allow-new]
+                                                    replace the page plan; fails if a requirement key is not succeeded
   direct --book <id> --page <id>                    run the pipeline in Direct_Mode
   crew --book <id> --page <id> [--timeout S] [--idle-grace S] [--kiro-budget N]
   status --book <id> [--page <id>]
@@ -106,6 +108,19 @@ export async function main(argv: string[]): Promise<number> {
       readRunConfigCheck(c);
       writeRunConfig(paths, c);
       out({ ok: true, runConfig: paths.runConfig, budget: c.budget, approvals: c.approvals });
+      return 0;
+    }
+    case 'recompile-plan': {
+      const ctx = createContext(root, book());
+      try {
+        const intent = typeof flags.intent === 'string' ? resolve(flags.intent) : undefined;
+        const planFile = typeof flags.plan === 'string' ? resolve(flags.plan) : undefined;
+        if ((intent === undefined) === (planFile === undefined)) throw new GenerationError('USAGE', 'Give exactly one of --intent <file> or --plan <file>.');
+        const r = recompilePlan(ctx.paths, page(), ctx.ledger, intent !== undefined ? { intentFile: intent } : { planFile: planFile! }, flags['allow-new'] === true);
+        out({ ok: true, plan: pageFiles(ctx.paths, page()).plan, keys: r.keys, newKeys: r.newKeys });
+      } finally {
+        await ctx.close();
+      }
       return 0;
     }
     case 'direct': {

@@ -18,7 +18,10 @@
 import {
   SCENE_PLAN_AGENT_OUTPUT_SCHEMA_VERSION,
   SCENE_PLAN_LIMITS,
+  COLOR_AND_PAINT_LIMITS,
+  PALETTE_COLORS,
   type EntityCategory,
+  type PaletteColor,
   type PlanValidationIssueCode,
   type ScenePlanIntent,
   type SpatialRelation,
@@ -28,7 +31,7 @@ import {
 } from '@wonderpages/shared';
 import { matchesSpokenAnswer, normalizeSpoken } from '@wonderpages/xr-behaviors';
 import { deriveFootprint, withinReachBox } from './placement';
-import { independentRecallPrompt } from './prompts';
+import { entityNameForms, independentRecallPrompt } from './prompts';
 import { DEFAULT_STAGE_CONFIG } from './stageConfig';
 import { normalizeWord } from './wordBuilding';
 
@@ -36,6 +39,15 @@ export interface PlanValidationIssue {
   path: string;
   code: PlanValidationIssueCode;
   message: string;
+}
+
+export interface PlanValidationOptions {
+  /**
+   * `see-and-speak` is retired for new Scene Architect output. 'allow' (default) accepts it as a
+   * legacy activity so stored plans and old fixtures still validate; 'reject' reports
+   * ACTIVITY_CATEGORY_RETIRED and is what the agent-output paths use.
+   */
+  legacySeeAndSpeak?: 'allow' | 'reject';
 }
 
 export type PlanValidationResult =
@@ -53,7 +65,7 @@ export const STAGE_ANCHOR_NAMES: readonly StageAnchorName[] = [
 export const ENTITY_CATEGORIES: readonly EntityCategory[] = [
   'animal', 'toy', 'food', 'vehicle', 'clothing', 'furniture', 'nature', 'person', 'place', 'object',
 ];
-const ACTIVITY_CATEGORIES = ['see-and-speak', 'spatial-placement', 'sound-association', 'word-building'] as const;
+const ACTIVITY_CATEGORIES = ['see-and-speak', 'spatial-placement', 'sound-association', 'word-building', 'color-and-paint'] as const;
 type ActivityCategoryName = (typeof ACTIVITY_CATEGORIES)[number];
 
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -90,7 +102,16 @@ const ACTIVITY_FIELDS: Record<ActivityCategoryName, { required: readonly string[
     required: ['category', 'word', 'entitySlug', 'grounding'],
     optional: ['relatedWord'],
   },
+  'color-and-paint': {
+    required: ['category', 'entitySlug', 'correctColor', 'distractorColors', 'grounding', 'questionTemplate'],
+    optional: [],
+  },
 };
+
+const COLOR_GROUNDINGS = ['story-text', 'illustration', 'appearance-recall'] as const;
+const COLOR_QUESTION_TEMPLATES = ['what-color', 'recall-color'] as const;
+/** How many words before the entity name the color word may appear ("little black bats"). */
+const COLOR_WINDOW_WORDS = 3;
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -239,6 +260,7 @@ export function validateScenePlanIntent(
   raw: unknown,
   analysis: StorybookAnalysis,
   stage: StageConfig = DEFAULT_STAGE_CONFIG,
+  options: PlanValidationOptions = {},
 ): PlanValidationResult {
   const out = new Issues();
   const L = SCENE_PLAN_LIMITS;
@@ -338,6 +360,7 @@ export function validateScenePlanIntent(
   // One assetId may be requested by several entities (the Compiler dedupes it), but only with an
   // identical source and height; a conflicting redeclaration is rejected with ASSET_CONFLICT.
   const assetDeclarations = new Map<string, string>(); // assetId -> canonical source + height
+  const assetPromptsBySlug = new Map<string, string[]>(); // entitySlug -> generate prompts (appearance-recall)
   if ('assets' in raw && expectArray(out, 'assets', raw.assets)) {
     raw.assets.forEach((a, i) => {
       const p = `assets[${i}]`;
@@ -366,6 +389,9 @@ export function validateScenePlanIntent(
           out.add(sp, 'INVALID_TYPE', 'Expected an object.');
         } else if (src.kind === 'generate') {
           checkKeys(out, sp, src, ['kind', 'prompt']);
+          if (typeof a.entitySlug === 'string' && typeof src.prompt === 'string') {
+            assetPromptsBySlug.set(a.entitySlug, [...(assetPromptsBySlug.get(a.entitySlug) ?? []), src.prompt]);
+          }
           if ('prompt' in src) checkGenerationPrompt(out, `${sp}.prompt`, src.prompt, 'asset');
         } else if (src.kind === 'procedural') {
           checkKeys(out, sp, src, ['kind', 'shape', 'color']);
@@ -611,6 +637,7 @@ export function validateScenePlanIntent(
   }
 
   // ---- Sentences ----
+  let wordBuildingCount = 0;
   const coveredSentences = new Set<string>();
   if ('sentences' in raw && expectArray(out, 'sentences', raw.sentences)) {
     raw.sentences.forEach((s, i) => {
@@ -716,6 +743,13 @@ export function validateScenePlanIntent(
       }
     });
   }
+  if (wordBuildingCount > COLOR_AND_PAINT_LIMITS.maxWordBuildingPerPage) {
+    out.add(
+      'sentences',
+      'LIMIT_EXCEEDED',
+      `${wordBuildingCount} word-building activities on the page; the limit is ${COLOR_AND_PAINT_LIMITS.maxWordBuildingPerPage}.`,
+    );
+  }
   for (const sentence of analysis.sentences) {
     if (!coveredSentences.has(sentence.id)) {
       out.add('sentences', 'SENTENCE_MISMATCH', `Sentence "${sentence.id}" is missing from the plan.`);
@@ -739,6 +773,15 @@ export function validateScenePlanIntent(
       return;
     }
     const cat = category as ActivityCategoryName;
+    if (cat === 'see-and-speak' && options.legacySeeAndSpeak === 'reject') {
+      out.add(
+        `${path}.category`,
+        'ACTIVITY_CATEGORY_RETIRED',
+        '"see-and-speak" is retired for new plans; use another category such as "color-and-paint".',
+      );
+      return;
+    }
+    if (cat === 'word-building') wordBuildingCount++;
     const fields = ACTIVITY_FIELDS[cat];
     const allowed = new Set([...fields.required, ...fields.optional]);
     const foreign = new Set(
@@ -908,6 +951,12 @@ export function validateScenePlanIntent(
         }
         break;
       }
+      case 'color-and-paint': {
+        const entity = entityField('entitySlug');
+        requireVisible(entity, `${path}.entitySlug`);
+        validateColorAndPaint(path, a, entity, sentence);
+        break;
+      }
       case 'word-building': {
         const entity = entityField('entitySlug');
         requireVisible(entity, `${path}.entitySlug`);
@@ -929,7 +978,7 @@ export function validateScenePlanIntent(
     }
 
     // ---- Grounding ----
-    if ('grounding' in a) {
+    if ('grounding' in a && cat !== 'color-and-paint') {
       if (a.grounding !== 'sentence' && a.grounding !== 'related') {
         out.add(`${path}.grounding`, 'INVALID_ENUM', `Invalid grounding ${show(a.grounding)}.`);
       } else if (sentence) {
@@ -964,6 +1013,80 @@ export function validateScenePlanIntent(
             );
           }
         }
+      }
+    }
+  }
+
+  // ---- Color & Paint ----
+  function validateColorAndPaint(
+    path: string,
+    a: Obj,
+    entity: string | undefined,
+    sentence: StorybookAnalysis['sentences'][number] | undefined,
+  ): void {
+    const isPalette = (v: unknown): v is PaletteColor => typeof v === 'string' && (PALETTE_COLORS as readonly string[]).includes(v);
+    let correct: PaletteColor | undefined;
+    if ('correctColor' in a) {
+      if (isPalette(a.correctColor)) correct = a.correctColor;
+      else out.add(`${path}.correctColor`, 'INVALID_ENUM', `Color ${show(a.correctColor)} is not in the palette (${PALETTE_COLORS.join(', ')}).`);
+    }
+    if ('distractorColors' in a && expectArray(out, `${path}.distractorColors`, a.distractorColors)) {
+      const dp = `${path}.distractorColors`;
+      const { min, max } = COLOR_AND_PAINT_LIMITS.distractors;
+      if (a.distractorColors.length < min || a.distractorColors.length > max) {
+        out.add(dp, 'LIMIT_EXCEEDED', `Expected ${min}-${max} distractor colors, got ${a.distractorColors.length}.`);
+      }
+      const seen = new Set<string>();
+      a.distractorColors.forEach((c, k) => {
+        const cp = `${dp}[${k}]`;
+        if (!isPalette(c)) {
+          out.add(cp, 'INVALID_ENUM', `Color ${show(c)} is not in the palette (${PALETTE_COLORS.join(', ')}).`);
+          return;
+        }
+        if (c === correct) out.add(cp, 'INVALID_ENUM', `Distractor "${c}" repeats the correct color.`);
+        else if (seen.has(c)) out.add(cp, 'DUPLICATE_VOCAB_WORD', `Duplicate distractor color "${c}".`);
+        seen.add(c);
+      });
+    }
+    let template: string | undefined;
+    if ('questionTemplate' in a) {
+      if ((COLOR_QUESTION_TEMPLATES as readonly unknown[]).includes(a.questionTemplate)) template = a.questionTemplate as string;
+      else out.add(`${path}.questionTemplate`, 'INVALID_ENUM', `Invalid question template ${show(a.questionTemplate)}.`);
+    }
+    if (!('grounding' in a)) return;
+    const gp = `${path}.grounding`;
+    if (!(COLOR_GROUNDINGS as readonly unknown[]).includes(a.grounding)) {
+      out.add(gp, 'INVALID_ENUM', `Invalid color grounding ${show(a.grounding)}.`);
+      return;
+    }
+    if (correct === undefined || entity === undefined) return; // reported above
+    if (a.grounding === 'story-text') {
+      const forms = entityNameForms(
+        entityBySlug.get(entity)!.label,
+        entity,
+        analysis.vocabulary.filter((v) => v.entitySlugs.includes(entity)).map((v) => v.word),
+      );
+      const words = (sentence?.text ?? '').toLowerCase().split(/[^\p{L}'-]+/u).filter(Boolean);
+      const grounded = words.some(
+        (w, i) => forms.has(w) && words.slice(Math.max(0, i - COLOR_WINDOW_WORDS), i).includes(correct),
+      );
+      if (!grounded) {
+        out.add(
+          gp,
+          'ACTIVITY_GROUNDING_INVALID',
+          `Color "${correct}" does not appear within ${COLOR_WINDOW_WORDS} words before "${entity}" in sentence ${sentence?.id ?? '?'}.`,
+        );
+      }
+    } else if (a.grounding === 'illustration') {
+      // The analysis does not carry per-entity color data yet, so this grounding can never be proven.
+      out.add(gp, 'ACTIVITY_GROUNDING_INVALID', 'Illustration grounding is not available: the analysis carries no color data.');
+    } else {
+      if (template !== 'recall-color') {
+        out.add(`${path}.questionTemplate`, 'ACTIVITY_GROUNDING_INVALID', 'appearance-recall must use the "recall-color" question template.');
+      }
+      const inPrompt = (assetPromptsBySlug.get(entity) ?? []).some((p) => occursAsWholeWord(p.toLowerCase(), correct));
+      if (!inPrompt) {
+        out.add(gp, 'ACTIVITY_GROUNDING_INVALID', `Color "${correct}" does not appear in the asset prompt of "${entity}".`);
       }
     }
   }

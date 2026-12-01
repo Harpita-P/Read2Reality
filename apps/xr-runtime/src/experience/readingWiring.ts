@@ -64,6 +64,11 @@ export function wireReading(options: ReadingWiringOptions): Unsubscribe {
 
   // The button belongs to the sentence that is leaving.
   const offWill = director.on('sentence-will-change', () => listen.clear());
+  // Activities took over the stage: the Read & Explore instances are gone.
+  const offSuspended = director.on('suspended', () => {
+    spanByInstance.clear();
+    listen.clear();
+  });
 
   const offStart = (options.onStart ?? onInteraction)((e) => {
     const span = spanByInstance.get(e.entityId);
@@ -76,6 +81,7 @@ export function wireReading(options: ReadingWiringOptions): Unsubscribe {
   return () => {
     offReady();
     offWill();
+    offSuspended();
     offStart();
     offEnd();
     spanByInstance.clear();

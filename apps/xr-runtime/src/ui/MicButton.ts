@@ -28,6 +28,8 @@ export interface MicButtonOptions {
 export interface MicButton {
   readonly button: PillButton;
   setState(state: SpeechState): void;
+  /** Shows or hides (and disables) the button. */
+  setVisible(visible: boolean): void;
   dispose(): void;
 }
 
@@ -56,10 +58,13 @@ export function createMicButton(options: MicButtonOptions): MicButton {
 
   let shown: 'on' | 'connecting' | 'off' = 'off';
   const off = onInteraction((e) => {
-    if (e.type === 'poke' && e.entityId === MIC_BUTTON_ID) options.onToggle();
+    if (e.type === 'poke' && e.entityId === MIC_BUTTON_ID && button.visible) options.onToggle();
   });
   return {
     button,
+    setVisible(visible) {
+      button.setVisible(visible);
+    },
     setState(state) {
       const next = state === 'listening' ? 'on' : state === 'connecting' ? 'connecting' : 'off';
       if (next === shown) return;

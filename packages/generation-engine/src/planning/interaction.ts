@@ -1,7 +1,8 @@
 // Per-sentence interaction-type derivation (Requirement 8).
 //   spatial-placement subjects          -> 'grab'
 //   touch-to-hear / hear-and-find target and hear-and-find distractors -> 'poke'
-//   see-and-speak, word-building         -> no requirement
+//   color-and-paint entity                -> 'poke' (touch the model to paint it)
+//   see-and-speak (legacy), word-building -> no requirement
 // An entity needing both 'grab' and 'poke' in one sentence is a conflict; nothing is substituted.
 import type { ActivityIntent } from '@wonderpages/shared';
 
@@ -46,6 +47,8 @@ export function deriveInteractionTypes(sentence: InteractionSentence): Interacti
     const id = activityId(sentence.sentenceId, i);
     if (a.category === 'spatial-placement') {
       for (const slug of new Set(a.subjectSlugs)) push(grab, slug, id);
+    } else if (a.category === 'color-and-paint') {
+      push(poke, a.entitySlug, id);
     } else if (a.category === 'sound-association') {
       push(poke, a.entitySlug, id);
       // hear-and-find options are all selectable by touch

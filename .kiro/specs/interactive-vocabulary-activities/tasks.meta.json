@@ -1,0 +1,232 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add `color-and-paint` to the shared types, the validator, the compiler (`CompiledColorAndPaint`, pluralized prompt), `interaction.ts` and `.kiro/agents/scene-architect.json`; retire `see-and-speak` for new outputs while the compiler still compiles legacy plans; enforce at most three `word-building` activities per page": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291765
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154298115
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154817455
+      }
+    ],
+    "1.3 Update `farm-intent.json` (bat Color & Paint grounded in \"little black bats\"), add the `recompile-plan` CLI subcommand in `services/backend/src/generation/cli.ts`, recompile, then repackage `farm-fixture/page-1` with `status` and `direct` using cached assets only": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291798
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154300077
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154818828
+      }
+    ],
+    "2.1 Add `ActivityResult` to `packages/shared` and implement `sequencer.ts`, `results.ts`, `relations.ts`, `letterSlots.ts`, `palette.ts` under `packages/xr-behaviors/src/activities/` with exports": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291823
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154301979
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154820301
+      }
+    ],
+    "3.1 Add `ActivityRunner`, `ActivityPanel`, reading-complete and page-complete panels, the \"Activities\" nav pill, `director.suspend()/resume()`, results capture and `window.__wonderpages.activities`, and wire them in `startExperience.ts`": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291846
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154827257
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156424569
+      }
+    ],
+    "3.2 Implement `SpatialController` (grab, relation judging from world bounds, snap, lock, multi-instance grouping) and `ListenController` (question, options, one Listen button, poke choice, green correct, no per-model buttons)": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291876
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154826530
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156425160
+      }
+    ],
+    "4.1 Implement `LetterBlock` (rounded box with canvas-texture letters) and `WordController` (reference model, scrambled blocks, slots, snap, bounce back, next word)": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291909
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156431672
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156926095
+      }
+    ],
+    "4.2 Implement `ColorMaterials` and `ColorController` (neutral cloned materials, floating palette, fingertip indicator, tint fade, correct reveal, retry, restore on exit)": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291946
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156429315
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156926823
+      }
+    ],
+    "5.1 Run typecheck and build for all touched packages, then stop and ask the user to validate all four activities on the Quest 3S (farm: hens on nests, NEST/BARN/BAT, rooster crow, black bats)": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154291981
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156430772
+      },
+      {
+        "executionId": "fccb0557-4edc-4233-90aa-d5a49aad232d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796158892105
+      }
+    ],
+    "5.2 Add the README Spec 7 section, update the `docs/hackathon/` usage log, run the full regression suite once, then commit and push": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154292018
+      },
+      {
+        "executionId": "fccb0557-4edc-4233-90aa-d5a49aad232d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796158892977
+      }
+    ],
+    "1.2 Write essential unit tests for validator grounding accept and reject cases and legacy compile": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154292083
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154298464
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154817606
+      }
+    ],
+    "2.2 Write essential unit tests for the sequencer and results store": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154293235
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154302501
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154821298
+      }
+    ],
+    "2.3 Write property tests": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154293444
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154303215
+      },
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154821671
+      }
+    ],
+    "1. Planning contracts and farm repackaging": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154818867
+      }
+    ],
+    "2. Pure activity logic": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796154820326
+      }
+    ],
+    "3. Runtime activity framework, Spatial and Listen controllers": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156425243
+      }
+    ],
+    "4. Word Building and Color & Paint controllers": [
+      {
+        "executionId": "91d3c5f2-86b7-4704-8b2a-850f136cec97",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796156926845
+      }
+    ]
+  }
+}

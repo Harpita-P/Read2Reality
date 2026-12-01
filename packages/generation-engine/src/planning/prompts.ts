@@ -3,7 +3,7 @@
 // structured hint fields and the activity id. Agent free text never reaches these functions.
 // There is deliberately no template for sound or asset generation prompts: those are Agent-written
 // and validated (see `validateGenerationPrompt`).
-import type { SeeAndSpeakHint, SpatialRelation } from '@wonderpages/shared';
+import type { ColorQuestionTemplate, SeeAndSpeakHint, SpatialRelation } from '@wonderpages/shared';
 import { normalizeSpoken } from '@wonderpages/xr-behaviors';
 
 /**
@@ -131,4 +131,48 @@ export function hearAndFindPrompt(): string {
 export function wordBuildingPrompt(word: string, entity: PromptEntity): string {
   const spelled = entity.properName && word.toLowerCase() === entity.label.toLowerCase() ? entity.label : word.toLowerCase();
   return `Can you spell ${spelled}?`;
+}
+
+export const pluralOf = (noun: string): string =>
+  /(?:s|x|z|ch|sh)$/.test(noun) ? `${noun}es` : /[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`;
+
+/**
+ * Color & Paint question. `noun` is the lowercase head noun of the entity (never the whole label,
+ * which may contain the answer, e.g. "Little Black Bats"). The agent picks only the fixed frame.
+ *   what-color   -> "What color is the bat?" / "What color are the bats?"
+ *   recall-color -> "Think about the bat you saw. What color was it?" / "... the bats you saw. What color were they?"
+ */
+export function colorQuestion(template: ColorQuestionTemplate, noun: string, plural: boolean): string {
+  const n = plural ? pluralOf(noun) : noun;
+  if (template === 'recall-color') {
+    return plural
+      ? `Think about the ${n} you saw. What color were they?`
+      : `Think about the ${n} you saw. What color was it?`;
+  }
+  return plural ? `What color are the ${n}?` : `What color is the ${n}?`;
+}
+
+const lastToken = (text: string): string => text.toLowerCase().split(/[^\p{L}']+/u).filter(Boolean).pop() ?? '';
+
+/**
+ * Head noun of an entity for Color & Paint wording. Uses the slug's last word as the singular and
+ * the label's last word to detect a plural label ("Little Black Bats" -> bat, plural).
+ */
+export function colorEntityNoun(label: string, slug: string, instanceCount: number): { singular: string; plural: boolean } {
+  const slugHead = slug.split('-').pop() ?? slug;
+  const labelHead = lastToken(label);
+  if (labelHead !== '' && labelHead !== slugHead && labelHead === pluralOf(slugHead)) return { singular: slugHead, plural: true };
+  return { singular: labelHead || slugHead, plural: instanceCount > 1 };
+}
+
+/** Singular and plural word forms that name an entity in story text (for grounding checks). */
+export function entityNameForms(label: string, slug: string, vocabWords: readonly string[]): Set<string> {
+  const forms = new Set<string>();
+  for (const base of [lastToken(label), slug.split('-').pop() ?? slug, ...vocabWords.map(lastToken)]) {
+    if (base === '') continue;
+    forms.add(base);
+    forms.add(pluralOf(base));
+    if (base.endsWith('s')) forms.add(base.slice(0, -1));
+  }
+  return forms;
 }

@@ -27,6 +27,8 @@ export interface ReadingProgressionOptions {
   onSpeechState?(state: SpeechState): void;
   /** Subscribes to XR `sessionend`; returns the unsubscribe. */
   onSessionEnd?(listener: () => void): () => void;
+  /** Called (after the completion delay) when the last sentence has been read completely. */
+  onPageRead?(): void;
   completionDelayMs?: number;
   now?: () => number;
 }
@@ -123,6 +125,15 @@ export function createReadingProgression(options: ReadingProgressionOptions): Re
     const st = director.getState();
     if (st.index >= st.count - 1) {
       panel.setStatus(COMPLETE_STATUS); // last sentence: celebrate, stay put
+      if (options.onPageRead) {
+        const lastEpoch = epoch;
+        clearTimer();
+        timer = setTimeout(() => {
+          timer = undefined;
+          if (disposed || lastEpoch !== epoch) return;
+          options.onPageRead?.();
+        }, delay);
+      }
       return;
     }
     const scheduledEpoch = epoch;

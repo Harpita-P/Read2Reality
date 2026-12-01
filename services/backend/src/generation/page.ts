@@ -100,11 +100,51 @@ export function acceptPlanReply(paths: Paths, pageId: string, reply: string, led
   const analysis = readAnalysis(paths, pageId);
   const text = parseFinalText(reply);
   if (!text.ok) throw new GenerationError(text.error.code, text.error.message, { ...text.error.details });
-  const compiled = compileScenePlan(text.value, analysis);
+  const compiled = compileScenePlan(text.value, analysis, undefined, { legacySeeAndSpeak: 'reject' });
   if (!compiled.ok) throw new GenerationError(compiled.error.code, compiled.error.message, { ...compiled.error.details });
   write(pageFiles(paths, pageId).intent, text.value);
   recordPlan(paths, pageId, compiled.plan, ledger);
   return compiled.plan;
+}
+
+export interface RecompileResult {
+  plan: ScenePlan;
+  keys: string[];
+  newKeys: string[];
+  written: boolean;
+}
+
+/**
+ * Replaces a page's plan from a new intent (compiled against the stored analysis) or a ready plan,
+ * then records it. Unless `allowNew`, every Requirement_Key must already be `succeeded` in the
+ * ledger; otherwise nothing is written and the offending keys are reported.
+ */
+export function recompilePlan(
+  paths: Paths,
+  pageId: string,
+  ledger: Ledger,
+  source: { intentFile: string } | { planFile: string },
+  allowNew: boolean,
+): RecompileResult {
+  let plan: ScenePlan;
+  let intent: unknown;
+  if ('intentFile' in source) {
+    intent = JSON.parse(readFileSync(source.intentFile, 'utf8'));
+    const compiled = compileScenePlan(intent, readAnalysis(paths, pageId), undefined, { legacySeeAndSpeak: 'reject' });
+    if (!compiled.ok) throw new GenerationError(compiled.error.code, compiled.error.message, { ...compiled.error.details });
+    plan = compiled.plan;
+  } else {
+    plan = JSON.parse(readFileSync(source.planFile, 'utf8')) as ScenePlan;
+  }
+  const keys = requirementsFromPlan(ledger.bookId, plan).generated.map((r) => r.key);
+  const entries = ledger.read().entries;
+  const newKeys = keys.filter((k) => entries[k]?.status !== 'succeeded');
+  if (newKeys.length > 0 && !allowNew) {
+    throw new GenerationError('NEW_REQUIREMENT_KEYS', 'The new plan needs requirements that are not succeeded in the ledger; nothing was written (pass --allow-new to record them).', { newKeys });
+  }
+  if (intent !== undefined) write(pageFiles(paths, pageId).intent, intent);
+  recordPlan(paths, pageId, plan, ledger);
+  return { plan, keys, newKeys, written: true };
 }
 
 export interface RequirementSummary {

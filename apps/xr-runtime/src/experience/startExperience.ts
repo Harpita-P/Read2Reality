@@ -3,7 +3,8 @@
 // Called by index.ts when the URL names a book and a page. It builds, in order: the stage root and
 // lighting, the glTF loader and SentenceStage, the SceneDirector (with the generation-engine
 // `toSceneGraph` projection), the SoundPlayer, the motion system, the status panel, the sentence
-// panel with its Back/Next/Restart row, the word highlights and the contextual Listen buttons; then
+// panel with its Back/Next/Restart row, the word highlights and the contextual Listen buttons, the
+// vocabulary activity runner (Spec 7: ActivityRunner, its own plan-mode stage and results); then
 // it loads the package and shows the first sentence. Navigation is on by default (the old
 // `controls=1` gate is no longer needed).
 // The existing InteractionSystem, ChallengeSystem and PerformanceSystem are registered by index.ts
@@ -32,6 +33,9 @@ import { createSentenceStage, type InteractionMode } from '../stage/SentenceStag
 import { StageMotion, setActiveStageMotion } from '../stage/StageMotion';
 import { createStageRoot } from '../stage/StageRoot';
 import { setInstanceCountProvider } from '../systems/PerformanceSystem';
+import { createActivityBridge } from '../activities/activityBridge';
+import { createActivityRunner, type ActivityRunner } from '../activities/ActivityRunner';
+import { createActivityScene } from '../activities/ActivityScene';
 import { createStatusPanel, NEUTRAL_CONTINUE_MESSAGE, NEUTRAL_READY_MESSAGE } from '../ui/StatusPanel';
 import { createListenButtons } from '../ui/ListenButtons';
 import { createMicButton } from '../ui/MicButton';
@@ -66,6 +70,8 @@ export interface ExperienceHandle {
   /** The sentence panel; Spec 6 reading aloud calls `highlight(span, 'speech')` on it. */
   readonly panel: SentencePanel;
   readonly soundPlayer: SoundPlayer;
+  /** Runs the vocabulary activities (Spec 7). */
+  readonly activities?: ActivityRunner;
   /** Applies to sentences shown afterwards. */
   setInteractionMode(mode: InteractionMode): void;
   /** Re-anchors the stage to the current head pose. False when there is no valid pose. */
@@ -182,7 +188,15 @@ export async function startExperience(
       reducedMotion,
     });
     cleanups.push(() => panel.dispose());
-    const nav = createNavControls({ world, mount: panel.mount, y: 0, director });
+    let activities: ActivityRunner | undefined;
+    const nav = createNavControls({
+      world,
+      mount: panel.mount,
+      y: 0,
+      director,
+      onActivities: () => void activities?.start(),
+    });
+    nav.setActivitiesVisible(false); // shown once the package has runnable activities
     cleanups.push(() => nav.dispose());
 
     // --- Sound ---------------------------------------------------------------------------------
@@ -217,6 +231,7 @@ export async function startExperience(
       panel,
       recognizer,
       soundPlayer,
+      onPageRead: () => activities?.showReadingComplete(),
       onSpeechState: (s) => mic.setState(s),
       onSessionEnd: (listener) => {
         world.renderer.xr.addEventListener('sessionend', listener);
@@ -224,6 +239,47 @@ export async function startExperience(
       },
     });
     cleanups.push(() => progression?.dispose());
+
+    // --- Vocabulary activities (Spec 7) ---------------------------------------------------------
+    // Their own stage (plan mode, same loader, registry and motion) so the Read & Explore stage's
+    // mode is never touched. The director is suspended while they run, so entity ids never overlap.
+    const activityStage = createSentenceStage({
+      world,
+      stageRoot,
+      loader,
+      registry,
+      zone,
+      motion,
+      interactionMode: 'plan',
+    });
+    const activityScene = createActivityScene({
+      world,
+      stage: activityStage,
+      stageGroup: stageRoot.group,
+      toSceneGraph: projectSceneGraph,
+      getPackage: () => loadedPkg,
+    });
+    const activityBridge = createActivityBridge({ bookId, pageId });
+    activities = createActivityRunner({
+      world,
+      stageRoot,
+      director,
+      sentencePanel: panel,
+      nav,
+      mic,
+      listen,
+      stopReading: () => progression?.stop(),
+      scene: activityScene,
+      soundPlayer,
+      motion,
+      camera: world.camera,
+      getPackage: () => loadedPkg,
+      results: activityBridge,
+      zone,
+      reducedMotion,
+    });
+    const activityRunner = activities;
+    cleanups.push(() => activityRunner.dispose());
 
     // --- Head anchoring and session start ------------------------------------------------------
     const xr = world.renderer.xr;
@@ -260,6 +316,7 @@ export async function startExperience(
       statusPanel.update(delta);
       panel.update(delta);
       listen.update();
+      activityRunner.update(delta);
       if (anchorPending && recenter()) anchorPending = false;
     });
     cleanups.push(() => setExperienceTick(undefined));
@@ -273,6 +330,12 @@ export async function startExperience(
       goTo: (index) => director.goTo(index),
       playSound: (soundId) => playCurrentSound(director, soundPlayer, soundId),
       recenter,
+      activities: {
+        results: () => activityRunner.results(),
+        current: () => activityRunner.current(),
+        start: () => activityRunner.start(),
+        skip: () => activityRunner.skip(),
+      },
       speech: {
         start: () => progression!.start(),
         stop: () => progression!.stop(),
@@ -291,10 +354,11 @@ export async function startExperience(
     const loaded = await client.load(bookId, pageId);
     if (!loaded.ok) {
       showPackageError(loaded.error); // page text outside the headset, details in the console
-      return { director, panel, soundPlayer, setInteractionMode: setMode, recenter, teardown: teardownAll };
+      return { director, panel, soundPlayer, activities, setInteractionMode: setMode, recenter, teardown: teardownAll };
     }
     loadedPkg = loaded.pkg;
     soundPlayer.load(loaded.pkg.sounds);
+    activityRunner.refresh();
     const count = loaded.pkg.plan.sentences.length;
     const start = selection.sentence !== undefined && selection.sentence < count ? selection.sentence : 0;
     statusPanel.clearMessage();
@@ -303,7 +367,7 @@ export async function startExperience(
       console.warn(`[WonderPages] could not show the first sentence: ${result.code}`);
       statusPanel.showMessage(NEUTRAL_READY_MESSAGE);
     }
-    return { director, panel, soundPlayer, setInteractionMode: setMode, recenter, teardown: teardownAll };
+    return { director, panel, soundPlayer, activities, setInteractionMode: setMode, recenter, teardown: teardownAll };
   } catch (err) {
     console.error('[WonderPages] experience setup failed:', err);
     await teardownAll();

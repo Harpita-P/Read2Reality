@@ -1,7 +1,7 @@
 // Canvas-drawn icons and pill buttons. Icons are shapes, not font glyphs, so they render the
 // same on every device font. `size` is the icon's bounding box edge in canvas pixels.
 
-export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic';
+export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic' | 'star' | 'book' | 'none';
 
 export function drawGlyph(
   ctx: CanvasRenderingContext2D,
@@ -65,6 +65,37 @@ export function drawGlyph(
       }
       break;
     }
+    case 'star': {
+      // Five-pointed star.
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const x = cx + rad * Math.cos(a);
+        const y = cy + rad * Math.sin(a);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
+      ctx.lineWidth = size * 0.08;
+      ctx.stroke();
+      break;
+    }
+    case 'book': {
+      // Open book: two pages meeting at the spine.
+      ctx.moveTo(cx, cy - r * 0.55);
+      ctx.quadraticCurveTo(cx - r * 0.55, cy - r * 0.85, cx - r, cy - r * 0.55);
+      ctx.lineTo(cx - r, cy + r * 0.7);
+      ctx.quadraticCurveTo(cx - r * 0.55, cy + r * 0.4, cx, cy + r * 0.7);
+      ctx.quadraticCurveTo(cx + r * 0.55, cy + r * 0.4, cx + r, cy + r * 0.7);
+      ctx.lineTo(cx + r, cy - r * 0.55);
+      ctx.quadraticCurveTo(cx + r * 0.55, cy - r * 0.85, cx, cy - r * 0.55);
+      ctx.moveTo(cx, cy - r * 0.55);
+      ctx.lineTo(cx, cy + r * 0.7);
+      ctx.lineWidth = size * 0.1;
+      ctx.stroke();
+      break;
+    }
     case 'mic': {
       // Capsule body, a cup around it, and a stand.
       const bw = r * 0.62;
@@ -109,13 +140,17 @@ export function drawPill(ctx: CanvasRenderingContext2D, w: number, h: number, o:
   ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'left';
-  const iconSize = fontSize * 0.95;
-  const gap = fontSize * 0.4;
+  const hasGlyph = o.glyph !== 'none';
+  const iconSize = hasGlyph ? fontSize * 0.95 : 0;
+  const gap = hasGlyph ? fontSize * 0.4 : 0;
   const textWidth = ctx.measureText(o.text).width;
   const total = iconSize + gap + textWidth;
   const x0 = (w - total) / 2;
   const cy = h / 2;
-  if (o.glyphSide === 'left') {
+  if (!hasGlyph) {
+    ctx.fillStyle = o.ink;
+    ctx.fillText(o.text, x0, cy + fontSize * 0.04);
+  } else if (o.glyphSide === 'left') {
     drawGlyph(ctx, o.glyph, x0 + iconSize / 2, cy, iconSize, o.ink);
     ctx.fillStyle = o.ink;
     ctx.fillText(o.text, x0 + iconSize + gap, cy + fontSize * 0.04);

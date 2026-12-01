@@ -35,6 +35,9 @@ export interface PillButton {
   readonly entity: Entity;
   /** Redraws the face (only call on change). */
   setFace(face: PillOptions): void;
+  /** Hides the button and makes it untouchable (it stops being a PokeInteractable), or restores it. */
+  setVisible(visible: boolean): void;
+  readonly visible: boolean;
   dispose(): void;
 }
 
@@ -80,13 +83,31 @@ export function createPillButton(options: PillButtonOptions): PillButton {
   });
 
   let disposed = false;
+  let visible = true;
   return {
     id,
     mesh,
     entity,
+    get visible() {
+      return visible;
+    },
     setFace(face) {
       currentFace = face;
       draw(shownFace());
+    },
+    setVisible(next) {
+      if (disposed || next === visible) return;
+      visible = next;
+      mesh.visible = next;
+      try {
+        if (next) entity.addComponent(PokeInteractable);
+        else {
+          entity.removeComponent(PokeInteractable);
+          setPressed(false);
+        }
+      } catch (err) {
+        console.warn('[WonderPages] button visibility failed:', err instanceof Error ? err.message : String(err));
+      }
     },
     dispose() {
       if (disposed) return;

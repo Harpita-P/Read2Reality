@@ -44,7 +44,14 @@ export interface DirectorState {
   entities: DirectorEntityState[];
 }
 
-export type NavFailureCode = 'OUT_OF_RANGE' | 'NOT_LOADED' | 'SUPERSEDED' | 'DISPOSED' | 'PREPARE_FAILED';
+export type NavFailureCode =
+  | 'OUT_OF_RANGE'
+  | 'NOT_LOADED'
+  | 'SUPERSEDED'
+  | 'DISPOSED'
+  | 'PREPARE_FAILED'
+  /** Navigation is refused while the director is suspended (activities are running). */
+  | 'SUSPENDED';
 
 /**
  * `ok` means the requested sentence is shown (or, for `next()` on the last sentence and
@@ -67,6 +74,10 @@ export interface DirectorEvents {
   /** Emitted once the new sentence is shown and the old one is gone. */
   'sentence-ready': DirectorState;
   'end-reached': { index: number };
+  /** The shown sentence was hidden because activities took over the stage. */
+  suspended: { index: number };
+  /** The suspended sentence is being shown again. */
+  resumed: { index: number };
   error: { code: string; message: string; sentenceId?: string };
 }
 
@@ -85,6 +96,14 @@ export interface SceneDirector {
   getSentence(): DirectorSentence | undefined;
   /** Returns an unsubscribe function. A throwing handler never breaks the director. */
   on<E extends keyof DirectorEvents>(event: E, handler: (payload: DirectorEvents[E]) => void): () => void;
+  /**
+   * Hides the shown sentence (its entities and loader references are released) and refuses
+   * navigation until `resume()`. Pending navigations are superseded. Idempotent.
+   */
+  suspend(): Promise<void>;
+  /** Shows the sentence that was shown at `suspend()` (or `atIndex`). No-op when not suspended. */
+  resume(atIndex?: number): Promise<NavResult>;
+  readonly suspended: boolean;
   /** Idempotent. Hides the shown sentence, discards prepared ones, clears subscriptions. */
   dispose(): Promise<void>;
 }
@@ -171,6 +190,9 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
 
   let pkg: ExperiencePackage | undefined;
   let disposed = false;
+  let suspended = false;
+  /** Sentence to show again on `resume()`. */
+  let suspendedIndex = 0;
   /** Monotonic request token; the newest value is the only one allowed to commit. */
   let latest = 0;
   /** Index of the last accepted request (what `next`/`previous` are relative to). */
@@ -364,6 +386,10 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
 
     // Already showing it (and not asked to rebuild): cancel whatever was pending and stay.
     if (current && current.index === index && !force) {
+      // A superseded forced rebuild (restart) may have left a slot for this very sentence. It will
+      // never be shown, and the window keeps neighbours only, so release it instead of retaining it.
+      const stale = slots.get(index);
+      if (stale) releaseSlot(stale);
       endLoading();
       if (state.status !== 'ready') setState({ status: 'ready' });
       startPrefetch();
@@ -463,6 +489,7 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
     const count = next.plan.sentences.length;
     if (!Number.isInteger(startIndex) || startIndex < 0 || startIndex >= count) return failure('OUT_OF_RANGE');
     const token = ++latest;
+    suspended = false;
     stopPrefetch();
     releaseAllSlots();
     endLoading();
@@ -479,6 +506,7 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
 
   async function goTo(index: number): Promise<NavResult> {
     if (disposed) return failure('DISPOSED');
+    if (suspended) return failure('SUSPENDED');
     if (!pkg) return failure('NOT_LOADED');
     if (!inRange(index)) return failure('OUT_OF_RANGE');
     return navigate(index);
@@ -486,6 +514,7 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
 
   async function next(): Promise<NavResult> {
     if (disposed) return failure('DISPOSED');
+    if (suspended) return failure('SUSPENDED');
     if (!pkg) return failure('NOT_LOADED');
     const target = requestedIndex + 1;
     if (target < pkg.plan.sentences.length) return navigate(target);
@@ -500,6 +529,7 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
 
   async function previous(): Promise<NavResult> {
     if (disposed) return failure('DISPOSED');
+    if (suspended) return failure('SUSPENDED');
     if (!pkg) return failure('NOT_LOADED');
     if (requestedIndex > 0) return navigate(requestedIndex - 1);
     await settle();
@@ -509,8 +539,38 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
 
   async function restart(): Promise<NavResult> {
     if (disposed) return failure('DISPOSED');
+    if (suspended) return failure('SUSPENDED');
     if (!pkg) return failure('NOT_LOADED');
     return navigate(0, true);
+  }
+
+  async function suspend(): Promise<void> {
+    if (disposed || suspended || !pkg) return;
+    suspended = true;
+    latest++; // any pending navigation is now stale and will not commit
+    stopPrefetch();
+    endLoading();
+    // Let a commit that is mid-handoff finish, so exactly one sentence is shown.
+    await Promise.all([...hiding]);
+    const old = current;
+    suspendedIndex = old?.index ?? requestedIndex;
+    current = undefined;
+    // Neighbour slots stay prepared (their loader references keep the GLBs cached for `resume`).
+    if (old) await hideShown(old.shown, animate);
+    if (disposed) return;
+    setState({ status: 'ready', entities: [] });
+    emit('suspended', { index: suspendedIndex });
+  }
+
+  async function resume(atIndex?: number): Promise<NavResult> {
+    if (disposed) return failure('DISPOSED');
+    if (!suspended) return { ok: true, index: state.index };
+    if (!pkg) return failure('NOT_LOADED');
+    suspended = false;
+    if (atIndex !== undefined && inRange(atIndex)) suspendedIndex = atIndex;
+    requestedIndex = suspendedIndex;
+    emit('resumed', { index: suspendedIndex });
+    return navigate(suspendedIndex);
   }
 
   function getSentence(): DirectorSentence | undefined {
@@ -562,6 +622,11 @@ export function createSceneDirector<P extends PreparedLike, S extends ShownLike>
     getState: snapshot,
     getSentence,
     on,
+    suspend,
+    resume,
+    get suspended() {
+      return suspended;
+    },
     dispose,
   };
 }

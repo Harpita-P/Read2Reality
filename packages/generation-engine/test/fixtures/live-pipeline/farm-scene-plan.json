@@ -183,7 +183,7 @@
             "widthMeters": 0.06,
             "depthMeters": 0.06
           },
-          "interactionType": "none",
+          "interactionType": "poke",
           "properName": false,
           "instanceCount": 1
         },
@@ -208,27 +208,17 @@
       "activities": [
         {
           "id": "s3-a1",
-          "category": "see-and-speak",
+          "category": "color-and-paint",
           "entitySlug": "bat",
-          "word": "bat",
-          "acceptedAnswers": [
-            "bat",
-            "bats"
+          "correctColor": "black",
+          "options": [
+            "orange",
+            "white",
+            "brown",
+            "black"
           ],
-          "grounding": "sentence",
-          "prompts": {
-            "independentRecall": "What is this?",
-            "guidedRepetition": "This is a bat. Can you say bat?",
-            "nonverbal": "Can you tap the word that matches?"
-          },
-          "nonverbal": {
-            "mode": "word-cards",
-            "cardWords": [
-              "nests",
-              "barn",
-              "bat"
-            ]
-          }
+          "grounding": "story-text",
+          "prompt": "What color are the bats?"
         },
         {
           "id": "s3-a2",

@@ -28,6 +28,7 @@ function analysisWith(word: string): StorybookAnalysis {
 /** A compilable intent whose sentence s1 holds only a word-building activity for `word`. */
 function intentWithWord(base: any, word: string): any {
   const intent = structuredClone(base);
+  for (const sentence of intent.sentences.slice(1)) sentence.activities = sentence.activities.filter((a: any) => a.category !== 'word-building');
   intent.sentences[0].activities = [{ category: 'word-building', word, entitySlug: 'kitten', grounding: 'sentence' }];
   return intent;
 }

@@ -113,21 +113,16 @@
       ],
       "activities": [
         {
-          "category": "see-and-speak",
+          "category": "color-and-paint",
           "entitySlug": "bat",
-          "word": "bat",
-          "acceptedAnswers": [
-            "bat",
-            "bats"
+          "correctColor": "black",
+          "distractorColors": [
+            "brown",
+            "orange",
+            "white"
           ],
-          "nonverbalAlternative": {
-            "mode": "word-cards",
-            "distractorWords": [
-              "barn",
-              "nests"
-            ]
-          },
-          "grounding": "sentence"
+          "grounding": "story-text",
+          "questionTemplate": "what-color"
         },
         {
           "category": "word-building",

@@ -46,6 +46,8 @@ import {
 } from './placement';
 import {
   cardWordOrder,
+  colorEntityNoun,
+  colorQuestion,
   guidedRepetitionPrompt,
   hearAndFindPrompt,
   placementQuestion,
@@ -60,6 +62,14 @@ import {
 import { DEFAULT_STAGE_CONFIG } from './stageConfig';
 import { validateScenePlanIntent } from './validator';
 import { normalizeWord, toLetterSequence } from './wordBuilding';
+
+export interface CompileOptions {
+  /**
+   * 'allow' (default) compiles a legacy `see-and-speak` activity unchanged so stored plans and old
+   * fixtures keep working; 'reject' is used for new Scene Architect output (retired category).
+   */
+  legacySeeAndSpeak?: 'allow' | 'reject';
+}
 
 export type CompileResult = { ok: true; plan: ScenePlan } | { ok: false; error: PlanError };
 
@@ -102,8 +112,9 @@ export function compileScenePlan(
   rawIntent: unknown,
   analysis: StorybookAnalysis,
   stage: StageConfig = DEFAULT_STAGE_CONFIG,
+  options: CompileOptions = {},
 ): CompileResult {
-  const validation = validateScenePlanIntent(rawIntent, analysis, stage);
+  const validation = validateScenePlanIntent(rawIntent, analysis, stage, options);
   if (!validation.ok) return { ok: false, error: planIssuesToError(validation.issues) };
   const intent: ScenePlanIntent = validation.intent;
 
@@ -331,6 +342,20 @@ export function compileScenePlan(
             ...(a.distractorSlugs ? { distractorSlugs: [...a.distractorSlugs], optionSlugs: cardWordOrder(id, [a.entitySlug, ...a.distractorSlugs]) } : {}),
           });
           break;
+        case 'color-and-paint': {
+          const count = affordanceBySlug.get(a.entitySlug)?.instanceCount ?? 1;
+          const noun = colorEntityNoun(entityBySlug.get(a.entitySlug)!.label, a.entitySlug, count);
+          activities.push({
+            id,
+            category: 'color-and-paint',
+            entitySlug: a.entitySlug,
+            correctColor: a.correctColor,
+            options: cardWordOrder(id, [a.correctColor, ...a.distractorColors]) as typeof a.distractorColors,
+            grounding: a.grounding,
+            prompt: colorQuestion(a.questionTemplate, noun.singular, noun.plural),
+          });
+          break;
+        }
         case 'word-building': {
           const normalized = normalizeWord(a.word);
           if (!normalized.ok) {

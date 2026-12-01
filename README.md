@@ -32,16 +32,18 @@ To open the dev server on a Quest 3S over USB, run `adb reverse tcp:5173 tcp:517
 
 `planScene(analysis)` turns a validated `StorybookAnalysis` into a plan of per-sentence 3D scenes and vocabulary activities. It runs the `scene-architect` custom agent (`.kiro/agents/scene-architect.json`, same restrictions as `storybook-analyst`: no tools, no MCP, deny rules) through Kiro CLI V3, then validates and compiles its output. The agent only chooses entities, sizes, named anchors or relations, activities, and generation prompts for assets and sounds. Deterministic code owns all coordinates, sentence text and every child-facing prompt.
 
-The plan supports four activities:
+The plan supports four activities, run in this order:
 
-1. **See & Speak:** "What is this?", with accepted spoken answers, a structured hint, guided repetition and a word-card alternative.
-2. **Spatial Placement & Grouping:** grab entities and place them relative to another (near, inside, on, under, give-to and more). Relations the reference can't support are rejected, never substituted.
-3. **Listen & Identify:** touch to hear a sound, or hear a sound and find the entity.
-4. **3D Word Building:** spell a word with procedural letters, which the runtime builds.
+1. **Spatial Placement & Grouping:** grab entities and place them relative to another (near, inside, on, under, give-to and more). Relations the reference can't support are rejected, never substituted.
+2. **3D Word Building:** spell a word with procedural letters, which the runtime builds (at most 3 per page).
+3. **Listen & Identify:** hear a sound and find the entity that makes it.
+4. **Color & Paint:** paint a neutral model and choose its colour.
 
-Activities are chosen across the whole page. The target is one See & Speak, one spatial comprehension question (for example "Where do the hens sleep?"), one hear-and-find sound, and three spellings, when the page supports them. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
+See & Speak is retired for new outputs; the compiler still accepts legacy plans that contain it and the runtime skips it.
 
-The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) use all four activities. The kitten story reuses the orange kitten GLB. The runtime does not yet run these activities (planned for a later spec), and speech recognition is not built.
+Activities are chosen across the whole page, only when the content fits: for example one spatial comprehension question (such as "Where do the hens sleep?"), one hear-and-find sound, up to three spellings and one colour question. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
+
+The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) exercise the planner.
 
 ## Multimodal generation (Spec 4)
 
@@ -207,7 +209,7 @@ Press the mic button and read the sentence aloud. Each spoken word is checked ag
 - **Model:** `scribe_v3_live` through `@elevenlabs/client`, with a 1.2 s VAD commit. No keyterm or prompt biasing is sent.
 - **Word matching:** exact after normalization (lowercase, punctuation stripped, apostrophes removed). Only the stable part of a partial transcript is judged (all but the last word); a commit judges everything. A wrong word turns red and can still be corrected by a later correct word.
 - **Progression:** when the last word is read, the next sentence opens after 1.2 s and the mic stays on. On the last sentence a completion message is shown. An epoch counter, bumped on every sentence change, drops late transcripts from the previous sentence. Transcripts during or just after a Listen sound are ignored.
-- **`SpeechRecognizer`:** provider-agnostic interface in `apps/xr-runtime/src/speech/SpeechRecognizer.ts` (`start`, `stop`, `state`, and `partial`, `committed`, `error`, `state` events). Spec 7 (See & Speak) reuses it.
+- **`SpeechRecognizer`:** provider-agnostic interface in `apps/xr-runtime/src/speech/SpeechRecognizer.ts` (`start`, `stop`, `state`, and `partial`, `committed`, `error`, `state` events). It is kept for later speech activities.
 - **Mic button:** beside the navigation row. "Read aloud" (blue) is off; "Listening…" with an amber dot is connecting and with a red dot is streaming.
 - **Colours:** violet = current word, green = read correctly, red = needs another try, yellow = a touched or grabbed model.
 - **Debug hook:** `window.__wonderpages.speech.start()`, `.stop()` and `.state`.
@@ -224,6 +226,38 @@ Known limitations:
 - The violet current-word highlight is not yet validated on the headset.
 
 Live validation results: `docs/hackathon/spec6-live-validation.md`.
+
+## Interactive vocabulary activities (Spec 7)
+
+After Read & Explore, a child can run the page's activities in the order Spatial, Word Building, Listen & Identify, Color & Paint. The Read & Explore stage is suspended (`director.suspend()`) while they run and restored afterwards (`resume()`).
+
+**Entering:** when the last sentence is read, a "You read the whole page!" panel offers the activities. An "Activities" pill in the navigation row starts them at any time. Each activity shows its question with "Activity N of M" and Back, Skip and Restart buttons. The page-complete panel appears after the last one, with a way back to reading.
+
+**Results:** each item produces an `ActivityResult` (`packages/shared/src/activity-result.ts`: activity id and type, sentence, target word, attempts, completed, assistance counts for skips, hints and replays, start and end times). Results are kept in memory, saved to `localStorage` under `wonderpages.activities.<book>.<page>` (latest session only; a corrupt entry is discarded), and exposed live as `window.__wonderpages.activities`.
+
+**Interaction models:**
+- **Spatial:** grab a subject and bring it to the reference. Association is by contact or proximity, checked every frame while held: tolerance is max(5 cm, 0.4 × the smaller object's largest dimension), and directional relations (above, below, in front of, behind) allow 1.5× that. On recognition the grab is released, the object snaps to its final pose, locks and glows green. Nothing is rejected.
+- **Word Building:** the word's model stands as the reference, with empty slot pads and scrambled letter blocks. Releasing a block near an empty slot snaps it in: the pad turns green for the right letter, soft red for a wrong one. Placed blocks can be picked out and moved. The word is complete when every slot holds its correct letter. A hint glows the right block after repeated wrong placements. Block size adapts to the word length (9.5 cm nominal, 6 cm minimum), with all layout dimensions and the snap radius scaled to it.
+- **Listen & Identify:** a Listen button plays the sound (replays count as assistance). Poke the model that makes it. A wrong choice wobbles gently; the right one glows green.
+- **Color & Paint:** the model appears in a neutral material. Poke a paint blob on the painter's palette, and a brush appears on the nearest hand's index fingertip. Touch the model to paint it. A correct colour restores the original textures; a wrong one fades back to neutral.
+
+**Color & Paint grounding:** the planner only asks a colour question it can justify: `story-text` (the colour word is in the sentence next to the entity), `appearance-recall` ("what colour was...", the colour is in the entity's asset prompt), or `illustration` (rejected until the analysis carries colour data).
+
+**Repackaging the farm fixture from cache** (no provider calls; fails if any requirement key is not already cached):
+
+```bash
+npm run generation -- recompile-plan --book farm-fixture --page page-1 --intent packages/generation-engine/test/fixtures/live-pipeline/farm-intent.json
+npm run generation -- status --book farm-fixture --page page-1
+npm run generation -- direct --book farm-fixture --page page-1
+```
+
+Known limitations:
+- The larger, adaptive Word Building blocks are not yet validated on the headset.
+- Illustration colour grounding is not supported yet.
+- Word Building has no tile swapping: a block is picked out and moved, not exchanged with another.
+- The brush goes on the hand whose fingertip is nearest the poked blob.
+
+Live validation results: `docs/hackathon/spec7-live-validation.md`.
 
 ## Known limitations
 

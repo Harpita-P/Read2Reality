@@ -97,7 +97,7 @@ export async function planScene(analysis: StorybookAnalysis, options: PlanSceneO
   const text = parseFinalText(run.finalText);
   if (!text.ok) return fail(text.error);
 
-  const compiled = compileScenePlan(text.value, analysis, options.stage ?? DEFAULT_STAGE_CONFIG);
+  const compiled = compileScenePlan(text.value, analysis, options.stage ?? DEFAULT_STAGE_CONFIG, { legacySeeAndSpeak: 'reject' });
   if (!compiled.ok) return fail(compiled.error);
   return { ok: true, plan: compiled.plan, metrics: { ...metrics, durationMs: Math.max(0, performance.now() - t0) } };
 }

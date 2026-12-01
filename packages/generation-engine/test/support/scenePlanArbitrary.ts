@@ -406,6 +406,14 @@ function buildIntent(p: ParamsT): ScenePlanIntent {
     };
   });
 
+  // A page allows at most three word-building activities: drop any extra from the last sentence.
+  let wordBuildings = 0;
+  for (const sentence of sentences) {
+    sentence.activities = sentence.activities.filter((x) => {
+      if ((x as { category: string }).category !== 'word-building') return true;
+      return ++wordBuildings <= 3;
+    });
+  }
   return {
     schemaVersion: 'scene-plan.agent.v1',
     entityAffordances,
@@ -440,6 +448,10 @@ export const affordanceOf = (intent: any, slug: string): any => intent.entityAff
 
 /** Appends an activity to a sentence and returns its path. */
 export function appendActivity(intent: any, sentenceIndex: number, activity: any): string {
+  if (activity.category === 'word-building') {
+    // a page allows three word-building activities: drop the optional ones from later sentences so only the fault under test fails
+    for (const later of intent.sentences.slice(2)) later.activities = later.activities.filter((x: any) => x.category !== 'word-building');
+  }
   const s = intent.sentences[sentenceIndex];
   s.activities.push(activity);
   return `sentences[${sentenceIndex}].activities[${s.activities.length - 1}]`;

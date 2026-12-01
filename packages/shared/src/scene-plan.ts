@@ -123,8 +123,33 @@ export interface WordBuildingActivity {
   relatedWord?: string;
 }
 
+// --- Color & Paint (Spec 7) -------------------------------------------------------------------
+
+export const PALETTE_COLORS = [
+  'red', 'blue', 'green', 'yellow', 'orange', 'purple', 'black', 'white', 'brown', 'pink', 'gray',
+] as const;
+export type PaletteColor = (typeof PALETTE_COLORS)[number];
+
+/** Why the correct color is true: the sentence says so, the illustration shows it, or the model's own prompt says so. */
+export type ColorGrounding = 'story-text' | 'illustration' | 'appearance-recall';
+
+/** Fixed question frames; the compiler turns them into child-facing text. */
+export type ColorQuestionTemplate = 'what-color' | 'recall-color';
+
+export const COLOR_AND_PAINT_LIMITS = { distractors: { min: 2, max: 4 }, maxWordBuildingPerPage: 3 } as const;
+
+export interface ColorAndPaintActivity {
+  category: 'color-and-paint';
+  entitySlug: string;
+  correctColor: PaletteColor;
+  distractorColors: PaletteColor[]; // 2-4, distinct from each other and from correctColor
+  grounding: ColorGrounding;
+  questionTemplate: ColorQuestionTemplate;
+}
+
 export type ActivityIntent =
-  | SeeAndSpeakActivity | SpatialPlacementActivity | SoundAssociationActivity | WordBuildingActivity;
+  | SeeAndSpeakActivity | SpatialPlacementActivity | SoundAssociationActivity | WordBuildingActivity
+  | ColorAndPaintActivity;
 
 export type ActivityCategory = ActivityIntent['category'];
 
@@ -197,6 +222,17 @@ export interface CompiledSeeAndSpeak {
   nonverbal: { mode: 'word-cards'; cardWords: string[] }; // deterministic shuffled order
 }
 
+export interface CompiledColorAndPaint {
+  id: string;
+  category: 'color-and-paint';
+  entitySlug: string;
+  correctColor: PaletteColor;
+  /** Correct color plus distractors in a deterministic shuffled order. */
+  options: PaletteColor[];
+  grounding: ColorGrounding;
+  prompt: string;
+}
+
 export interface TargetRegion {
   minX: number; maxX: number;
   minY: number; maxY: number;
@@ -208,7 +244,8 @@ export type CompiledActivity =
   | CompiledSeeAndSpeak
   | (Omit<SpatialPlacementActivity, 'relatedWord'> & { id: string; targetRegion: TargetRegion; prompt: string; question?: string })
   | (Omit<SoundAssociationActivity, 'relatedWord'> & { id: string; prompt: string; optionSlugs?: string[] })
-  | (Omit<WordBuildingActivity, 'word' | 'relatedWord'> & { id: string; letterSequence: LetterSequence; prompt: string });
+  | (Omit<WordBuildingActivity, 'word' | 'relatedWord'> & { id: string; letterSequence: LetterSequence; prompt: string })
+  | CompiledColorAndPaint;
 
 export interface CompiledEntity {
   slug: string;
@@ -263,6 +300,7 @@ export type PlanValidationIssueCode =
   | 'ACTIVITY_GROUNDING_INVALID'
   | 'INTERACTION_CONFLICT'
   | 'ACTIVITY_CATEGORY_MISMATCH'
+  | 'ACTIVITY_CATEGORY_RETIRED' // see-and-speak in a new agent output
   | 'ASSET_CONFLICT'; // one assetId declared with a different source or height
 
 export type PlanErrorCode =

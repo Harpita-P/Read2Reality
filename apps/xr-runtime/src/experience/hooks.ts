@@ -1,8 +1,31 @@
 // Shape of `window.__wonderpages`: the debug hooks of the test scene (requestHint, nextChallenge)
 // and of the dynamic experience (director, next, previous, restart, goTo, playSound, recenter).
 // Only one of the two sets is installed in a given session.
+import type { ActivityResult } from '@wonderpages/shared';
 import type { PlayResult } from '../audio/SoundPlayer';
 import type { NavResult, SceneDirector } from '../director/SceneDirector';
+
+/** Where the activity runner is, for console checks. */
+export interface ActivityStatus {
+  view: 'idle' | 'reading-complete' | 'running' | 'page-complete';
+  /** Absent outside a running activity. */
+  id?: string;
+  type?: string;
+  targetWord?: string;
+  /** 1-based, as shown in "Activity N of M". */
+  index?: number;
+  total: number;
+}
+
+export interface ActivityHooks {
+  /** The session's recorded results (completed and skipped items). */
+  results(): ActivityResult[];
+  current(): ActivityStatus;
+  /** Enters the activities from the first item. */
+  start(): Promise<void>;
+  /** Skips the current item, or moves on after a finished one. */
+  skip(): void;
+}
 
 export interface WonderPagesHooks {
   // Test scene
@@ -19,6 +42,8 @@ export interface WonderPagesHooks {
   playSound?(soundId?: string): Promise<PlayResult>;
   /** Re-anchors the stage to the current head pose. False when no valid pose is available. */
   recenter?(): boolean;
+  /** Vocabulary activities (Spec 7): `results()`, `current()`, `start()`, `skip()`. */
+  activities?: ActivityHooks;
   /** Console control of live reading: `__wonderpages.speech.start()` / `.stop()` / `.state`. */
   speech?: { start(): Promise<void>; stop(): void; readonly state: string };
 }
