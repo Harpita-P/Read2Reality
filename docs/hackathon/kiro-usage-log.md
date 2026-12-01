@@ -54,7 +54,12 @@ This log records meaningful uses of Kiro features during the development of Wond
 
 | Date | Feature | What was accomplished |
 |---|---|---|
-| _(pending)_ | Multi-agent orchestration | — |
+| 2026-11-30 | Installation and setup | Installed Kiro Crew v0.14.0 on macOS (Apple Silicon). Crew detected the existing Kiro CLI v3.6.2 authentication, and the local gateway and dashboard started successfully. |
+| 2026-11-30 | Custom agent validation | Both existing custom agent specifications, `storybook-analyst` and `scene-architect`, passed `kirocrew agent validate` with zero problems. |
+| 2026-11-30 | Headless CLI execution | A headless Crew run returned structured JSON with exit code 0 in 10.9 s, costing 0.1576 credits. The JSONL transcript confirmed the assistant's exact response, `CREW_READY`. |
+| 2026-11-30 | Conductor dispatch | Headless Conductor mode selected `kirocrew-conductor` and attempted `work_dispatch`, but stopped with exit code 3 because approval was required (0.2356 credits). After resuming the run through the dashboard, the Conductor dispatched two independent workers. Both completed, returning `ALPHA_READY` and `BETA_READY`. Total for the Crew experiments: about 0.39 credits. |
+| 2026-11-30 | Open items | Not yet verified: unattended Conductor authorization (dispatch without a manual dashboard approval), and running our own `storybook-analyst` and `scene-architect` agents as Crew workers. |
+| _(proposed, not implemented)_ | Integration with the generation pipeline | Crew would orchestrate the page-level work around the existing TypeScript pipeline, not replace it. `analyzeStory` and `planScene` would stay the single entry points for inference, validation and compilation. Proposed flow: a Conductor run per scanned page dispatches the analysis and planning step, then fans out one worker per unique asset requirement (Meshy) and per sound requirement (ElevenLabs) from the compiled `ScenePlan`, reusing cached assets by book and entity. It then collects the results into an asset manifest for `toSceneGraph`. Workers would call the existing TypeScript services, so the strict validation, structured errors and metrics stay in code. Prerequisites: unattended dispatch approval, running our custom agents as workers, and deciding how worker results are returned in a structured form. |
 
 ---
 
