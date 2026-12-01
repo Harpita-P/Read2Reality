@@ -38,7 +38,9 @@ The plan supports four activities:
 3. **Listen & Identify:** touch to hear a sound, or hear a sound and find the entity.
 4. **3D Word Building:** spell a word with procedural letters, which the runtime builds.
 
-The representative fixture in `packages/generation-engine/test/fixtures/scene-interaction-planner/` uses all four activities and reuses the orange kitten GLB. Runtime handlers for these activities, speech recognition, and asset and sound generation are not built yet.
+Activities are chosen across the whole page. The target is one See & Speak, one spatial comprehension question (for example "Where do the hens sleep?"), one hear-and-find sound, and three spellings, when the page supports them. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
+
+The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) use all four activities. The kitten story reuses the orange kitten GLB. Runtime handlers for these activities, speech recognition, and asset and sound generation are not built yet.
 
 ## Meshy MCP integration (Kiro)
 

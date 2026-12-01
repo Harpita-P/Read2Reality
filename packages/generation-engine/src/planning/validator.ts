@@ -64,7 +64,9 @@ const PROCEDURAL_TOKEN = /^[A-Za-z0-9#][A-Za-z0-9# -]{0,31}$/;
 
 const TOP_KEYS = ['schemaVersion', 'entityAffordances', 'defaultPlacements', 'sentences', 'assets', 'sounds'] as const;
 const AFFORDANCE_REQUIRED = ['slug', 'heightMeters', 'kind', 'affordances'] as const;
-const AFFORDANCE_OPTIONAL = ['clearanceMeters', 'elevationMeters', 'properName'] as const;
+const AFFORDANCE_OPTIONAL = ['clearanceMeters', 'elevationMeters', 'properName', 'instanceCount'] as const;
+/** Base-form verb of 1-3 lowercase words, used in the comprehension-question template. */
+const QUESTION_VERB = /^[a-z]+(?: [a-z]+){0,2}$/;
 const SENTENCE_REQUIRED = ['sentenceId', 'visibleEntitySlugs', 'activities'] as const;
 const SENTENCE_OPTIONAL = ['placementOverrides'] as const;
 const ASSET_REQUIRED = ['entitySlug', 'assetId', 'source', 'heightMeters'] as const;
@@ -78,11 +80,11 @@ const ACTIVITY_FIELDS: Record<ActivityCategoryName, { required: readonly string[
   },
   'spatial-placement': {
     required: ['category', 'subjectSlugs', 'relation', 'referenceSlug', 'grounding'],
-    optional: ['relatedWord'],
+    optional: ['relatedWord', 'questionActionId'],
   },
   'sound-association': {
     required: ['category', 'mode', 'entitySlug', 'soundId', 'grounding'],
-    optional: ['relatedWord'],
+    optional: ['relatedWord', 'distractorSlugs'],
   },
   'word-building': {
     required: ['category', 'word', 'entitySlug', 'grounding'],
@@ -218,6 +220,7 @@ interface AffordanceInfo {
   elevationMeters?: number;
   /** True only when `properName: true` was declared AND passed every proper-name check. */
   properName?: boolean;
+  instanceCount?: number;
 }
 
 const escapeRegExp = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -249,6 +252,15 @@ export function validateScenePlanIntent(
   const entityBySlug = new Map(analysis.entities.map((e) => [e.slug, e]));
   const sentenceById = new Map(analysis.sentences.map((s) => [s.id, s]));
   const vocabByWord = new Map(analysis.vocabulary.map((v) => [v.word.toLowerCase(), v]));
+  /**
+   * A vocabulary entry for `word`, or for its regular plural when `word` is the singular
+   * ("nest" for "nests", "berry" for "berries"), so activities can use the base form.
+   */
+  const vocabEntryFor = (word: string) =>
+    vocabByWord.get(word) ??
+    (word.length >= 2
+      ? vocabByWord.get(`${word}s`) ?? vocabByWord.get(`${word}es`) ?? (word.endsWith('y') ? vocabByWord.get(`${word.slice(0, -1)}ies`) : undefined)
+      : undefined);
   const vocabWords = new Set(vocabByWord.keys());
   const wordsLinkedTo = (slug: string): Set<string> =>
     new Set(analysis.vocabulary.filter((v) => v.entitySlugs.includes(slug)).map((v) => v.word.toLowerCase()));
@@ -459,6 +471,17 @@ export function validateScenePlanIntent(
             ok = false;
           }
           if (ok) info.properName = true;
+        }
+      }
+      if ('instanceCount' in a) {
+        const v = a.instanceCount;
+        const { min, max } = L.instanceCount;
+        if (typeof v !== 'number' || !Number.isInteger(v)) {
+          out.add(`${p}.instanceCount`, 'INVALID_TYPE', 'instanceCount must be an integer.');
+        } else if (v < min || v > max) {
+          out.add(`${p}.instanceCount`, 'LIMIT_EXCEEDED', `instanceCount must be ${min}-${max}.`);
+        } else {
+          info.instanceCount = v;
         }
       }
       for (const key of ['clearanceMeters', 'elevationMeters'] as const) {
@@ -775,7 +798,7 @@ export function validateScenePlanIntent(
         out.add(`${path}.word`, 'LIMIT_EXCEEDED', `word must be 1-${MAX_WORD_CHARS} characters.`);
         return undefined;
       }
-      const entry = vocabByWord.get(a.word.toLowerCase());
+      const entry = vocabEntryFor(a.word.toLowerCase());
       if (!entry) {
         out.add(`${path}.word`, 'DANGLING_REFERENCE', `No vocabulary word "${show(a.word)}".`);
         return undefined;
@@ -784,7 +807,8 @@ export function validateScenePlanIntent(
         out.add(`${path}.word`, 'DANGLING_REFERENCE', `Vocabulary word "${show(a.word)}" is not linked to entity "${entity}".`);
         return undefined;
       }
-      words.push({ path: `${path}.word`, word: a.word.toLowerCase() });
+      // Grounding uses the vocabulary form actually in the text ("nests" for "nest").
+      words.push({ path: `${path}.word`, word: entry.word.toLowerCase() });
       return a.word;
     };
 
@@ -831,6 +855,20 @@ export function validateScenePlanIntent(
           }
         }
         if (relation && reference) for (const subject of subjects) checkRelation(`${path}.relation`, relation, subject, reference);
+        if ('questionActionId' in a && expectString(out, `${path}.questionActionId`, a.questionActionId)) {
+          const qp = `${path}.questionActionId`;
+          const action = analysis.sentences.flatMap((s) => s.actions).find((x) => x.id === a.questionActionId);
+          const plural = subjects.length > 1 || subjects.some((s) => (aff.get(s)?.instanceCount ?? 1) > 1);
+          if (!action) {
+            out.add(qp, 'DANGLING_REFERENCE', `No analysis action "${show(a.questionActionId)}".`);
+          } else if (action.actorSlug === null || !subjects.includes(action.actorSlug)) {
+            out.add(qp, 'ACTIVITY_GROUNDING_INVALID', `Action "${action.id}" is not performed by a subject of this activity.`);
+          } else if (!QUESTION_VERB.test(action.verb)) {
+            out.add(qp, 'INVALID_TYPE', `Action verb ${show(action.verb)} cannot be used in a question.`);
+          } else if (!plural) {
+            out.add(qp, 'INVALID_ENUM', 'A comprehension question needs plural subjects (several subjects or instanceCount > 1).');
+          }
+        }
         break;
       }
       case 'sound-association': {
@@ -845,6 +883,27 @@ export function validateScenePlanIntent(
             out.add(`${path}.soundId`, 'DANGLING_REFERENCE', `No declared sound "${show(a.soundId)}".`);
           } else if (entity !== undefined && owner !== entity) {
             out.add(`${path}.soundId`, 'INVALID_ENUM', `Sound "${show(a.soundId)}" belongs to a different entity.`);
+          }
+        }
+        if ('distractorSlugs' in a) {
+          const dp = `${path}.distractorSlugs`;
+          if (a.mode !== 'hear-and-find') {
+            out.add(dp, 'INVALID_ENUM', 'distractorSlugs is only allowed for hear-and-find.');
+          } else if (expectArray(out, dp, a.distractorSlugs)) {
+            const list = a.distractorSlugs;
+            const { min, max } = L.soundDistractors;
+            if (list.length < min || list.length > max) out.add(dp, 'LIMIT_EXCEEDED', `Expected ${min}-${max} distractors, got ${list.length}.`);
+            const ownsSound = new Set(soundEntity.values());
+            const seen = new Set<string>();
+            list.forEach((slug, k) => {
+              const sp = `${dp}[${k}]`;
+              if (!checkEntityRef(sp, slug)) return;
+              if (slug === entity) out.add(sp, 'INVALID_ENUM', 'A distractor cannot be the sound source.');
+              else if (ownsSound.has(slug)) out.add(sp, 'INVALID_ENUM', `Distractor "${slug}" has its own declared sound, which would be ambiguous.`);
+              if (seen.has(slug)) out.add(sp, 'DUPLICATE_ENTITY_SLUG', `Duplicate distractor "${slug}".`);
+              seen.add(slug);
+              requireVisible(slug, sp);
+            });
           }
         }
         break;

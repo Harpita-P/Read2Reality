@@ -13,7 +13,7 @@ import { normalizeSpoken } from '@wonderpages/xr-behaviors';
 export const INDEPENDENT_RECALL_PROMPTS = { common: 'What is this?', properName: 'Who is this?' } as const;
 
 export const NONVERBAL_PROMPT = 'Can you tap the word that matches?';
-export const HEAR_AND_FIND_PROMPT = 'Listen! Can you find what made that sound?';
+export const HEAR_AND_FIND_PROMPT = 'Which of these makes this sound?';
 
 /** An entity as it appears inside a child-facing sentence. */
 export interface PromptEntity {
@@ -112,6 +112,11 @@ export function placementPrompt(subjects: readonly PromptEntity[], relation: Spa
 
 export function touchToHearPrompt(entity: PromptEntity): string {
   return `Touch ${referToEntity(entity)} to hear its sound.`;
+}
+
+/** Story comprehension question for a placement activity, e.g. "Where do the hens sleep?". */
+export function placementQuestion(subjects: readonly PromptEntity[], verb: string): string {
+  return `Where do ${subjects.map(referToEntity).join(' and ')} ${verb}?`;
 }
 
 export function hearAndFindPrompt(): string {

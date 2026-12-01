@@ -48,6 +48,7 @@ import {
   cardWordOrder,
   guidedRepetitionPrompt,
   hearAndFindPrompt,
+  placementQuestion,
   hintPrompt,
   independentRecallPrompt,
   nonverbalPrompt,
@@ -63,6 +64,9 @@ import { normalizeWord, toLetterSequence } from './wordBuilding';
 export type CompileResult = { ok: true; plan: ScenePlan } | { ok: false; error: PlanError };
 
 /** Relations whose subject and reference are separated vertically, so a horizontal overlap is expected. */
+/** Gap between repeated instances of one entity laid out in a row. */
+export const INSTANCE_GAP_METERS = 0.03;
+
 export const VERTICAL_RELATIONS: ReadonlySet<SpatialRelation> = new Set<SpatialRelation>([
   'on',
   'inside',
@@ -156,7 +160,10 @@ export function compileScenePlan(
         return unresolvable(`Entity "${slug}" has no resolvable placement.`, { entitySlug: slug, reason: 'no-placement' });
       }
       resolving.add(slug);
-      const footprint = deriveFootprint(aff.heightMeters, stage);
+      const single = deriveFootprint(aff.heightMeters, stage);
+      // Repeated instances stand in a row, so the entity occupies a wider footprint.
+      const count = aff.instanceCount ?? 1;
+      const footprint = count > 1 ? { ...single, widthMeters: single.widthMeters * count + INSTANCE_GAP_METERS * (count - 1) } : single;
       const baseY = stage.surfaceHeightMeters + (aff.elevationMeters ?? 0);
       let position: Vector3Like;
       if (placement.kind === 'anchor') {
@@ -222,6 +229,7 @@ export function compileScenePlan(
         footprint: { widthMeters: p.footprint.widthMeters, depthMeters: p.footprint.depthMeters },
         interactionType: types.get(slug) ?? 'none',
         properName: affordanceBySlug.get(slug)!.properName === true,
+        instanceCount: affordanceBySlug.get(slug)!.instanceCount ?? 1,
       };
     });
 
@@ -277,8 +285,27 @@ export function compileScenePlan(
                 reason: 'target-unresolvable',
               });
             }
+            const pos = placed.get(subject)!.position;
+            const g = r.targetRegion;
+            const tol = g.toleranceMeters;
+            if (
+              pos.x >= g.minX - tol && pos.x <= g.maxX + tol &&
+              pos.y >= g.minY - tol && pos.y <= g.maxY + tol &&
+              pos.z >= g.minZ - tol && pos.z <= g.maxZ + tol
+            ) {
+              // An activity must never start already solved.
+              return unresolvable(`Activity ${id}: "${subject}" already starts ${a.relation} "${a.referenceSlug}".`, {
+                activityId: id,
+                entitySlug: subject,
+                relation: a.relation,
+                reason: 'goal-already-satisfied',
+              });
+            }
             regions.push(r.targetRegion);
           }
+          const action = a.questionActionId === undefined
+            ? undefined
+            : analysis.sentences.flatMap((s) => s.actions).find((x) => x.id === a.questionActionId);
           activities.push({
             id,
             category: 'spatial-placement',
@@ -288,6 +315,7 @@ export function compileScenePlan(
             grounding: a.grounding,
             targetRegion: unionRegion(regions),
             prompt: placementPrompt(a.subjectSlugs.map(named), a.relation, named(a.referenceSlug)),
+            ...(action ? { questionActionId: action.id, question: placementQuestion(a.subjectSlugs.map(named), action.verb) } : {}),
           });
           break;
         }
@@ -300,6 +328,7 @@ export function compileScenePlan(
             soundId: a.soundId,
             grounding: a.grounding,
             prompt: a.mode === 'touch-to-hear' ? touchToHearPrompt(named(a.entitySlug)) : hearAndFindPrompt(),
+            ...(a.distractorSlugs ? { distractorSlugs: [...a.distractorSlugs], optionSlugs: cardWordOrder(id, [a.entitySlug, ...a.distractorSlugs]) } : {}),
           });
           break;
         case 'word-building': {

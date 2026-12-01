@@ -17,6 +17,8 @@ export const SCENE_PLAN_LIMITS = {
   wordBuildingLetters: { min: 2, max: 10 },
   acceptedAnswers: { minCount: 1, maxCount: 8, maxWords: 3, maxChars: 32 },
   distractorWords: { min: 1, max: 3 },
+  instanceCount: { min: 1, max: 6 },
+  soundDistractors: { min: 1, max: 4 },
   soundPromptChars: { min: 3, max: 200 },
   assetPromptChars: { min: 3, max: 400 },
   defaultAspectRatio: 0.6,
@@ -52,6 +54,11 @@ export interface EntityAffordances {
    * verbatim (case-sensitive, whole word) in one of its sentences, and starts with an uppercase letter.
    */
   properName?: boolean;
+  /**
+   * Number of identical instances of this entity to show (default 1), e.g. three hens and three
+   * nests. All instances share the entity's single asset; the runtime lays them out in a row.
+   */
+  instanceCount?: number;
 }
 
 export type Placement =
@@ -90,6 +97,11 @@ export interface SpatialPlacementActivity {
   referenceSlug: string;
   grounding: Grounding;
   relatedWord?: string;
+  /**
+   * Optional analysis action (its actor must be a subject) that turns the activity into a story
+   * comprehension question, e.g. "Where do the hens sleep?". Requires plural subjects.
+   */
+  questionActionId?: string;
 }
 
 export interface SoundAssociationActivity {
@@ -99,6 +111,8 @@ export interface SoundAssociationActivity {
   soundId: string;
   grounding: Grounding;
   relatedWord?: string;
+  /** hear-and-find only: 1-4 other selectable entities, none of which owns a declared sound. */
+  distractorSlugs?: string[];
 }
 
 export interface WordBuildingActivity {
@@ -192,8 +206,8 @@ export interface TargetRegion {
 
 export type CompiledActivity =
   | CompiledSeeAndSpeak
-  | (Omit<SpatialPlacementActivity, 'relatedWord'> & { id: string; targetRegion: TargetRegion; prompt: string })
-  | (Omit<SoundAssociationActivity, 'relatedWord'> & { id: string; prompt: string })
+  | (Omit<SpatialPlacementActivity, 'relatedWord'> & { id: string; targetRegion: TargetRegion; prompt: string; question?: string })
+  | (Omit<SoundAssociationActivity, 'relatedWord'> & { id: string; prompt: string; optionSlugs?: string[] })
   | (Omit<WordBuildingActivity, 'word' | 'relatedWord'> & { id: string; letterSequence: LetterSequence; prompt: string });
 
 export interface CompiledEntity {
@@ -205,6 +219,8 @@ export interface CompiledEntity {
   interactionType: 'poke' | 'grab' | 'none';
   /** Copied from the validated `EntityAffordances.properName` (false when omitted). */
   properName: boolean;
+  /** Number of instances to show (from `EntityAffordances.instanceCount`, default 1). */
+  instanceCount: number;
 }
 
 export interface SceneConfiguration {

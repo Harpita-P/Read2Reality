@@ -15,5 +15,5 @@
     "attempts": 1
   },
   "toolCallEvents": 0,
-  "note": "Live outputs of analyzeStory and planScene (one call each). parrot-intent.json is the raw scene-architect output; compiling it with parrot-analysis.json reproduces parrot-scene-plan.json."
+  "note": "Live outputs of analyzeStory and planScene (one call each). parrot-intent.json is the raw scene-architect output; parrot-scene-plan.json is what the compiler produced at the time. Since the later 'never start an activity already solved' rule, this intent is rejected (PLACEMENT_UNRESOLVABLE, goal-already-satisfied: the apples start inside the basket). The plan is kept as a recorded example of the compiled format."
 }

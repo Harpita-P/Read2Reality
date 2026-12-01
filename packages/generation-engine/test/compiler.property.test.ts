@@ -199,7 +199,7 @@ describe('compiler properties', () => {
                   break;
                 }
                 case 'sound-association':
-                  expect(c.prompt).toBe(a.mode === 'touch-to-hear' ? `Touch ${refer(a.entitySlug)} to hear its sound.` : 'Listen! Can you find what made that sound?');
+                  expect(c.prompt).toBe(a.mode === 'touch-to-hear' ? `Touch ${refer(a.entitySlug)} to hear its sound.` : 'Which of these makes this sound?');
                   strings.push(c.prompt);
                   break;
                 case 'word-building':

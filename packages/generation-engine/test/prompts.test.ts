@@ -54,7 +54,7 @@ describe('child-facing templates', () => {
     expect(nonverbalPrompt()).toBe('Can you tap the word that matches?');
     expect(touchToHearPrompt(kitten)).toBe('Touch the orange kitten to hear its sound.');
     expect(touchToHearPrompt(lily)).toBe('Touch Lily to hear its sound.');
-    expect(hearAndFindPrompt()).toBe('Listen! Can you find what made that sound?');
+    expect(hearAndFindPrompt()).toBe('Which of these makes this sound?');
     expect(wordBuildingPrompt('apple', apple)).toBe('Can you spell apple?');
     expect(wordBuildingPrompt('lily', lily)).toBe('Can you spell Lily?');
     expect(placementPrompt([ball], 'near', kitten)).toBe('Can you put the red ball near the orange kitten?');
