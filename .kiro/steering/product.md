@@ -21,6 +21,11 @@ WonderPages XR is a generative mixed reality reading companion that helps parent
 Character animation, skeletal rigging and animated story reenactment are not part of the MVP.
 5. **Reinforce** — Vocabulary progress synchronizes with the parent's illustrated flashcard collection.
 
+## Scope
+
+- **In scope:** the browser-based Quest 3S mixed reality experience and the parent companion web app (book scanning, experience generation, launch, vocabulary tracking, flashcards).
+- **Out of scope:** mobile AR and alternative phone-based reading experiences. Do not implement or prepare infrastructure specifically for them.
+
 ## Design Principles
 
 - No predefined book catalog. Every experience is generated fresh from the scanned page.

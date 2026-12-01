@@ -46,6 +46,6 @@ wonderpages-xr/
 - Shared types are the source of truth for cross-package contracts; never duplicate them.
 - Asset generation is always routed through the backend cache layer — apps never call Meshy directly.
 - Cached assets are keyed on book + entity hash and are reused across any sentence or page that references the same entity.
-- Behavior commands in `xr-behaviors` must have passing property-based tests before they are used in `xr-runtime`.
+- Behavior commands in `xr-behaviors` need essential tests or a typecheck before `xr-runtime` uses them; add property-based tests where genuinely valuable.
 - Specs in `.kiro/specs/` are written per feature as work begins, not upfront.
 - The `docs/hackathon/` Kiro usage log is updated whenever a Kiro feature is used in a meaningful way.

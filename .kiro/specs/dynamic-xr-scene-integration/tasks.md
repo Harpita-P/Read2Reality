@@ -104,7 +104,7 @@ Render Spec 4 Experience_Packages in the IWSDK runtime on Quest 3S: a same-origi
   - Write results to `docs/hackathon/spec5-live-validation.md` (no credentials, no absolute user paths); fix defects found, within the scope of this spec
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 7.6, 7.7, 7.8, 4.1, 4.2_
 
-- [x] 11. Documentation and Kiro usage log
+- [-] 11. Documentation and Kiro usage log
   - Update `README.md`: how to open a package (`?book=&page=`), the serving route, the director API, the test controls and the validation steps
   - Update `docs/hackathon/kiro-usage-log.md` (IDE spec authoring, spec task execution, property-based tests, manual Quest verification) and mention Spec 5 in the steering `structure.md` package responsibilities if they changed
   - _Requirements: 8.7_

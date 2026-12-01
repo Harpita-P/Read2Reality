@@ -32,3 +32,17 @@
 - Asset caching is mandatory — cache by entity ID so the same asset is reused across sentences, pages, and sessions. Never regenerate an asset that is already cached for the same book and entity hash.
 - Character continuity: once a character asset is generated for a session, reuse it for all subsequent appearances regardless of which sentence or page references it.
 - Dynamic generation, not authoring: no book-specific hand-crafted content anywhere in the codebase.
+
+## Development approach (implementation-first)
+
+The primary objective is a fully functional, high-quality, end-to-end product. This applies to all remaining specs and tasks, and covers orchestration and testing only. The Kiro Crew generation architecture and all product integrations (Meshy, ElevenLabs, Supabase, IWSDK and so on) are unchanged.
+
+- Keep requirements, design and tasks concise and implementation-oriented. Group work into a few meaningful functional tasks.
+- Prefer direct implementation over repeatedly dispatching spec-task-execution sub-agents.
+- Prioritize complete functionality, correct implementation, architecture, integration quality and polished UX. Reuse existing components and infrastructure.
+- Do not investigate hypothetical edge cases at length, write elaborate mocks, build testing infrastructure, or write extensive test suites for every feature or minor change.
+- During implementation use quick typechecks, builds and essential smoke checks. Keep property-based testing selective; substantial PBT evidence and 733 passing tests already exist.
+- The founders do most functional validation on the Quest 3S and in the companion app. Prioritize debugging real issues found there.
+- Run the full regression suite before finalizing a milestone, not after each change.
+- Avoid unnecessary feasibility experiments and redundant validation. Keep summaries and documentation concise.
+- Commit and push completed milestones to GitHub.
