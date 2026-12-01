@@ -89,10 +89,13 @@ Kiro Crew v0.14.0 is installed and has been shown to run headless with JSON resu
 
 #### Acceptance Criteria
 
-1. THE Generation_Ledger SHALL record, per Requirement_Key: status (`pending`, `submitted`, `succeeded`, `failed`, `skipped`), attempts, provider task ids, cost, timestamps, and for successes the cached file path and SHA-256 hash.
+1. THE Generation_Ledger SHALL record, per Requirement_Key: status (`pending`, `reserved`, `submitting`, `submitted`, `succeeded`, `failed`, `ambiguous`, `skipped`), attempts, budget reservation, provider task ids, cost, timestamps, and for successes the cached file path and SHA-256 hash.
 2. A requirement whose Requirement_Key is already `succeeded` with a cached file whose hash matches SHALL be reused without any provider call.
 3. A retry SHALL run only for requirements in `failed` status, and only while attempts are below an explicit maximum (default 2 attempts in total).
 4. THE ledger and cache SHALL live in a gitignored folder.
+5. EVERY ledger change SHALL be made under an exclusive lock with an atomic write, so concurrent workers cannot lose updates or double-reserve budget.
+6. A paid call SHALL be made only after its estimated cost is reserved in the ledger within the Budget, and SHALL be preceded by writing the `submitting` status.
+7. IF a submission's outcome is unknown (interrupted between `submitting` and a recorded provider task id), THEN THE entry SHALL become `ambiguous` and SHALL NOT be retried automatically; it is resolved only by an explicit reconciliation step.
 
 ### Requirement 7: Crew Orchestration Adapter
 

@@ -6,7 +6,7 @@ Turn a validated `ScenePlan` into a cached, validated Experience_Package using f
 
 ## Tasks
 
-- [ ] 1. Investigate Crew integration and record decisions
+- [-] 1. Investigate Crew integration and record decisions
   - Run credit-free checks: `kirocrew --help`, gateway status, run-record and work-ledger inspection, `kirocrew agent validate`
   - With explicit approval, run one minimal headless run per open question (custom agent as worker, per-run approval without the dashboard, programmatic work items with dependencies, artifact handoff, MCP inheritance, credit limits)
   - Write the verified answers and the chosen approach (Crew_Mode vs Direct_Mode per step) into design.md
