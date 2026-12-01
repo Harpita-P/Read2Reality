@@ -2,7 +2,9 @@ import type { AnalysisError } from '@wonderpages/shared';
 import { makeError } from '../errors';
 import type { ProcessRunner, RunningProcess } from './processRunner';
 
+/** `chat` subcommand is required (kiro-cli 3.6.2, verified 2026-11-30). */
 export const AGENT_ARGS = [
+  'chat',
   '--v3',
   '--agent',
   'storybook-analyst',

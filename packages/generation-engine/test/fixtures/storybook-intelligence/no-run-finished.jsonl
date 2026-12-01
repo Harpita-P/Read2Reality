@@ -1,0 +1,4 @@
+{"type":"runStarted","data":{"payloadSchema":"acp","acpProtocolVersion":1,"engine":"v3"}}
+{"type":"sessionUpdate","data":{"sessionId":"sess_<ID-1>","update":{"sessionUpdate":"available_commands_update","availableCommands":[]}}}
+{"type":"sessionUpdate","data":{"sessionId":"sess_<ID-1>","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"{\"schemaVersion\""}}}}
+{"type":"metadata","data":{"sessionId":"sess_<ID-1>","meteringUsage":[{"value":0.05,"unit":"credit","unitPlural":"credits"}],"turnDurationMs":1234,"contextUsagePercentage":0.5}}

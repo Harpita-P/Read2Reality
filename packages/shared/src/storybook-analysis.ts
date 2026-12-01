@@ -142,5 +142,8 @@ export interface AnalysisMetrics {
   vocabularyCount: number;
   attempts: number;
   turnDurationMs?: number;
+  /** Raw CLI metering value, e.g. `[{ value, unit: 'credit', unitPlural }]`. */
   meteringUsage?: unknown;
+  /** Sum of `value` over `meteringUsage` entries whose `unit` is `"credit"`. */
+  credits?: number;
 }

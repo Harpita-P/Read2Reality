@@ -1,5 +1,10 @@
+import { chmodSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NodeProcessRunner } from '../src/analysis/cli/processRunner';
+import { analyzeStory } from '../src/analysis/service';
+import { SAMPLE_STORY } from './support/serviceHarness';
+import { waitForNoChildHandles } from './support/childHandles';
 
 // Sanity checks against real subprocesses (node itself; never kiro-cli, no shell, no network).
 const posix = process.platform !== 'win32';
@@ -69,4 +74,15 @@ describe.skipIf(!posix)('NodeProcessRunner with a real process', () => {
     if (!dead) process.kill(grandchild, 'SIGKILL');
     expect(dead).toBe(true);
   }, 15_000);
+
+  it('analyzeStory with the real runner leaves no child handles once polled', async () => {
+    const fake = resolve(__dirname, 'support/fake-kiro-cli.mjs');
+    chmodSync(fake, 0o755);
+    const result = await analyzeStory(SAMPLE_STORY, { executable: fake, timeoutMs: 20_000 });
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    expect(result.ok).toBe(true);
+    const settle = await waitForNoChildHandles(1000);
+    console.info('[HANDLES] ' + JSON.stringify(settle));
+    expect(settle.final).toBe(0);
+  }, 30_000);
 });

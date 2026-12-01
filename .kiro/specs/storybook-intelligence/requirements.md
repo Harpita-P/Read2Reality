@@ -100,7 +100,9 @@ The following are explicitly excluded from this feature:
 
 #### Acceptance Criteria
 
-1. THE Cli_Invoker SHALL run the Kiro_CLI with the arguments `--v3 --agent storybook-analyst --no-interactive --trust-workspace --trust-tools= --output-format stream-json` followed by the prompt, passed as an array of separate arguments.
+1. THE Cli_Invoker SHALL run the Kiro_CLI with the arguments `chat --v3 --agent storybook-analyst --no-interactive --trust-workspace --trust-tools= --output-format stream-json` followed by the prompt, passed as an array of separate arguments.
+
+   _Note: the `chat` subcommand is required; without it argument parsing fails (kiro-cli 3.6.2, verified 2026-11-30)._
 2. THE Cli_Invoker SHALL accept a configurable executable path with the default value `kiro-cli`.
 3. THE Process_Runner SHALL spawn subprocesses without a shell (`shell: false`) from an executable and an argument array.
 4. THE Cli_Invoker SHALL deliver the prompt as exactly one argument or through standard input and SHALL NOT concatenate story text into a command string.

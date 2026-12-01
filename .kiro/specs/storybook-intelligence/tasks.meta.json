@@ -383,6 +383,150 @@
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796086927588
       }
+    ],
+    "11. Fixture-capture spike (minimal credit, user-approved)": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087050206
+      },
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087339877
+      }
+    ],
+    "14.1 Implement `assembleAnalysis` in `packages/generation-engine/src/analysis/assemble.ts`": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087342726
+      },
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087860257
+      }
+    ],
+    "14.2 Implement `analyzeStory` in `packages/generation-engine/src/analysis/service.ts`": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087860619
+      }
+    ],
+    "14.3 Export the public API from `packages/generation-engine/src/analysis/index.ts` and `packages/generation-engine/src/index.ts`": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087862221
+      }
+    ],
+    "14. Implement the result assembler and analysis service": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087862270
+      }
+    ],
+    "14.4 Write property test for Property 3 — Oversized input is rejected before any subprocess is spawned": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087863244
+      }
+    ],
+    "14.5 Write property test for Property 4 — Display text always comes from the Segmenter, never from the agent": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087864269
+      }
+    ],
+    "14.6 Write property test for Property 21 — Metrics are internally consistent on both success and failure": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087865236
+      }
+    ],
+    "14.7 Write property test for Property 22 — Attempt count matches the retry policy exactly": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087866153
+      }
+    ],
+    "14.8 Write property test for Property 23 — No subprocess is spawned for empty or whitespace-only input": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087867225
+      }
+    ],
+    "14.9 Write property test for Property 24 — analyzeStory never throws for any specified failure": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087868255
+      }
+    ],
+    "15.1 Create hand-written fixture files in `packages/generation-engine/test/fixtures/storybook-intelligence/`": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087869667
+      }
+    ],
+    "15.2 Write integration tests wiring the fake runner and fixtures through `analyzeStory`": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087869937
+      }
+    ],
+    "15. Create fixtures and service integration tests": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087869986
+      }
+    ],
+    "15.3 Write opt-in live smoke test": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796087873606
+      },
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796088032622
+      }
+    ],
+    "16. Update the Kiro usage log": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796088033002
+      },
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796088054743
+      }
+    ],
+    "17. Final checkpoint — Ensure all tests pass": [
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796088061078
+      },
+      {
+        "executionId": "a3c4f2e2-f1eb-477a-b9ae-6f8de864a74e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796088064456
+      }
     ]
   }
 }

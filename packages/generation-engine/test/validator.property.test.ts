@@ -3,7 +3,9 @@ import { afterAll, describe, it } from 'vitest';
 import fc from 'fast-check';
 import type { AgentOutput, SegmentedSentence, ValidationIssue } from '@wonderpages/shared';
 import { validateAgentOutput } from '../src/analysis/validator';
-import { issuesToError, type IssueClass } from '../src/analysis/errors';
+import type { IssueClass } from '../src/analysis/errors';
+import { analyzeStory } from '../src/analysis/service';
+import { ScriptedRunner, buildStream, streamScript } from './support/serviceHarness';
 import {
   FAULT_KINDS,
   SENTENCE_MUTATIONS,
@@ -47,10 +49,17 @@ function inject(o: AgentOutput, kind: FaultKind, pick: number): AgentOutput {
   return copy;
 }
 
-/** Mirrors the service's mapping from a validator result to a result value. */
-function serviceResult(o: unknown, s: readonly SegmentedSentence[]) {
-  const r = validateAgentOutput(o, s);
-  return r.ok ? { ok: true as const, analysis: r.output } : { ok: false as const, error: issuesToError(r.issues) };
+/**
+ * Runs the real `analyzeStory` end to end: the source is the generated sentences joined by single
+ * spaces (which the Segmenter splits back into exactly those sentences), and a scripted fake runner
+ * replays a captured-envelope stream whose final text is the (possibly faulty) output.
+ */
+async function serviceResult(o: unknown, s: readonly SegmentedSentence[]) {
+  const source = s.map((x) => x.text).join(' ');
+  const runner = new ScriptedRunner([streamScript(buildStream({ finalText: JSON.stringify(o) }))]);
+  const result = await analyzeStory(source, { runner });
+  if (runner.startCount !== 1 || !runner.allCleaned) throw new Error('service did not run the fake runner exactly once');
+  return result;
 }
 
 describe('validator properties', () => {
@@ -99,15 +108,15 @@ describe('validator properties', () => {
   });
 
   // Feature: storybook-intelligence, Property 13: Sentence-identity mismatches are always detected
-  it('Property 13: Sentence-identity mismatches are always detected', () => {
+  it('Property 13: Sentence-identity mismatches are always detected', async () => {
     const tick = counter('P13');
-    fc.assert(
-      fc.property(
+    return fc.assert(
+      fc.asyncProperty(
         validCaseArb,
         fc.integer({ min: 0, max: SENTENCE_MUTATIONS.length - 1 }),
         pickArb,
         pickArb,
-        ({ sentences, output }, mi, a, b) => {
+        async ({ sentences, output }, mi, a, b) => {
           tick();
           const mutation = SENTENCE_MUTATIONS[mi]!;
           countFault('P13', mutation.name);
@@ -115,7 +124,7 @@ describe('validator properties', () => {
           mutation.apply(copy, a, b);
           const issues = validate(copy, sentences);
           if (!issues.some((i) => i.code === 'SENTENCE_MISMATCH')) return false;
-          const result = serviceResult(copy, sentences);
+          const result = await serviceResult(copy, sentences);
           return !result.ok && result.error.code === 'SEGMENTATION_MISMATCH';
         },
       ),
@@ -147,7 +156,7 @@ describe('validator properties', () => {
   });
 
   // Feature: storybook-intelligence, Property 15: Error class precedence is deterministic and failures carry no partial analysis
-  it('Property 15: Error class precedence is deterministic and failures carry no partial analysis', () => {
+  it('Property 15: Error class precedence is deterministic and failures carry no partial analysis', async () => {
     const tick = counter('P15');
     const expectedCode = {
       segmentation: 'SEGMENTATION_MISMATCH',
@@ -156,15 +165,15 @@ describe('validator properties', () => {
     } as const;
     const rank: Record<IssueClass, number> = { segmentation: 0, schema: 1, integrity: 2 };
 
-    const checkFailure = (o: unknown, s: readonly SegmentedSentence[], cls: IssueClass): boolean => {
-      const r = serviceResult(o, s);
+    const checkFailure = async (o: unknown, s: readonly SegmentedSentence[], cls: IssueClass): Promise<boolean> => {
+      const r = await serviceResult(o, s);
       if (r.ok || 'analysis' in r) return false;
       const issues = (r.error.details.issues as unknown[]).length;
       return r.error.code === expectedCode[cls] && issues > 0 && r.error.details.issueCount === issues;
     };
 
-    fc.assert(
-      fc.property(
+    return fc.assert(
+      fc.asyncProperty(
         validCaseArb,
         // Mode 0..2: faults of exactly one class. Mode 3: a mix; the expected class is the highest present.
         fc.integer({ min: 0, max: 3 }),
@@ -172,7 +181,7 @@ describe('validator properties', () => {
         fc.integer({ min: 0, max: SENTENCE_MUTATIONS.length - 1 }),
         fc.boolean(),
         fc.array(pickArb, { minLength: 6, maxLength: 6 }),
-        ({ sentences, output }, mode, indices, mi, withSentenceFault, picks) => {
+        async ({ sentences, output }, mode, indices, mi, withSentenceFault, picks) => {
           tick();
           const classes: IssueClass[] = ['segmentation', 'schema', 'integrity'];
           let o = structuredClone(output);
@@ -206,7 +215,7 @@ describe('validator properties', () => {
             o = inject(o, k, picks[1]!);
           }
           if (wanted === null && chosen.length === 0 && !withSentenceFault) return true;
-          return checkFailure(o, sentences, highest);
+          return await checkFailure(o, sentences, highest);
         },
       ),
       { numRuns: NUM_RUNS },

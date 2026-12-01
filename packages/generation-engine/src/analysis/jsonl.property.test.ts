@@ -98,6 +98,8 @@ describe('JSON Lines parser properties', () => {
   });
 
   // Feature: storybook-intelligence, Property 9: Non-runFinished noise never changes extraction
+  // Noise never contains a `metadata`-typed event: a metadata event is meaningful (it supplies metrics
+  // to runFinished), so it is not noise. Its behaviour is covered in jsonl.test.ts and the fixture tests.
   // **Validates: Requirements 5.2**
   it('Property 9: Non-runFinished noise never changes extraction', () => {
     fc.assert(

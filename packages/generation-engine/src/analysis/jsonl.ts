@@ -1,8 +1,10 @@
 // Tolerant JSON Lines stream parser for `--output-format stream-json` output.
 // Pure: no I/O, no Node-only imports.
 //
-// Envelope assumptions (design A2, A4) are NOT verified against a captured stream yet.
-// They are isolated in `extractRunFinished` so the fixture-capture task can revise them.
+// Envelope verified against a real capture (design A2-A4, 2026-11-30): `runFinished.data` holds
+// status/finalText/finalTextTruncated; `meteringUsage` and `turnDurationMs` arrive in a separate
+// `{type:"metadata", data:{...}}` event before `runFinished`. Both are isolated in
+// `extractRunFinished`.
 
 export interface RunFinishedInfo {
   /** Raw status value; the caller decides whether it counts as success (design A3). */
@@ -12,7 +14,10 @@ export interface RunFinishedInfo {
   /** Absent or non-boolean is treated as false. */
   finalTextTruncated: boolean;
   turnDurationMs?: number;
+  /** Raw metering value (a real run emits an array of `{ value, unit, unitPlural }`). */
   meteringUsage?: unknown;
+  /** Sum of entries whose `unit` is `"credit"`; absent when there are none. */
+  credits?: number;
 }
 
 export interface ParsedStream {
@@ -153,24 +158,55 @@ function lookup(
   return undefined;
 }
 
-/** Selects the last `runFinished` event and reads its fields from top level, `data`, and `metadata`. */
+/** Sums `value` over array entries whose `unit` is exactly `"credit"`. */
+export function sumCredits(meteringUsage: unknown): number | undefined {
+  if (!Array.isArray(meteringUsage)) return undefined;
+  let total = 0;
+  let found = false;
+  for (const entry of meteringUsage) {
+    if (isRecord(entry) && entry.unit === 'credit' && typeof entry.value === 'number' && Number.isFinite(entry.value)) {
+      total += entry.value;
+      found = true;
+    }
+  }
+  return found ? total : undefined;
+}
+
+function isMetadata(e: Record<string, unknown>): boolean {
+  return TYPE_KEYS.some((k) => e[k] === 'metadata');
+}
+
+/**
+ * Selects the last `runFinished` event and reads its fields from top level, `data`, and `metadata`.
+ * When the `runFinished` event lacks `turnDurationMs` or `meteringUsage` (the real CLI emits them in a
+ * separate `metadata` event), they are taken from the last `metadata` event in the stream.
+ */
 export function extractRunFinished(events: readonly unknown[]): RunFinishedInfo | undefined {
   let found: Record<string, unknown> | undefined;
+  let meta: Record<string, unknown> | undefined;
   for (const e of events) {
-    if (isRecord(e) && isRunFinished(e)) found = e;
+    if (!isRecord(e)) continue;
+    if (isRunFinished(e)) found = e;
+    else if (isMetadata(e)) meta = e;
   }
   if (!found) return undefined;
   const status = lookup(found, 'status', ['top', 'data']);
   const truncated = lookup(found, 'finalTextTruncated', ['data', 'top']);
-  const duration = lookup(found, 'turnDurationMs', ['metadata', 'data', 'top']);
   const info: RunFinishedInfo = {
     status: typeof status === 'string' ? status : undefined,
     finalText: lookup(found, 'finalText', ['data', 'top', 'metadata']),
     finalTextTruncated: truncated === true,
   };
+  let duration = lookup(found, 'turnDurationMs', ['metadata', 'data', 'top']);
+  if (duration === undefined && meta) duration = lookup(meta, 'turnDurationMs', ['data', 'top']);
   if (typeof duration === 'number' && Number.isFinite(duration)) info.turnDurationMs = duration;
-  const usage = lookup(found, 'meteringUsage', ['metadata', 'data', 'top']);
-  if (usage !== undefined) info.meteringUsage = usage;
+  let usage = lookup(found, 'meteringUsage', ['metadata', 'data', 'top']);
+  if (usage === undefined && meta) usage = lookup(meta, 'meteringUsage', ['data', 'top']);
+  if (usage !== undefined) {
+    info.meteringUsage = usage;
+    const credits = sumCredits(usage);
+    if (credits !== undefined) info.credits = credits;
+  }
   return info;
 }
 

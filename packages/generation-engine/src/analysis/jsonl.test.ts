@@ -42,6 +42,7 @@ describe('JsonlStreamParser', () => {
       finalTextTruncated: false,
       turnDurationMs: 7806,
       meteringUsage: [{ unit: 'credit', value: 0.18 }],
+      credits: 0.18,
     });
   });
 
@@ -126,5 +127,46 @@ describe('extractRunFinished', () => {
       { type: 'noise' },
     ]);
     expect(info?.status).toBe('success');
+  });
+});
+
+describe('extractRunFinished metadata event (real envelope)', () => {
+  const meta = (data: Record<string, unknown>) => ({ type: 'metadata', data });
+  const rf = { type: 'runFinished', data: { status: 'success', finalText: '{}', finalTextTruncated: false } };
+
+  it('takes metrics from the separate metadata event and sums credit entries', () => {
+    const info = extractRunFinished([
+      meta({
+        meteringUsage: [
+          { value: 0.5, unit: 'credit', unitPlural: 'credits' },
+          { value: 9, unit: 'token', unitPlural: 'tokens' },
+          { value: 0.25, unit: 'credit', unitPlural: 'credits' },
+        ],
+        turnDurationMs: 42,
+      }),
+      rf,
+    ]);
+    expect(info?.turnDurationMs).toBe(42);
+    expect(info?.credits).toBe(0.75);
+    expect(Array.isArray(info?.meteringUsage)).toBe(true);
+  });
+
+  it('uses the last metadata event', () => {
+    const info = extractRunFinished([meta({ turnDurationMs: 1 }), meta({ turnDurationMs: 2 }), rf]);
+    expect(info?.turnDurationMs).toBe(2);
+  });
+
+  it('prefers metrics inside runFinished over the metadata event', () => {
+    const info = extractRunFinished([meta({ turnDurationMs: 1 }), { ...rf, metadata: { turnDurationMs: 7 } }]);
+    expect(info?.turnDurationMs).toBe(7);
+  });
+
+  it('leaves credits undefined when there is no credit entry or the usage is not an array', () => {
+    expect(extractRunFinished([meta({ meteringUsage: [{ value: 1, unit: 'x' }] }), rf])?.credits).toBeUndefined();
+    expect(extractRunFinished([meta({ meteringUsage: { value: 1, unit: 'credit' } }), rf])?.credits).toBeUndefined();
+  });
+
+  it('ignores a metadata event when there is no runFinished', () => {
+    expect(extractRunFinished([meta({ turnDurationMs: 1 })])).toBeUndefined();
   });
 });

@@ -207,7 +207,7 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
     - A valid JSON object string parses successfully
     - _Requirements: 5.8_
 
-- [ ] 11. Fixture-capture spike (minimal credit, user-approved)
+- [x] 11. Fixture-capture spike (minimal credit, user-approved)
   - Confirm with the user before running; this task invokes the real `kiro-cli` once
   - Run `kiro-cli --v3 --agent storybook-analyst --no-interactive --trust-workspace --trust-tools= --output-format stream-json` with a tiny sample story as the final positional argument (or via stdin if the positional form fails) and capture raw stdout
   - Record the exact argument/stdin delivery that worked, the event envelope field paths observed (confirming or revising assumptions A1–A6 in the design), and the exit code
@@ -260,84 +260,84 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
 - [x] 13. Checkpoint — Ensure validator tests pass
   - Run `vitest --run` scoped to the validator tests; ensure all pass. Ask the user if questions arise.
 
-- [ ] 14. Implement the result assembler and analysis service
-  - [ ] 14.1 Implement `assembleAnalysis` in `packages/generation-engine/src/analysis/assemble.ts`
+- [x] 14. Implement the result assembler and analysis service
+  - [x] 14.1 Implement `assembleAnalysis` in `packages/generation-engine/src/analysis/assemble.ts`
     - Merge each Segmenter sentence's `text`/`sourceRange` with the corresponding `AgentOutput` sentence's `entitySlugs`/`actions`; copy `entities`, `vocabulary`, `warnings` through unchanged
     - _Requirements: 2.13_
 
-  - [ ] 14.2 Implement `analyzeStory` in `packages/generation-engine/src/analysis/service.ts`
+  - [x] 14.2 Implement `analyzeStory` in `packages/generation-engine/src/analysis/service.ts`
     - Wire the input-length guard, `segmentStory`, the empty-input short-circuit, `buildPrompt`, `invokeAgent`, `parseStream`/`extractRunFinished`, the run-finished status/truncation checks, `parseFinalText`, `validateAgentOutput`, and `assembleAnalysis` in the order specified in the design
     - Implement the single opt-in retry: at most one additional `invokeAgent` attempt, only when `retryOnTimeout` is true and the first attempt's error code is `TIMEOUT`
     - Compute and return `AnalysisMetrics` (duration, input chars, sentence/entity/vocabulary counts, attempts, and pass-through `turnDurationMs`/`meteringUsage` when present) on both success and failure
     - _Requirements: 7.8, 7.9, 7.10, 7.11, 8.1, 8.2, 8.3_
 
-  - [ ] 14.3 Export the public API from `packages/generation-engine/src/analysis/index.ts` and `packages/generation-engine/src/index.ts`
+  - [x] 14.3 Export the public API from `packages/generation-engine/src/analysis/index.ts` and `packages/generation-engine/src/index.ts`
     - Export `analyzeStory`, `segmentStory`, `buildPrompt`, `NodeProcessRunner`, and all types re-exported from `packages/shared`
     - _Requirements: (wiring only, no direct requirement)_
 
-  - [ ]* 14.4 Write property test for Property 3 — Oversized input is rejected before any subprocess is spawned
+  - [x]* 14.4 Write property test for Property 3 — Oversized input is rejected before any subprocess is spawned
     - **Property 3: Oversized input is rejected before any subprocess is spawned**
     - Generate arbitrary strings longer than `ANALYSIS_LIMITS.maxSourceChars`; assert `INPUT_TOO_LARGE` and that the fake runner's `start` was never called
     - Tag: `// Feature: storybook-intelligence, Property 3: Oversized input is rejected before any subprocess is spawned`
     - 100+ iterations
     - **Validates: Requirements 2.12**
 
-  - [ ]* 14.5 Write property test for Property 4 — Display text always comes from the Segmenter, never from the agent
+  - [x]* 14.5 Write property test for Property 4 — Display text always comes from the Segmenter, never from the agent
     - **Property 4: Display text always comes from the Segmenter, never from the agent**
     - Generate arbitrary source text and a matching `AgentOutput` carrying an extraneous text-shaped field with different content (simulating the "ofthe" corruption); assert the assembled sentence `text`/`sourceRange` always equal the Segmenter's output and never the extraneous value
     - Tag: `// Feature: storybook-intelligence, Property 4: Display text always comes from the Segmenter, never from the agent`
     - 100+ iterations
     - **Validates: Requirements 2.13**
 
-  - [ ]* 14.6 Write property test for Property 21 — Metrics are internally consistent on both success and failure
+  - [x]* 14.6 Write property test for Property 21 — Metrics are internally consistent on both success and failure
     - **Property 21: Metrics are internally consistent on both success and failure**
     - Generate arbitrary valid and invalid pipeline runs; on success assert `metrics.sentenceCount`/`entityCount`/`vocabularyCount` match the returned analysis and `durationMs >= 0`; on failure assert `metrics` is present and well-formed
     - Tag: `// Feature: storybook-intelligence, Property 21: Metrics are internally consistent on both success and failure`
     - 100+ iterations
     - **Validates: Requirements 7.8, 7.9**
 
-  - [ ]* 14.7 Write property test for Property 22 — Attempt count matches the retry policy exactly
+  - [x]* 14.7 Write property test for Property 22 — Attempt count matches the retry policy exactly
     - **Property 22: Attempt count matches the retry policy exactly**
     - Generate arbitrary combinations of `retryOnTimeout` and first/second attempt outcomes; assert `attempts` is `1` except when `retryOnTimeout` is true and the first attempt is `TIMEOUT`, in which case `attempts` is `2`
     - Tag: `// Feature: storybook-intelligence, Property 22: Attempt count matches the retry policy exactly`
     - 100+ iterations
     - **Validates: Requirements 7.10, 7.11**
 
-  - [ ]* 14.8 Write property test for Property 23 — No subprocess is spawned for empty or whitespace-only input
+  - [x]* 14.8 Write property test for Property 23 — No subprocess is spawned for empty or whitespace-only input
     - **Property 23: No subprocess is spawned for empty or whitespace-only input**
     - Generate arbitrary whitespace-only strings (including empty); assert `ok: true` with an empty analysis and one warning, and that the fake runner's `start` was never called
     - Tag: `// Feature: storybook-intelligence, Property 23: No subprocess is spawned for empty or whitespace-only input`
     - 100+ iterations
     - **Validates: Requirements 8.2**
 
-  - [ ]* 14.9 Write property test for Property 24 — analyzeStory never throws for any specified failure
+  - [x]* 14.9 Write property test for Property 24 — analyzeStory never throws for any specified failure
     - **Property 24: analyzeStory never throws for any specified failure**
     - Generate arbitrary combinations of injected failure points (spawn error, timeout, malformed stream, schema-invalid or integrity-invalid output); assert `analyzeStory` always resolves with a well-formed success or failure shape and never rejects
     - Tag: `// Feature: storybook-intelligence, Property 24: analyzeStory never throws for any specified failure`
     - 100+ iterations
     - **Validates: Requirements 8.3**
 
-- [ ] 15. Create fixtures and service integration tests
-  - [ ] 15.1 Create hand-written fixture files in `packages/generation-engine/test/fixtures/storybook-intelligence/`
+- [x] 15. Create fixtures and service integration tests
+  - [x] 15.1 Create hand-written fixture files in `packages/generation-engine/test/fixtures/storybook-intelligence/`
     - `run-finished-success.jsonl`, `run-finished-truncated.jsonl`, `run-finished-failed.jsonl`, `no-run-finished.jsonl`
     - _Requirements: 8.5_
 
-  - [ ] 15.2 Write integration tests wiring the fake runner and fixtures through `analyzeStory`
+  - [x] 15.2 Write integration tests wiring the fake runner and fixtures through `analyzeStory`
     - End-to-end happy path using `run-finished-success.jsonl` returns `ok: true` with a validated analysis
     - One test per fixture file exercising the corresponding failure path (`TEXT_TRUNCATED`, `RUN_NOT_SUCCESSFUL`, `NO_RUN_FINISHED`)
     - A test parsing `captured-real-run.jsonl` (from Task 11) confirms the Stream_Parser extracts a `runFinished` event from the real captured format
     - _Requirements: 8.1, 8.5_
 
-  - [ ]* 15.3 Write opt-in live smoke test
+  - [x]* 15.3 Write opt-in live smoke test
     - Guard with `it.skipIf(process.env.WONDERPAGES_LIVE_CLI !== '1')`; invoke the real `kiro-cli` once with a tiny input and assert a successful, schema-valid result
     - Exclude this test file from the default `vitest --run` script if the workspace's Vitest config does not already skip it by the env guard alone
     - _Requirements: 8.6_
 
-- [ ] 16. Update the Kiro usage log
+- [x] 16. Update the Kiro usage log
   - Append an entry to `docs/hackathon/kiro-usage-log.md` recording that this spec was authored with the IDE's requirements-first workflow and that CLI V3 was used for the fixture-capture spike (Task 11)
   - _Requirements: (documentation only, no direct requirement)_
 
-- [ ] 17. Final checkpoint — Ensure all tests pass
+- [x] 17. Final checkpoint — Ensure all tests pass
   - Run `vitest --run` from the workspace root; every unit, integration, and property-based test must pass with the default (non-live) configuration. Confirm `packages/generation-engine` and `packages/shared` build cleanly with `tsc --build`. Ask the user if any issues arise.
 
 ## Notes

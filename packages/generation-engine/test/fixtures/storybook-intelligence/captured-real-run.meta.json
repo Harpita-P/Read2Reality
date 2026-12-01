@@ -1,0 +1,64 @@
+{
+  "cliVersion": "3.6.2",
+  "capturedOn": "2026-11-30",
+  "args": [
+    "chat",
+    "--v3",
+    "--agent",
+    "storybook-analyst",
+    "--no-interactive",
+    "--trust-workspace",
+    "--trust-tools=",
+    "--output-format",
+    "stream-json",
+    "<PROMPT>"
+  ],
+  "exitCode": 0,
+  "signal": null,
+  "wallMs": 8725,
+  "sentences": [
+    {
+      "id": "s1",
+      "index": 0,
+      "text": "Lily opens a bright red box.",
+      "sourceRange": {
+        "start": 0,
+        "end": 28
+      }
+    },
+    {
+      "id": "s2",
+      "index": 1,
+      "text": "A small orange cat jumps out of the box.",
+      "sourceRange": {
+        "start": 29,
+        "end": 69
+      }
+    },
+    {
+      "id": "s3",
+      "index": 2,
+      "text": "Lily smiles and touches the cat.",
+      "sourceRange": {
+        "start": 70,
+        "end": 102
+      }
+    }
+  ],
+  "distinctEventTypes": [
+    "runStarted",
+    "sessionUpdate",
+    "metadata",
+    "runFinished"
+  ],
+  "distinctSessionUpdateKinds": [
+    "config_option_update",
+    "session_info_update",
+    "available_commands_update",
+    "agent_message_chunk"
+  ],
+  "redactionKinds": [
+    "absolute-path",
+    "uuid-ids(session,execution,turn,replay,request,message)"
+  ]
+}

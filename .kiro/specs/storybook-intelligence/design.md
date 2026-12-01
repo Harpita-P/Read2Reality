@@ -38,7 +38,7 @@ The following were measured by the user on 2026-11-30.
 |---|---|
 | CLI version | 3.6.2 |
 | Custom agent recognition | The workspace agent `storybook-analyst` is recognised in V3 format. |
-| Headless success | Succeeded with `--v3 --agent storybook-analyst --no-interactive --trust-workspace --trust-tools= --output-format stream-json` |
+| Headless success | Succeeded with `chat --v3 --agent storybook-analyst --no-interactive --trust-workspace --trust-tools= --output-format stream-json` |
 | `runFinished` event | Contains `status`, `finalText`, and `finalTextTruncated` |
 | Metadata | `metadata.meteringUsage` and `metadata.turnDurationMs` |
 | Measured turn duration | 7806 ms for a tiny input |
@@ -51,13 +51,13 @@ The following were measured by the user on 2026-11-30.
 
 | # | Assumption | How it is resolved |
 |---|---|---|
-| A1 | The prompt is accepted as the final positional argument. Standard input may be an alternative. | First integration spike (Task 11) with the real CLI. |
-| A2 | The event envelope names the event with a `type` (or `event`) field equal to `runFinished`, with `status` and `finalTextTruncated` beside or inside `data`. The parser looks up fields in both places. | Fixture capture (Task 11). |
-| A3 | A successful status has the exact string value `success`. | Fixture capture. |
-| A4 | `metadata` is a sibling of `data` or nested inside it. The parser checks both. | Fixture capture. |
-| A5 | The CLI resolves the workspace agent from the process working directory. | Spike; the invoker exposes `cwd`. |
-| A6 | Exit code is 0 on success. | Spike. |
-| A7 | The default 60000 ms timeout suits a page-sized input. | Spike with a page-sized sample, if the user approves the credits. |
+| A1 | The prompt is accepted as the final positional argument. Standard input may be an alternative. | **Confirmed 2026-11-30** (Task 11 spike, kiro-cli 3.6.2): positional prompt works. The `chat` subcommand is required before the flags (`kiro-cli chat --v3 --agent ...`). Stdin was not tried. |
+| A2 | The event envelope names the event with a `type` (or `event`) field equal to `runFinished`, with `status` and `finalTextTruncated` beside or inside `data`. The parser looks up fields in both places. | **Confirmed 2026-11-30**: `{type:"runFinished", data:{sessionId,status,stopReason,finalText,finalTextTruncated}}`. Other top-level types: `runStarted`, `sessionUpdate`, `metadata`. No tool-use events were emitted. |
+| A3 | A successful status has the exact string value `success`. | **Confirmed 2026-11-30**: `data.status === "success"`, with `data.stopReason === "end_turn"`. |
+| A4 | `metadata` is a sibling of `data` or nested inside it. The parser checks both. | **Revised 2026-11-30**: `metadata` is a separate top-level event `{type:"metadata", data:{meteringUsage:[{value,unit,unitPlural}], turnDurationMs, contextUsagePercentage}}` emitted before `runFinished`. It is not inside `runFinished`, so `extractRunFinished` currently returns undefined for `meteringUsage` and `turnDurationMs`. `meteringUsage` is an array. **Fixed:** `extractRunFinished` now falls back to the last `metadata` event for `turnDurationMs` and `meteringUsage`, and also exposes `credits`, the sum of entries whose `unit` is `"credit"`. |
+| A5 | The CLI resolves the workspace agent from the process working directory. | **Confirmed 2026-11-30**: with `cwd` set to the workspace root the agent `storybook-analyst` was resolved (listed in `available_commands_update`). Not tested from another cwd. |
+| A6 | Exit code is 0 on success. | **Confirmed 2026-11-30**: exit 0, no signal, empty stderr. |
+| A7 | The default 60000 ms timeout suits a page-sized input. | **Partly confirmed 2026-11-30**: a 3-sentence input took 8725 ms wall (turnDurationMs 4991, 0.1288 credits). Page-sized input not measured. |
 
 ## Architecture
 
@@ -186,7 +186,8 @@ export interface AnalysisError {
 export interface AnalysisMetrics {
   durationMs: number; inputChars: number; sentenceCount: number; entityCount: number;
   vocabularyCount: number; attempts: number;
-  turnDurationMs?: number; meteringUsage?: unknown;   // passed through from CLI metadata when present
+  turnDurationMs?: number; meteringUsage?: unknown;   // passed through from CLI metadata when present (raw array)
+  credits?: number;                                   // sum of meteringUsage entries with unit === 'credit'
 }
 ```
 
@@ -282,7 +283,7 @@ export type InvokeResult =
   | { ok: true; stdout: Uint8Array[]; wallMs: number }
   | { ok: false; error: AnalysisError; wallMs: number };
 
-export const AGENT_ARGS = ['--v3', '--agent', 'storybook-analyst', '--no-interactive',
+export const AGENT_ARGS = ['chat', '--v3', '--agent', 'storybook-analyst', '--no-interactive',
   '--trust-workspace', '--trust-tools=', '--output-format', 'stream-json'] as const;
 
 export function invokeAgent(prompt: string, options: InvokerOptions, runner: ProcessRunner): Promise<InvokeResult>;
@@ -407,11 +408,12 @@ interface RunFinishedInfo {
   finalText: unknown;                 // validated as string by parseFinalText
   finalTextTruncated: boolean;        // absent is treated as false
   turnDurationMs?: number;
-  meteringUsage?: unknown;
+  meteringUsage?: unknown;            // raw array [{ value, unit, unitPlural }]
+  credits?: number;                   // sum of entries with unit 'credit'; absent if none
 }
 ```
 
-Unknown fields on events are ignored. Only the fields above are read.
+Metrics are read from `runFinished` first, then from the last `metadata` event. Unknown fields on events are ignored. Only the fields above are read.
 
 ### Fixture layout
 
