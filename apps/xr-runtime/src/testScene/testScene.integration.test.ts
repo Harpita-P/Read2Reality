@@ -7,9 +7,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve as resolvePath } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
-import type { Object3D } from 'three';
+import { Box3, type Object3D } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { World } from '@iwsdk/core';
+import { OneHandGrabbable, type World } from '@iwsdk/core';
 import { EntityIdTag } from '../components/EntityIdTag';
 import { createEntityRegistry, type EntityRegistry } from '../EntityRegistry';
 import { createGlbLoader, type GlbLoader } from '../GlbLoader';
@@ -147,6 +147,29 @@ describe('wired test scene (fake world, real registry/loader/controller)', () =>
     expect(successes[0].interactionType).toBe('poke');
   });
 
+  it('fits the kitten to 28 cm on its base point and succeeds it on a grab', async () => {
+    await build();
+    const kitten = scene.entities.find((e) => e.slug === 'orange-kitten')!;
+    expect(kitten.entityId).toBe('orange-kitten');
+    expect(kitten.prompt).toBe('Can you pick up the orange kitten?');
+    const ecs = fake.entities.find((e) => e.object3D === kitten.object)!;
+    expect(ecs.components.some((c) => c.component === OneHandGrabbable)).toBe(true);
+    const box = new Box3().setFromObject(kitten.object);
+    expect(box.max.y - box.min.y).toBeCloseTo(0.28, 5);
+    expect(box.min.y).toBeCloseTo(0.95, 5);
+
+    const presenter = makePresenter();
+    controller = createChallengeController({ presenter });
+    const successes: SuccessEvent[] = [];
+    controller.onSuccess((e) => successes.push(e));
+    controller.startChallenge(kitten.entityId, kitten.label);
+    expect(presenter.showPrompt).toHaveBeenCalledWith('Orange Kitten', 'orange-kitten');
+    const tracker = createInteractionTracker({ emit: emitInteraction });
+    tracker.onGrabBegin(kitten.entityId);
+    expect(controller.state.status).toBe('succeeded');
+    expect(successes).toEqual([expect.objectContaining({ entityId: 'orange-kitten', interactionType: 'grab' })]);
+  });
+
   it('skips an entity whose asset fails to load and still builds the rest', async () => {
     failUrls.add('cone.glb');
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -157,7 +180,7 @@ describe('wired test scene (fake world, real registry/loader/controller)', () =>
     }
     const slugs = scene.entities.map((e) => e.slug);
     expect(slugs).not.toContain('toy-cone');
-    expect(slugs).toEqual(['toy-ball', 'toy-block-a', 'toy-block-b']);
+    expect(slugs).toEqual(['orange-kitten', 'toy-ball', 'toy-block-a', 'toy-block-b']);
     expect(registry.activeIds().has(registry.resolve('toy-cone'))).toBe(false);
   });
 
@@ -190,6 +213,12 @@ describe('testScene.ts data sanity', () => {
       expect(distance).toBeLessThanOrEqual(0.8);
       expect(e.position.y).toBeGreaterThanOrEqual(0.9);
       expect(e.position.y).toBeLessThanOrEqual(1.4);
+      if (e.fitHeight !== undefined) {
+        // Generated asset: normalized to this height at load time.
+        expect(e.fitHeight).toBeGreaterThanOrEqual(0.25);
+        expect(e.fitHeight).toBeLessThanOrEqual(0.3);
+        continue;
+      }
       expect(e.scale).toBeGreaterThanOrEqual(0.08);
       expect(e.scale).toBeLessThanOrEqual(0.25);
     }

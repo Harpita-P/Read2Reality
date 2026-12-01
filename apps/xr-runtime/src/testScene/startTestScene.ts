@@ -74,7 +74,7 @@ export async function startTestScene(
       loader: createGlbLoader({ baseUrl: testAssetBaseUrl() }),
       registry: entityRegistry,
       entities: TEST_SCENE_ENTITIES,
-      onEntity: (b) => presenter.bindEntity(b.entityId, b.object),
+      onEntity: (b) => presenter.bindEntity(b.entityId, b.object, b.prompt),
       onEntityRemoved: (b) => presenter.unbindEntity(b.entityId),
     });
     console.info(

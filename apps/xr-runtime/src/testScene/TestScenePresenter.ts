@@ -28,6 +28,11 @@ const PANEL_H = 0.2;
 
 type Emissive = { color: Color; intensity: number };
 
+/** Prompt text for a challenge: the entity's custom prompt, or the default form. */
+export function formatPrompt(label: string, custom?: string): string {
+  return custom ?? `Can you find the ${label}?`;
+}
+
 interface Fx {
   object: Object3D;
   baseScale: Vector3;
@@ -48,6 +53,7 @@ function hasEmissive(m: Material): m is Material & { emissive: Color; emissiveIn
 
 export class TestScenePresenter implements ChallengePresenter {
   private fx = new Map<string, Fx>();
+  private prompts = new Map<string, string>();
   private panel: Mesh;
   private canvas: HTMLCanvasElement;
   private texture: CanvasTexture;
@@ -77,7 +83,8 @@ export class TestScenePresenter implements ChallengePresenter {
 
   // --- entity binding -----------------------------------------------------
 
-  bindEntity(entityId: string, object: Object3D): void {
+  bindEntity(entityId: string, object: Object3D, prompt?: string): void {
+    if (prompt !== undefined) this.prompts.set(entityId, prompt);
     this.fx.set(entityId, {
       object,
       baseScale: object.scale.clone(),
@@ -91,6 +98,7 @@ export class TestScenePresenter implements ChallengePresenter {
 
   unbindEntity(entityId: string): void {
     const fx = this.fx.get(entityId);
+    this.prompts.delete(entityId);
     if (!fx) return;
     this.restore(fx);
     this.fx.delete(entityId);
@@ -98,8 +106,8 @@ export class TestScenePresenter implements ChallengePresenter {
 
   // --- ChallengePresenter -------------------------------------------------
 
-  showPrompt(label: string): void {
-    this.drawText(`Can you find the ${label}?`);
+  showPrompt(label: string, targetId: string): void {
+    this.drawText(formatPrompt(label, this.prompts.get(targetId)));
   }
 
   clearPrompt(): void {
