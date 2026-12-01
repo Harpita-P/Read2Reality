@@ -60,7 +60,7 @@ Kiro Crew v0.14.0 is installed and has been shown to run headless with JSON resu
 4. THE Asset Generator SHALL generate each Requirement_Key at most once per book; repeated entity instances and sentences SHALL reuse that one asset.
 5. THE Asset Generator SHALL record each provider task id in the Generation_Ledger as soon as the task is submitted, and on resume SHALL poll the recorded task instead of submitting a new one.
 6. IF the estimated Meshy cost of the remaining requirements exceeds the Budget, OR the Meshy balance (checked with the free balance tool) is lower than the estimate, THEN THE run SHALL stop before submitting and report the shortfall.
-7. THE `asset-generator` agent SHALL be allowed only the specific Meshy MCP tools it needs; no other tools and no blanket approval.
+7. Paid Meshy MCP tools SHALL be called only by the TypeScript generation step, after its ledger and Budget checks; the `asset-generator` agent SHALL be allowed only to run that step for its requirement, with no other tools and no blanket approval.
 
 ### Requirement 4: Sound Designer
 

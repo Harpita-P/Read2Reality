@@ -18,11 +18,11 @@ All intelligence stays where it already is: prompts come from the compiled `Scen
 |---|---|---|
 | Where code lives | Contracts in `packages/shared/src/generation.ts`. Ledger, cache, validators, provider clients, Crew adapter and the pipeline in `services/backend/src/generation/`. | The structure steering assigns asset caching and the Meshy proxy to the backend; apps never call providers directly. |
 | Source of truth | The TypeScript Generation_Ledger, not Crew's work ledger. | Idempotency and caching must hold in both modes and survive Crew restarts. Crew's ledger is used for coordination and visibility. |
-| Asset generation | `asset-generator` custom agent with only the needed Meshy MCP tools (`meshy_text_to_3d`, `meshy_text_to_3d_refine`, `meshy_get_task_status`, `meshy_download_model`, `meshy_check_balance`), driven one requirement at a time with a structured input block and a structured JSON result. | Uses the validated native MCP integration as requested. One requirement per invocation keeps the agent's job small and its result checkable. |
-| Duplicate prevention | TypeScript checks the ledger before each invocation; the agent is given any recorded task ids and told to resume them; TypeScript checks returned task ids against the ledger. A fallback TypeScript poller (Meshy REST, key from `.env`) can finish a recorded task without the agent. | An agent alone cannot be trusted to avoid resubmission. |
-| Sound generation | A TypeScript ElevenLabs client (REST sound-generation endpoint, key loaded from `.env` like the Meshy MCP launcher), wrapped by the `sound-designer` agent only if Requirement 1 shows a worker can call it safely; otherwise Direct_Mode calls the client. | No ElevenLabs MCP server is configured today; the simplest secure path keeps the key in code, never in a prompt. Using the ElevenLabs MCP server is an open question. |
+| Asset generation | Meshy generation goes through the official Meshy MCP server, but every paid tool call (`meshy_text_to_3d`, `meshy_text_to_3d_refine`) is made by the TypeScript generation step acting as an MCP client of that server (the same launcher, `scripts/mcp/meshy-mcp.mjs`), never by an agent. The `asset-generator` agent may run only that step command. | Keeps "Meshy through MCP" while budget and duplicate checks run in code before each paid call, as required. |
+| Duplicate prevention | Enforced only in TypeScript: ledger lock, budget reservation, `submitting` state before the request, provider task id recorded at once, `ambiguous` never retried automatically. Free Meshy MCP tools (`meshy_get_task_status`, `meshy_list_tasks`, `meshy_check_balance`) are used for polling and reconciliation. | An agent's instructions cannot guarantee no resubmission. |
+| Sound generation | The same pattern: the TypeScript step calls the ElevenLabs REST sound-effects endpoint with the key loaded from `.env`; the `sound-designer` agent may run only that step command. | No ElevenLabs MCP server is configured; the local one is archived and the remote OAuth one has unverified spend controls. |
 | Crew adapter | Subprocess through the existing `ProcessRunner` (no shell, args array, timeout, output caps), parsing the structured JSON result. | Reuses the hardened runner from storybook-intelligence. |
-| Authorization | Scoped per run: only the agents and tools the step needs. Approval-required stops (exit code 3) are surfaced as a structured `APPROVAL_REQUIRED` error, never auto-approved by default. | Matches the constraint against unrestricted tool approval. |
+| Authorization | Narrow pre-allowance in user-level agent specs (Crew ignores permissions on workspace agents): each agent pre-allows only its own tools plus the Crew helper steps it needs. Never `--approval-mode trust` by default. Approval stops (exit 3) become `APPROVAL_REQUIRED`. | Matches the constraint against unrestricted tool approval. |
 | Concurrency | At most two agents at once (configurable, capped at 2 on this Mac). | Hardware limit. |
 | Retry | Only `failed` requirements, at most 2 attempts in total per requirement, and only within Budget. | Bounded cost. |
 | Package location | `.generation/<bookId>/` for cache and ledger, `experiences/<bookId>/<pageId>/` for packages; both gitignored. Copying a package into `apps/xr-runtime/public/` for headset tests is a manual step. | Generated files are not committed until redistribution rights are checked. |
@@ -59,13 +59,13 @@ Pure checks. GLB checks reuse the logic of the existing kitten test: magic, vers
 
 ### Provider access
 
-- **Meshy:** through the `asset-generator` agent and the existing workspace Meshy MCP launcher. The fallback REST poller reads the key from `.env` the same way the launcher does.
+- **Meshy:** through the TypeScript generation step, as an MCP client of the official Meshy MCP server (same launcher and `.env` key loading). No agent calls a paid Meshy tool.
 - **ElevenLabs:** `elevenLabsClient.ts`, a small `fetch` client for sound generation with a key loader that never logs the key. Requests carry the requirement's prompt and duration only.
 
 ### Agents (`.kiro/agents/asset-generator.json`, `.kiro/agents/sound-designer.json`)
 
-- `asset-generator`: `tools` limited to the five Meshy MCP tools above, permission rules that allow only those tools and deny file writes outside `.meshy/`, shell, web and subagents. The prompt takes one `<asset_requirement>` JSON block (assetId, prompt, height, any recorded task ids, Budget remaining) and must return one JSON object: `{assetId, previewTaskId, refineTaskId, downloadedPath, meshyCredits, status}`.
-- `sound-designer`: defined only if Requirement 1 shows a worker can safely call the TypeScript ElevenLabs client (for example through a narrowly scoped command). Otherwise the sound step is Direct_Mode only and the agent is deferred.
+- `asset-generator`: a user-level spec (generated per machine, since Crew ignores permissions on workspace agents) whose only pre-allowed tool is a shell rule for `node scripts/generation/step.mjs asset <requirementKey>`, with deny rules for everything else. It runs the step for its one requirement, reads the result file, and reports through `work_report` with the result file as `file` acceptance. It returns `{assetId, status, ledgerKey, resultPath}`; the step, not the agent, holds the provider task ids and costs.
+- `sound-designer`: the same pattern with `node scripts/generation/step.mjs sound <requirementKey>` (ElevenLabs).
 
 ### Crew adapter (`crewAdapter.ts`)
 
@@ -84,15 +84,13 @@ It never throws for a specified failure; partial results are reported per requir
 
 ## Unresolved Technical Questions
 
-Answered offline (see findings below): the authorization model, the work-item tools and dependency model, artifact handoff, and per-run credit caps (`--budget`). Still open:
+Answered: Crew can run our workspace agents headless and return output our validator accepts (E1); work items, concurrency caps, round-based ordering and `file` acceptance (offline); per-run credit caps (`--budget`); the sound provider path (TypeScript step with ElevenLabs REST). Still open:
 
-1. Does `kirocrew chat --headless --agent <workspace agent> --cwd <repo>` run our V3 custom agents, and does it return their final text? (E1)
-2. Does a conductor spec that pre-allows only `work_dispatch` complete an unattended dispatch of our own agents, and does `--agent` select conductor mode? (E2)
-3. Do dispatched child sessions inherit `--cwd`, so that workspace agents and `.generation/` resolve to the repo? (E2)
-4. Does the workspace Meshy MCP launcher start inside a Crew worker, and do pre-allowed MCP tools avoid an approval stop? (E3)
-5. Should the existing agents be dispatched directly or through a runner that calls `analyzeStory` / `planScene`? (decided from E1 and E2 cost and result shape)
-6. Sound Designer provider path: ElevenLabs REST from the TypeScript step (default), or the remote ElevenLabs MCP with OAuth, whose file retrieval and spend controls are unverified.
-7. Actual ElevenLabs cost per sound on our plan, and Meshy's charge for preview plus refine with the current default model. (first approved paid calls)
+1. Can a conductor whose spec pre-allows `@kirocrew-dashboard/work_dispatch` and the `goal-conductor` skill complete an unattended dispatch of our own agents, or do further Crew helper steps ask for approval? (E2c)
+2. Do dispatched child sessions inherit `--cwd`, so that workspace agents and `.generation/` resolve to the repo? (E2c)
+3. Does the Meshy MCP server start and answer inside a Crew session once `@kirocrew-core/mcp_server_wait` is pre-allowed? (E3c)
+4. Can a dispatched worker's reply be read back reliably for agents without `@kirocrew-work` (the direct option for the existing agents)? (E2c)
+5. Actual ElevenLabs cost per sound on our plan, and Meshy's charge for preview plus refine with the current default model. (first approved paid calls)
 
 ## Crew Investigation Findings (Task 1, 2026-11-30)
 
@@ -112,14 +110,15 @@ Sources: `kirocrew` 0.14.0 CLI help, `kirocrew config get`, the installed Crew a
 | MCP for workers | Crew agent specs declare their own `mcpServers` and set `includeMcpJson: false`. A worker sees an MCP server only if its own spec declares it or sets `includeMcpJson: true`. Whether the workspace Meshy launcher (relative path `scripts/mcp/meshy-mcp.mjs`) starts correctly under Crew's KAS backend is not verified. |
 | ElevenLabs MCP | The local `elevenlabs/elevenlabs-mcp` repository is archived (read-only since 2026-08-20). ElevenLabs now offers remote MCP servers with OAuth sign-in; the ElevenCreative MCP can generate sound effects into the ElevenLabs workspace. How generated files are retrieved, and how spending is capped, is not verified. Sources: [ElevenLabs MCP docs](https://elevenlabs.io/docs/eleven-creative/mcp), [archived repo](https://github.com/elevenlabs/elevenlabs-mcp). |
 
-### Chosen approach (pending the experiments below)
+### Chosen approach (final pending E2c and E3c)
 
 Crew does the orchestration; TypeScript does every paid or safety-critical step.
 
 1. **Conductor** (`wonderpages-conductor`, generated locally): records the page goal with `concurrency_cap=2`, then dispatches rounds: (1) analysis, (2) planning, (3) one item per uncached asset or sound requirement, (4) packaging. It accepts an item only when its `file` acceptance passes, and decides re-plans from the ledger. This is meaningful orchestration: decomposition from the compiled plan, ordering, parallel fan-out within the cap, acceptance checks and bounded re-dispatch.
 2. **Specialised agents** (the four targets): each item goes to the matching agent: `storybook-analyst`, `scene-architect`, `asset-generator` or `sound-designer`.
    - For the two existing agents, two options are open. (a) Dispatch them directly: they have `tools: []`, so their answer comes back through `session_read_message`, and TypeScript validates it. (b) Dispatch a thin runner that calls the existing `analyzeStory` / `planScene` services, which invoke the agents through `kiro-cli`; this costs one extra worker turn per item. Experiments E1 and E2 decide.
-   - `asset-generator` and `sound-designer` never call a paid provider on their own initiative. Each one runs exactly one allowlisted TypeScript command, `node scripts/generation/step.mjs <asset|sound> <requirementKey>`, the only pre-allowed shell match. That step reserves budget, writes the ledger, calls the provider (Meshy or ElevenLabs) and writes a result file. The agent runs the step, reads the result and reports it through `work_report`. This keeps budget and duplicate prevention deterministic.
+   - `asset-generator` and `sound-designer` never call a paid provider tool themselves. Each runs exactly one allowlisted TypeScript command, `node scripts/generation/step.mjs <asset|sound> <requirementKey>`, the only pre-allowed shell match. That step reserves budget, writes the ledger, calls the provider (Meshy through its MCP server as an MCP client, or ElevenLabs REST) and writes a result file. The agent runs the step, reads the result and reports it through `work_report`. This keeps budget and duplicate prevention deterministic.
+   - E1 showed that the existing agents run through Crew and return output our validator accepts, so option (a), dispatching `storybook-analyst` and `scene-architect` directly and validating their replies in TypeScript, is the default; it avoids an extra worker turn. Option (b) remains the fallback if a dispatched worker's reply cannot be read back reliably.
 3. **Direct_Mode** runs the same steps from TypeScript without Crew and is used for the first paid validation, so the later Crew validation can reuse the cache at no provider cost.
 
 ### Revised safeguards (deterministic, not instruction-based)
@@ -130,44 +129,30 @@ Crew does the orchestration; TypeScript does every paid or safety-critical step.
 - **No blind retry:** `ambiguous` entries are never retried automatically. They are resolved by a separate, explicit step: for Meshy, look up recent tasks (free `meshy_list_tasks` or REST) and adopt a matching one; for ElevenLabs, which is synchronous, a person decides. Only `failed` entries (a definite provider error, or an artifact that failed validation) are retried, within `maxAttemptsPerRequirement`.
 - **Cache reuse:** keys are the book id plus a hash of the generation inputs, so the Crew validation of the farm page reuses the Direct_Mode assets and sound and pays only Kiro credits.
 
-## Proposed Experiments (need approval; not run)
+## Experiment Results (2026-11-30, approved)
 
-All three cost Kiro CLI credits only, with no Meshy or ElevenLabs spend. Each has a hard `--budget` cap.
+Each experiment ran once, with one approved corrected retry for E2 and E3. None used `--approval-mode trust`. No Meshy or ElevenLabs paid calls were made, no credentials appeared in any transcript (checked for the Meshy key prefix), and `agent.crew_mode_agent` and `agent.approval_mode` were never changed (`kirocrew-conductor`, `auto`). Probe agent specs were created only in `~/.kiro/agents/` and deleted afterwards.
 
-**E1. A workspace custom agent run through Crew (no tools, no approval).**
-Purpose: does `--agent` resolve our V3 workspace agent from `--cwd`, and does the `--json` result carry its final text?
+| Run | Result | Wall | Kiro CLI credits |
+|---|---|---|---|
+| E1 | `storybook-analyst` ran through `kirocrew chat --headless --agent storybook-analyst --cwd <repo>`: exit 0, status `done`, no asks. The Crew session metadata names the agent `storybook-analyst` (`agent_kind: template`, project = the repo), with no tool events. Its reply is a `storybook-analysis.agent.v1` object that passes our real `validateAgentOutput`. | 15.9 s | 0.0913 |
+| E2 | Stopped with exit 3 before any dispatch. The approval asked for was `@kirocrew-dashboard/work_dispatch`: the tool lives on the dashboard MCP server, not on `@kirocrew-work` as assumed. | 15.8 s | 0.5997 |
+| E2 retry | After pre-allowing `@kirocrew-dashboard/work_dispatch`, the run stopped with exit 3 even earlier, on an approval to "Load skill: goal-conductor". No item, worker or file was created. | 5.1 s | 0.1881 |
+| E3 | Finished (exit 0) but the agent said `meshy_check_balance` was not available. A user-level spec with `includeMcpJson: true` did not mount the workspace Meshy server. | 10.7 s | 0.0842 |
+| E3 retry | With `mcpServers.meshy` declared explicitly (absolute paths, local only), the session called Crew's built-in `@kirocrew-core/mcp_server_wait` (waiting for the server to start), which needed approval: exit 3. The balance tool was not reached. | 5.1 s | 0.0736 |
+| **Total** | | | **1.0369** |
 
-```
-printf '%s\n' '<story_text>' '[{"id":"s1","index":0,"text":"The cat sat on the mat."}]' '</story_text>' > /tmp/wp-e1.txt
-kirocrew chat --headless --agent storybook-analyst --cwd "$PWD" --message-file /tmp/wp-e1.txt --timeout 300 --budget 0.5 --json
-```
+Verified facts added by the experiments:
+- Crew runs a workspace (folder) agent with only its name, description, prompt, tools and model; it ignores `includeMcpJson`, `includePowers` and `permissions` (Crew's own notice in the E1 transcript). Any agent that needs scoped permissions or MCP must be a user-level spec in `~/.kiro/agents/`.
+- `work_dispatch` is `@kirocrew-dashboard/work_dispatch`.
+- In an unattended run, a non-default conductor also needs approval for loading the `goal-conductor` skill, and an MCP-using agent needs approval for Crew's internal `@kirocrew-core/mcp_server_wait`. Narrow pre-allowance therefore has to cover Crew's own helper steps, not only our tools.
 
-Expected cost about 0.1 Kiro credits (earlier direct analyst runs cost 0.10-0.14), capped at 0.5.
+Not established: unattended Conductor delegation, dependent items with artifact handoff, and Meshy MCP inside a Crew session.
 
-**E2. Narrowly authorised conductor dispatch of a specialised agent, with a file artifact.**
-Purpose: can a conductor that pre-allows only `work_dispatch` dispatch our own agents unattended, sequence two items and accept a `file` artifact, without `--approval-mode trust`?
+### Next experiments (need approval; not run)
 
-Preparation (local, not committed): generate `~/.kiro/agents/wonderpages-conductor.json` from the installed conductor, adding `@kirocrew-work/work_dispatch` to its allowed tools and allow rule. Add a probe agent `.kiro/agents/crew-probe-writer.json` whose only tool is `write`, allowed only for `.generation/crew-probe/**`. The seed file describes a goal with `concurrency_cap=2` and two items: item A for `crew-probe-writer` (write `.generation/crew-probe/a.json`, acceptance `file` with `newer_than`), and item B for `storybook-analyst` (a tiny story), dispatched only after A is accepted.
-
-```
-kirocrew chat --headless --agent wonderpages-conductor --cwd "$PWD" --message-file /tmp/wp-e2.txt --until-done --idle-grace 120 --timeout 900 --budget 1.5 --json
-```
-
-If `--agent` does not put the run in conductor mode, the alternative is `kirocrew config set agent.crew_mode_agent wonderpages-conductor`, then the same command with `--mode conductor` instead of `--agent`, then restoring the setting to `kirocrew-conductor`.
-
-Expected cost 0.6-1.2 Kiro credits (conductor turns plus two short workers; the earlier conductor stop cost 0.24), capped at 1.5.
-
-**E3. Meshy MCP inside a Crew worker (free Meshy tool only).**
-Purpose: does the workspace Meshy MCP launcher start under Crew, and does a pre-allowed MCP tool run without an approval stop?
-
-Preparation: probe agent `.kiro/agents/meshy-probe.json` with `includeMcpJson: true`, tools `["@meshy/meshy_check_balance"]` and an allow rule for only that tool.
-
-```
-printf '%s\n' 'Call meshy_check_balance once and reply with only the balance number.' > /tmp/wp-e3.txt
-kirocrew chat --headless --agent meshy-probe --cwd "$PWD" --message-file /tmp/wp-e3.txt --timeout 300 --budget 0.3 --json
-```
-
-Expected cost about 0.05-0.1 Kiro credits and no Meshy credits, capped at 0.3.
+- **E2c:** pre-allow, in the local conductor spec, `@kirocrew-dashboard/work_dispatch` plus the skill capability for `goal-conductor` only (permissions rule `{"capability": "skill", "match": ["goal-conductor"], "effect": "allow"}`), then the same E2 command. Expected 0.6-1.2 Kiro credits, cap 1.0. If another Crew helper step asks, stop and record it.
+- **E3c:** pre-allow `@kirocrew-core/mcp_server_wait` and `@meshy/meshy_check_balance` only, with `mcpServers.meshy` declared, then the same E3 command. Expected about 0.1 Kiro credits, cap 0.2, no Meshy credits.
 
 ## Data Models
 

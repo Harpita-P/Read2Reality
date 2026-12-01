@@ -24,9 +24,9 @@ Turn a validated `ScenePlan` into a cached, validated Experience_Package using f
   - _Requirements: 5.1, 5.2, 5.3, 6.1, 6.2, 6.3, 6.4_
 
 - [ ] 4. Create the Asset Generator
-  - Create `.kiro/agents/asset-generator.json` allowing only the five Meshy MCP tools, with deny rules for shell, web, subagents and writes outside `.meshy/`
-  - Implement the TypeScript wrapper: one requirement per invocation through the existing `kiro-cli` invoker, structured result parsing, ledger task-id recording, resume of recorded tasks, balance and Budget check before submission, and the REST fallback poller
-  - Tests with a fake runner: success, resume without resubmission, over-Budget skip, malformed result; agent config contract test
+  - Implement `scripts/generation/step.mjs asset <requirementKey>`: the TypeScript step that, under the ledger lock and Budget reservation, calls the official Meshy MCP server as an MCP client (paid tools only here), records task ids, resumes recorded tasks, downloads and validates the GLB, and writes a result file
+  - Generate the user-level `asset-generator` spec (Crew ignores permissions on workspace agents) whose only pre-allowed tool is a shell rule for that step command, with deny rules for everything else
+  - Tests with a fake MCP client: success, resume without resubmission, over-Budget skip, `ambiguous` not retried, malformed result; agent spec contract test
   - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.5, 3.6, 3.7_
 
 - [ ] 5. Create the Sound Designer
