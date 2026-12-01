@@ -40,10 +40,10 @@ Five grouped tasks: planning contracts and farm migration, pure activity logic, 
   - [x] 4.2 Implement `ColorMaterials` and `ColorController` (neutral cloned materials, floating palette, fingertip indicator, tint fade, correct reveal, retry, restore on exit)
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6, 7.7, 7.8_
 
-- [ ] 5. Validation and release
+- [x] 5. Validation and release
   - [x] 5.1 Run typecheck and build for all touched packages, then stop and ask the user to validate all four activities on the Quest 3S (farm: hens on nests, NEST/BARN/BAT, rooster crow, black bats)
     - _Requirements: 3.1, 4.3, 5.3, 6.3, 7.6_
-  - [-] 5.2 Add the README Spec 7 section, update the `docs/hackathon/` usage log, run the full regression suite once, then commit and push
+  - [x] 5.2 Add the README Spec 7 section, update the `docs/hackathon/` usage log, run the full regression suite once, then commit and push
 
 ## Notes
 
