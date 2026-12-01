@@ -55,7 +55,7 @@ Turn a validated `ScenePlan` into a cached, validated Experience_Package using f
   - Check the evidence contains no keys, absolute paths or session ids
   - _Requirements: 9.1, 9.2, 9.3, 9.4_
 
-- [-] 10. Update documentation and the Kiro usage log
+- [x] 10. Update documentation and the Kiro usage log
   - README and steering: generation pipeline, agents, modes, Budget and secrets handling
   - Usage log: Crew, MCP and CLI evidence from tasks 1 and 9
   - _Requirements: 9.1, 9.2_
