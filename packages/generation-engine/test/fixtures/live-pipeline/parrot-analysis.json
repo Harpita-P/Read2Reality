@@ -1,0 +1,139 @@
+{
+  "schemaVersion": "storybook-analysis.v1",
+  "sentences": [
+    {
+      "id": "s1",
+      "index": 0,
+      "entitySlugs": [
+        "parrot",
+        "perch",
+        "basket",
+        "apples"
+      ],
+      "actions": [
+        {
+          "id": "s1-a1",
+          "verb": "sit",
+          "actorSlug": "parrot",
+          "targetSlug": "perch",
+          "description": "The parrot sits on the perch beside the basket of apples."
+        }
+      ],
+      "text": "A colorful parrot sat on a wooden perch beside a basket of apples.",
+      "sourceRange": {
+        "start": 0,
+        "end": 66
+      }
+    }
+  ],
+  "entities": [
+    {
+      "slug": "parrot",
+      "label": "Parrot",
+      "kind": "character",
+      "visualDescription": "a colorful parrot",
+      "descriptionSource": "text",
+      "firstSentenceId": "s1",
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "slug": "perch",
+      "label": "Wooden Perch",
+      "kind": "object",
+      "visualDescription": "a wooden perch",
+      "descriptionSource": "text",
+      "firstSentenceId": "s1",
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "slug": "basket",
+      "label": "Basket",
+      "kind": "object",
+      "visualDescription": "a basket",
+      "descriptionSource": "generic",
+      "firstSentenceId": "s1",
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "slug": "apples",
+      "label": "Apples",
+      "kind": "object",
+      "visualDescription": "apples",
+      "descriptionSource": "generic",
+      "firstSentenceId": "s1",
+      "sentenceIds": [
+        "s1"
+      ]
+    }
+  ],
+  "vocabulary": [
+    {
+      "word": "colorful",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "parrot"
+      ]
+    },
+    {
+      "word": "parrot",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "parrot"
+      ]
+    },
+    {
+      "word": "sat",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": []
+    },
+    {
+      "word": "wooden",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "perch"
+      ]
+    },
+    {
+      "word": "perch",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "perch"
+      ]
+    },
+    {
+      "word": "basket",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "basket"
+      ]
+    },
+    {
+      "word": "apples",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "apples"
+      ]
+    }
+  ],
+  "warnings": []
+}

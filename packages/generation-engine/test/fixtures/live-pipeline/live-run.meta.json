@@ -1,0 +1,19 @@
+{
+  "recordedAt": "2026-11-30",
+  "cliVersion": "kiro-cli 3.6.2",
+  "story": "A colorful parrot sat on a wooden perch beside a basket of apples.",
+  "storybookAnalyst": {
+    "durationMs": 7878.948708000001,
+    "turnDurationMs": 4235,
+    "credits": 0.10266665754560528,
+    "attempts": 1
+  },
+  "sceneArchitect": {
+    "durationMs": 14353.027000000002,
+    "turnDurationMs": 10799,
+    "credits": 0.21787564046434496,
+    "attempts": 1
+  },
+  "toolCallEvents": 0,
+  "note": "Live outputs of analyzeStory and planScene (one call each). parrot-intent.json is the raw scene-architect output; compiling it with parrot-analysis.json reproduces parrot-scene-plan.json."
+}

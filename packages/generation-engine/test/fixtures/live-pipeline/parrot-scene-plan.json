@@ -1,0 +1,218 @@
+{
+  "schemaVersion": "scene-plan.v1",
+  "sentences": [
+    {
+      "sentenceId": "s1",
+      "text": "A colorful parrot sat on a wooden perch beside a basket of apples.",
+      "visibleEntitySlugs": [
+        "parrot",
+        "perch",
+        "basket",
+        "apples"
+      ],
+      "entities": [
+        {
+          "slug": "parrot",
+          "label": "Parrot",
+          "heightMeters": 0.2,
+          "position": {
+            "x": -0.5,
+            "y": 1.12,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.12,
+            "depthMeters": 0.12
+          },
+          "interactionType": "poke",
+          "properName": false
+        },
+        {
+          "slug": "perch",
+          "label": "Wooden Perch",
+          "heightMeters": 0.22,
+          "position": {
+            "x": -0.5,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.132,
+            "depthMeters": 0.132
+          },
+          "interactionType": "none",
+          "properName": false
+        },
+        {
+          "slug": "basket",
+          "label": "Basket",
+          "heightMeters": 0.15,
+          "position": {
+            "x": 0.5,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.09,
+            "depthMeters": 0.09
+          },
+          "interactionType": "none",
+          "properName": false
+        },
+        {
+          "slug": "apples",
+          "label": "Apples",
+          "heightMeters": 0.08,
+          "position": {
+            "x": 0.5,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.048,
+            "depthMeters": 0.048
+          },
+          "interactionType": "grab",
+          "properName": false
+        }
+      ],
+      "activities": [
+        {
+          "id": "s1-a1",
+          "category": "see-and-speak",
+          "entitySlug": "parrot",
+          "word": "parrot",
+          "acceptedAnswers": [
+            "parrot",
+            "bird"
+          ],
+          "grounding": "sentence",
+          "prompts": {
+            "independentRecall": "What is this?",
+            "hint": "It's a kind of animal. Listen to the sound it makes.",
+            "guidedRepetition": "This is a parrot. Can you say parrot?",
+            "nonverbal": "Can you tap the word that matches?"
+          },
+          "nonverbal": {
+            "mode": "word-cards",
+            "cardWords": [
+              "apples",
+              "parrot",
+              "basket"
+            ]
+          }
+        },
+        {
+          "id": "s1-a2",
+          "category": "spatial-placement",
+          "subjectSlugs": [
+            "apples"
+          ],
+          "relation": "inside",
+          "referenceSlug": "basket",
+          "grounding": "sentence",
+          "targetRegion": {
+            "minX": 0.455,
+            "maxX": 0.545,
+            "minY": 0.9,
+            "maxY": 1.05,
+            "minZ": -0.6950000000000001,
+            "maxZ": -0.605,
+            "toleranceMeters": 0.05
+          },
+          "prompt": "Can you put the apples inside the basket?"
+        },
+        {
+          "id": "s1-a3",
+          "category": "sound-association",
+          "mode": "touch-to-hear",
+          "entitySlug": "parrot",
+          "soundId": "parrot-squawk",
+          "grounding": "sentence",
+          "prompt": "Touch the parrot to hear its sound."
+        },
+        {
+          "id": "s1-a4",
+          "category": "word-building",
+          "entitySlug": "basket",
+          "grounding": "sentence",
+          "letterSequence": {
+            "letters": "BASKET",
+            "slotCount": 6
+          },
+          "prompt": "Can you spell basket?"
+        }
+      ]
+    }
+  ],
+  "assetRequirements": [
+    {
+      "assetId": "parrot-character",
+      "source": {
+        "kind": "generate",
+        "prompt": "A colorful parrot with red, blue and yellow feathers standing upright, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.2,
+      "entitySlugs": [
+        "parrot"
+      ],
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "assetId": "wooden-perch",
+      "source": {
+        "kind": "generate",
+        "prompt": "A simple wooden bird perch stand with a horizontal branch on a small base, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.22,
+      "entitySlugs": [
+        "perch"
+      ],
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "assetId": "basket-object",
+      "source": {
+        "kind": "generate",
+        "prompt": "A round woven wicker basket with an open top, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.15,
+      "entitySlugs": [
+        "basket"
+      ],
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "assetId": "apples-object",
+      "source": {
+        "kind": "generate",
+        "prompt": "A small group of shiny red apples, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.08,
+      "entitySlugs": [
+        "apples"
+      ],
+      "sentenceIds": [
+        "s1"
+      ]
+    }
+  ],
+  "soundRequirements": [
+    {
+      "soundId": "parrot-squawk",
+      "entitySlug": "parrot",
+      "word": "parrot",
+      "prompt": "A friendly parrot squawking and chirping twice, gentle and short",
+      "durationSeconds": 2,
+      "sentenceIds": [
+        "s1"
+      ]
+    }
+  ]
+}
