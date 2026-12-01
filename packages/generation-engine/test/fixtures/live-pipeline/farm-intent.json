@@ -1,0 +1,202 @@
+{
+  "schemaVersion": "scene-plan.agent.v1",
+  "entityAffordances": [
+    {
+      "slug": "hen",
+      "heightMeters": 0.15,
+      "kind": "character",
+      "affordances": [],
+      "instanceCount": 3
+    },
+    {
+      "slug": "nest",
+      "heightMeters": 0.1,
+      "kind": "object",
+      "affordances": [
+        "surface"
+      ],
+      "instanceCount": 3
+    },
+    {
+      "slug": "rooster",
+      "heightMeters": 0.2,
+      "kind": "character",
+      "affordances": []
+    },
+    {
+      "slug": "bat",
+      "heightMeters": 0.1,
+      "kind": "character",
+      "affordances": []
+    },
+    {
+      "slug": "barn",
+      "heightMeters": 0.3,
+      "kind": "object",
+      "affordances": []
+    }
+  ],
+  "defaultPlacements": {
+    "hen": {
+      "kind": "anchor",
+      "anchor": "left"
+    },
+    "nest": {
+      "kind": "anchor",
+      "anchor": "center"
+    },
+    "rooster": {
+      "kind": "anchor",
+      "anchor": "front-center"
+    },
+    "bat": {
+      "kind": "anchor",
+      "anchor": "front-left"
+    },
+    "barn": {
+      "kind": "anchor",
+      "anchor": "right"
+    }
+  },
+  "sentences": [
+    {
+      "sentenceId": "s1",
+      "visibleEntitySlugs": [
+        "hen",
+        "nest"
+      ],
+      "activities": [
+        {
+          "category": "spatial-placement",
+          "subjectSlugs": [
+            "hen"
+          ],
+          "relation": "on",
+          "referenceSlug": "nest",
+          "grounding": "sentence",
+          "questionActionId": "s1-a1"
+        },
+        {
+          "category": "word-building",
+          "word": "NEST",
+          "entitySlug": "nest",
+          "grounding": "sentence"
+        }
+      ]
+    },
+    {
+      "sentenceId": "s2",
+      "visibleEntitySlugs": [
+        "rooster",
+        "bat",
+        "barn"
+      ],
+      "activities": [
+        {
+          "category": "sound-association",
+          "mode": "hear-and-find",
+          "entitySlug": "rooster",
+          "soundId": "rooster-crow",
+          "grounding": "sentence",
+          "distractorSlugs": [
+            "bat",
+            "barn"
+          ]
+        }
+      ]
+    },
+    {
+      "sentenceId": "s3",
+      "visibleEntitySlugs": [
+        "bat",
+        "barn"
+      ],
+      "activities": [
+        {
+          "category": "see-and-speak",
+          "entitySlug": "bat",
+          "word": "bat",
+          "acceptedAnswers": [
+            "bat",
+            "bats"
+          ],
+          "nonverbalAlternative": {
+            "mode": "word-cards",
+            "distractorWords": [
+              "barn",
+              "nests"
+            ]
+          },
+          "grounding": "sentence"
+        },
+        {
+          "category": "word-building",
+          "word": "BARN",
+          "entitySlug": "barn",
+          "grounding": "sentence"
+        },
+        {
+          "category": "word-building",
+          "word": "BAT",
+          "entitySlug": "bat",
+          "grounding": "sentence"
+        }
+      ]
+    }
+  ],
+  "assets": [
+    {
+      "entitySlug": "hen",
+      "assetId": "hen",
+      "source": {
+        "kind": "generate",
+        "prompt": "A cute plump hen with soft feathers, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.15
+    },
+    {
+      "entitySlug": "nest",
+      "assetId": "nest",
+      "source": {
+        "kind": "generate",
+        "prompt": "A cozy round straw nest, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.1
+    },
+    {
+      "entitySlug": "rooster",
+      "assetId": "rooster",
+      "source": {
+        "kind": "generate",
+        "prompt": "A friendly rooster with a red comb and colorful tail feathers, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.2
+    },
+    {
+      "entitySlug": "bat",
+      "assetId": "bat",
+      "source": {
+        "kind": "generate",
+        "prompt": "A little black bat with folded wings and a friendly face, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.1
+    },
+    {
+      "entitySlug": "barn",
+      "assetId": "barn",
+      "source": {
+        "kind": "generate",
+        "prompt": "A small red wooden barn with a big door and a pitched roof, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.3
+    }
+  ],
+  "sounds": [
+    {
+      "soundId": "rooster-crow",
+      "entitySlug": "rooster",
+      "prompt": "A rooster crowing loudly once, clear farm sound",
+      "durationSeconds": 2
+    }
+  ]
+}

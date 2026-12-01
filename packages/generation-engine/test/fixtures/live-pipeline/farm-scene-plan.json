@@ -1,0 +1,343 @@
+{
+  "schemaVersion": "scene-plan.v1",
+  "sentences": [
+    {
+      "sentenceId": "s1",
+      "text": "The hens were sleeping on their nests.",
+      "visibleEntitySlugs": [
+        "hen",
+        "nest"
+      ],
+      "entities": [
+        {
+          "slug": "hen",
+          "label": "Hens",
+          "heightMeters": 0.15,
+          "position": {
+            "x": -0.5,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.33,
+            "depthMeters": 0.09
+          },
+          "interactionType": "grab",
+          "properName": false,
+          "instanceCount": 3
+        },
+        {
+          "slug": "nest",
+          "label": "Nests",
+          "heightMeters": 0.1,
+          "position": {
+            "x": 0,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.24,
+            "depthMeters": 0.06
+          },
+          "interactionType": "none",
+          "properName": false,
+          "instanceCount": 3
+        }
+      ],
+      "activities": [
+        {
+          "id": "s1-a1",
+          "category": "spatial-placement",
+          "subjectSlugs": [
+            "hen"
+          ],
+          "relation": "on",
+          "referenceSlug": "nest",
+          "grounding": "sentence",
+          "targetRegion": {
+            "minX": -0.12,
+            "maxX": 0.12,
+            "minY": 1,
+            "maxY": 1.2,
+            "minZ": -0.68,
+            "maxZ": -0.62,
+            "toleranceMeters": 0.05
+          },
+          "prompt": "Can you put the hens on the nests?",
+          "questionActionId": "s1-a1",
+          "question": "Where do the hens sleep?"
+        },
+        {
+          "id": "s1-a2",
+          "category": "word-building",
+          "entitySlug": "nest",
+          "grounding": "sentence",
+          "letterSequence": {
+            "letters": "NEST",
+            "slotCount": 4
+          },
+          "prompt": "Can you spell nest?"
+        }
+      ]
+    },
+    {
+      "sentenceId": "s2",
+      "text": "Even the roosters took a rest.",
+      "visibleEntitySlugs": [
+        "rooster",
+        "bat",
+        "barn"
+      ],
+      "entities": [
+        {
+          "slug": "rooster",
+          "label": "Roosters",
+          "heightMeters": 0.2,
+          "position": {
+            "x": 0,
+            "y": 0.9,
+            "z": -0.45
+          },
+          "footprint": {
+            "widthMeters": 0.12,
+            "depthMeters": 0.12
+          },
+          "interactionType": "poke",
+          "properName": false,
+          "instanceCount": 1
+        },
+        {
+          "slug": "bat",
+          "label": "Little Black Bats",
+          "heightMeters": 0.1,
+          "position": {
+            "x": -0.25,
+            "y": 0.9,
+            "z": -0.45
+          },
+          "footprint": {
+            "widthMeters": 0.06,
+            "depthMeters": 0.06
+          },
+          "interactionType": "poke",
+          "properName": false,
+          "instanceCount": 1
+        },
+        {
+          "slug": "barn",
+          "label": "Barn",
+          "heightMeters": 0.3,
+          "position": {
+            "x": 0.5,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.18,
+            "depthMeters": 0.18
+          },
+          "interactionType": "poke",
+          "properName": false,
+          "instanceCount": 1
+        }
+      ],
+      "activities": [
+        {
+          "id": "s2-a1",
+          "category": "sound-association",
+          "mode": "hear-and-find",
+          "entitySlug": "rooster",
+          "soundId": "rooster-crow",
+          "grounding": "sentence",
+          "prompt": "Which of these makes this sound?",
+          "distractorSlugs": [
+            "bat",
+            "barn"
+          ],
+          "optionSlugs": [
+            "barn",
+            "rooster",
+            "bat"
+          ]
+        }
+      ]
+    },
+    {
+      "sentenceId": "s3",
+      "text": "The little black bats flew away out of the barn at the end of the day.",
+      "visibleEntitySlugs": [
+        "bat",
+        "barn"
+      ],
+      "entities": [
+        {
+          "slug": "bat",
+          "label": "Little Black Bats",
+          "heightMeters": 0.1,
+          "position": {
+            "x": -0.25,
+            "y": 0.9,
+            "z": -0.45
+          },
+          "footprint": {
+            "widthMeters": 0.06,
+            "depthMeters": 0.06
+          },
+          "interactionType": "none",
+          "properName": false,
+          "instanceCount": 1
+        },
+        {
+          "slug": "barn",
+          "label": "Barn",
+          "heightMeters": 0.3,
+          "position": {
+            "x": 0.5,
+            "y": 0.9,
+            "z": -0.65
+          },
+          "footprint": {
+            "widthMeters": 0.18,
+            "depthMeters": 0.18
+          },
+          "interactionType": "none",
+          "properName": false,
+          "instanceCount": 1
+        }
+      ],
+      "activities": [
+        {
+          "id": "s3-a1",
+          "category": "see-and-speak",
+          "entitySlug": "bat",
+          "word": "bat",
+          "acceptedAnswers": [
+            "bat",
+            "bats"
+          ],
+          "grounding": "sentence",
+          "prompts": {
+            "independentRecall": "What is this?",
+            "guidedRepetition": "This is a bat. Can you say bat?",
+            "nonverbal": "Can you tap the word that matches?"
+          },
+          "nonverbal": {
+            "mode": "word-cards",
+            "cardWords": [
+              "nests",
+              "barn",
+              "bat"
+            ]
+          }
+        },
+        {
+          "id": "s3-a2",
+          "category": "word-building",
+          "entitySlug": "barn",
+          "grounding": "sentence",
+          "letterSequence": {
+            "letters": "BARN",
+            "slotCount": 4
+          },
+          "prompt": "Can you spell barn?"
+        },
+        {
+          "id": "s3-a3",
+          "category": "word-building",
+          "entitySlug": "bat",
+          "grounding": "sentence",
+          "letterSequence": {
+            "letters": "BAT",
+            "slotCount": 3
+          },
+          "prompt": "Can you spell bat?"
+        }
+      ]
+    }
+  ],
+  "assetRequirements": [
+    {
+      "assetId": "hen",
+      "source": {
+        "kind": "generate",
+        "prompt": "A cute plump hen with soft feathers, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.15,
+      "entitySlugs": [
+        "hen"
+      ],
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "assetId": "nest",
+      "source": {
+        "kind": "generate",
+        "prompt": "A cozy round straw nest, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.1,
+      "entitySlugs": [
+        "nest"
+      ],
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "assetId": "rooster",
+      "source": {
+        "kind": "generate",
+        "prompt": "A friendly rooster with a red comb and colorful tail feathers, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.2,
+      "entitySlugs": [
+        "rooster"
+      ],
+      "sentenceIds": [
+        "s2"
+      ]
+    },
+    {
+      "assetId": "bat",
+      "source": {
+        "kind": "generate",
+        "prompt": "A little black bat with folded wings and a friendly face, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.1,
+      "entitySlugs": [
+        "bat"
+      ],
+      "sentenceIds": [
+        "s2",
+        "s3"
+      ]
+    },
+    {
+      "assetId": "barn",
+      "source": {
+        "kind": "generate",
+        "prompt": "A small red wooden barn with a big door and a pitched roof, single subject, no background, child-friendly storybook style"
+      },
+      "heightMeters": 0.3,
+      "entitySlugs": [
+        "barn"
+      ],
+      "sentenceIds": [
+        "s2",
+        "s3"
+      ]
+    }
+  ],
+  "soundRequirements": [
+    {
+      "soundId": "rooster-crow",
+      "entitySlug": "rooster",
+      "prompt": "A rooster crowing loudly once, clear farm sound",
+      "durationSeconds": 2,
+      "sentenceIds": [
+        "s2"
+      ]
+    }
+  ]
+}

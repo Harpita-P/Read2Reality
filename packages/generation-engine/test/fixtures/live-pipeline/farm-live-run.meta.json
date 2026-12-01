@@ -1,0 +1,19 @@
+{
+  "recordedAt": "2026-11-30",
+  "cliVersion": "kiro-cli 3.6.2",
+  "story": "The hens were sleeping on their nests. Even the roosters took a rest. The little black bats flew away out of the barn at the end of the day.",
+  "storybookAnalyst": {
+    "durationMs": 8388.147625,
+    "turnDurationMs": 5194,
+    "credits": 0.13885027645107792,
+    "attempts": 1
+  },
+  "sceneArchitect": {
+    "durationMs": 32165.077458,
+    "turnDurationMs": 23329,
+    "credits": 0.4138133169154229,
+    "attempts": 1
+  },
+  "toolCallEvents": 0,
+  "note": "Unedited live outputs of analyzeStory and planScene (one call each) after the page-level prompt refinement. Compiling farm-intent.json with farm-analysis.json reproduces farm-scene-plan.json."
+}

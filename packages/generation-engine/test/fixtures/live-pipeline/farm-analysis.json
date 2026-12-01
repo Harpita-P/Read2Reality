@@ -1,0 +1,214 @@
+{
+  "schemaVersion": "storybook-analysis.v1",
+  "sentences": [
+    {
+      "id": "s1",
+      "index": 0,
+      "entitySlugs": [
+        "hen",
+        "nest"
+      ],
+      "actions": [
+        {
+          "id": "s1-a1",
+          "verb": "sleep",
+          "actorSlug": "hen",
+          "targetSlug": null,
+          "description": "The hens sleep on their nests."
+        }
+      ],
+      "text": "The hens were sleeping on their nests.",
+      "sourceRange": {
+        "start": 0,
+        "end": 38
+      }
+    },
+    {
+      "id": "s2",
+      "index": 1,
+      "entitySlugs": [
+        "rooster"
+      ],
+      "actions": [
+        {
+          "id": "s2-a1",
+          "verb": "take a rest",
+          "actorSlug": "rooster",
+          "targetSlug": null,
+          "description": "The roosters rest."
+        }
+      ],
+      "text": "Even the roosters took a rest.",
+      "sourceRange": {
+        "start": 39,
+        "end": 69
+      }
+    },
+    {
+      "id": "s3",
+      "index": 2,
+      "entitySlugs": [
+        "bat",
+        "barn"
+      ],
+      "actions": [
+        {
+          "id": "s3-a1",
+          "verb": "fly away",
+          "actorSlug": "bat",
+          "targetSlug": "barn",
+          "description": "The little black bats fly away out of the barn at the end of the day."
+        }
+      ],
+      "text": "The little black bats flew away out of the barn at the end of the day.",
+      "sourceRange": {
+        "start": 70,
+        "end": 140
+      }
+    }
+  ],
+  "entities": [
+    {
+      "slug": "hen",
+      "label": "Hens",
+      "kind": "character",
+      "visualDescription": "a hen",
+      "descriptionSource": "generic",
+      "firstSentenceId": "s1",
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "slug": "nest",
+      "label": "Nests",
+      "kind": "object",
+      "visualDescription": "a nest",
+      "descriptionSource": "generic",
+      "firstSentenceId": "s1",
+      "sentenceIds": [
+        "s1"
+      ]
+    },
+    {
+      "slug": "rooster",
+      "label": "Roosters",
+      "kind": "character",
+      "visualDescription": "a rooster",
+      "descriptionSource": "generic",
+      "firstSentenceId": "s2",
+      "sentenceIds": [
+        "s2"
+      ]
+    },
+    {
+      "slug": "bat",
+      "label": "Little Black Bats",
+      "kind": "character",
+      "visualDescription": "a little black bat",
+      "descriptionSource": "text",
+      "firstSentenceId": "s3",
+      "sentenceIds": [
+        "s3"
+      ]
+    },
+    {
+      "slug": "barn",
+      "label": "Barn",
+      "kind": "object",
+      "visualDescription": "a barn",
+      "descriptionSource": "generic",
+      "firstSentenceId": "s3",
+      "sentenceIds": [
+        "s3"
+      ]
+    }
+  ],
+  "vocabulary": [
+    {
+      "word": "hens",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "hen"
+      ]
+    },
+    {
+      "word": "sleeping",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": []
+    },
+    {
+      "word": "nests",
+      "sentenceIds": [
+        "s1"
+      ],
+      "entitySlugs": [
+        "nest"
+      ]
+    },
+    {
+      "word": "roosters",
+      "sentenceIds": [
+        "s2"
+      ],
+      "entitySlugs": [
+        "rooster"
+      ]
+    },
+    {
+      "word": "rest",
+      "sentenceIds": [
+        "s2"
+      ],
+      "entitySlugs": []
+    },
+    {
+      "word": "little",
+      "sentenceIds": [
+        "s3"
+      ],
+      "entitySlugs": [
+        "bat"
+      ]
+    },
+    {
+      "word": "black",
+      "sentenceIds": [
+        "s3"
+      ],
+      "entitySlugs": [
+        "bat"
+      ]
+    },
+    {
+      "word": "bats",
+      "sentenceIds": [
+        "s3"
+      ],
+      "entitySlugs": [
+        "bat"
+      ]
+    },
+    {
+      "word": "flew",
+      "sentenceIds": [
+        "s3"
+      ],
+      "entitySlugs": []
+    },
+    {
+      "word": "barn",
+      "sentenceIds": [
+        "s3"
+      ],
+      "entitySlugs": [
+        "barn"
+      ]
+    }
+  ],
+  "warnings": []
+}
