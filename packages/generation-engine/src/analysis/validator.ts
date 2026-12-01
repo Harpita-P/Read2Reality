@@ -335,6 +335,9 @@ export function validateAgentOutput(
         v.entitySlugs.forEach((s, j) => checkSlugRef(`${p}.entitySlugs[${j}]`, s));
       }
       if ('sentenceIds' in v && expectArray(out, `${p}.sentenceIds`, v.sentenceIds)) {
+        if (v.sentenceIds.length === 0) {
+          out.add(`${p}.sentenceIds`, 'EMPTY_VOCAB_SENTENCE_IDS', 'A vocabulary entry must list at least one sentence id.');
+        }
         v.sentenceIds.forEach((id, j) => {
           const ip = `${p}.sentenceIds[${j}]`;
           checkSentenceRef(ip, id);

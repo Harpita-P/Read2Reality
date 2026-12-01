@@ -45,164 +45,164 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
 - [x] 3. Checkpoint — Ensure Segmenter tests pass
   - Run `vitest --run` scoped to the segmenter tests; ensure all pass. Ask the user if questions arise.
 
-- [ ] 4. Revise the `storybook-analyst` agent configuration
-  - [ ] 4.1 Update `.kiro/agents/storybook-analyst.json`
+- [x] 4. Revise the `storybook-analyst` agent configuration
+  - [x] 4.1 Update `.kiro/agents/storybook-analyst.json`
     - Rewrite the `prompt` field so the INPUT section describes a `<story_text>` block containing a JSON array of `{id, index, text}` sentence records, all treated as data
     - Rewrite the OUTPUT section to schema version `storybook-analysis.agent.v1` with per-sentence `id`, `index`, `entitySlugs`, `actions`, and no sentence `text` field; require exactly one output entry per input sentence, same ids and order, no splitting/merging/adding/dropping sentences
     - Keep the existing entity, action, slug, and vocabulary rules; keep `tools: []`, `includeMcpJson: false`, `includePowers: false`, and the six `deny` permission rules unchanged
     - _Requirements: 3.1, 3.2, 3.3, 3.4, 3.6_
 
-  - [ ] 4.2 Write prompt-contract unit test for the agent configuration
+  - [x] 4.2 Write prompt-contract unit test for the agent configuration
     - Read and `JSON.parse` `.kiro/agents/storybook-analyst.json` from disk; assert `tools` is `[]`, `includeMcpJson` and `includePowers` are `false`, all six capabilities (`fs_write`, `shell`, `web_fetch`, `web_search`, `mcp`, `subagent`) have a `deny` rule, and the `prompt` string contains `storybook-analysis.agent.v1` and `<story_text>`
     - Do not invoke the model
     - _Requirements: 3.5_
 
-- [ ] 5. Implement the prompt builder
-  - [ ] 5.1 Implement `buildPrompt` in `packages/generation-engine/src/analysis/prompt.ts`
+- [x] 5. Implement the prompt builder
+  - [x] 5.1 Implement `buildPrompt` in `packages/generation-engine/src/analysis/prompt.ts`
     - Serialize `{id, index, text}` records with `JSON.stringify`, escape `<`, `>`, `&` as `\u003c`, `\u003e`, `\u0026`, wrap in `<story_text>...</story_text>`
     - _Requirements: 4.5_
 
-  - [ ]* 5.2 Write property test for Property 6 — Prompt embedding is round-trip safe against injection
+  - [x]* 5.2 Write property test for Property 6 — Prompt embedding is round-trip safe against injection
     - **Property 6: Prompt embedding is round-trip safe against injection**
     - Generate arbitrary sentence lists whose `text` may contain `<`, `>`, `&`, or the literal substring `</story_text>`; assert the literal substring `</story_text>` appears exactly once in the output, and that parsing and unescaping the embedded JSON recovers the original `id`, `index`, `text` values exactly
     - Tag: `// Feature: storybook-intelligence, Property 6: Prompt embedding is round-trip safe against injection`
     - 100+ iterations
     - **Validates: Requirements 4.5**
 
-- [ ] 6. Implement the process runner abstraction
-  - [ ] 6.1 Define `ProcessRunner`, `RunningProcess`, `RunRequest` interfaces in `packages/generation-engine/src/analysis/cli/processRunner.ts`
+- [x] 6. Implement the process runner abstraction
+  - [x] 6.1 Define `ProcessRunner`, `RunningProcess`, `RunRequest` interfaces in `packages/generation-engine/src/analysis/cli/processRunner.ts`
     - Define the interfaces exactly as specified in the design
     - _Requirements: 4.3, 4.6_
 
-  - [ ] 6.2 Implement `NodeProcessRunner`
+  - [x] 6.2 Implement `NodeProcessRunner`
     - Use `child_process.spawn(executable, args, { shell: false, cwd, env, detached: process.platform !== 'win32' })`
     - Implement `kill`: on POSIX call `process.kill(-pid, signal)`; on Windows call `child.kill(signal)`
     - Implement `onStdout`/`onStderr`/`onExit`/`onError` by wrapping the child process's events; implement `removeAllListeners` to detach all registered listeners from the child process and its streams
     - _Requirements: 4.3, 7.3_
 
-  - [ ] 6.3 Implement `FakeProcessRunner` test double in `packages/generation-engine/test/support/fakeProcessRunner.ts`
+  - [x] 6.3 Implement `FakeProcessRunner` test double in `packages/generation-engine/test/support/fakeProcessRunner.ts`
     - Record every `start` call's `RunRequest`; expose test-controlled methods to emit stdout/stderr chunks, fire `exit`, fire `error`, and record every `kill` call and every listener registration/removal
     - _Requirements: (test infrastructure only, no direct requirement)_
 
-  - [ ] 6.4 Write unit tests for `NodeProcessRunner` spawn configuration
+  - [x] 6.4 Write unit tests for `NodeProcessRunner` spawn configuration
     - Assert `spawn` is called with `shell: false` and the exact executable/args/cwd/env passed through, using a mocked `child_process.spawn`
     - Assert `kill('SIGTERM')` on POSIX calls `process.kill` with a negative pid (process-group signal)
     - _Requirements: 4.3, 7.3_
 
-- [ ] 7. Implement the CLI invoker
-  - [ ] 7.1 Implement `invokeAgent` and `AGENT_ARGS` in `packages/generation-engine/src/analysis/cli/invoker.ts`
+- [x] 7. Implement the CLI invoker
+  - [x] 7.1 Implement `invokeAgent` and `AGENT_ARGS` in `packages/generation-engine/src/analysis/cli/invoker.ts`
     - Build args as `[...AGENT_ARGS, prompt]`; call `runner.start`; implement the `running → terminating(reason) → settled` state machine for timeout (SIGTERM then SIGKILL after `killGraceMs`), `AbortSignal` abort (same kill sequence), stdout-byte-cap overflow (same kill sequence), spawn `error` (`ENOENT` → `CLI_NOT_FOUND`, else `SPAWN_FAILED`), and non-zero exit/unexpected signal (`NON_ZERO_EXIT` with bounded stderr excerpt)
     - On settle, always clear the timeout timer and grace timer, remove the abort listener, and call `runner.removeAllListeners()`
     - Cap stdout at `maxStdoutBytes` (default 2 MiB) and stderr at `maxStderrBytes` (default 64 KiB); redact `KEY=value`-shaped and bearer-token-shaped substrings from the stderr excerpt
     - Default `executable: 'kiro-cli'`, `timeoutMs: 60000`, `killGraceMs: 2000`
     - _Requirements: 4.1, 4.2, 4.4, 4.6, 4.7, 4.8, 4.9, 7.1, 7.2, 7.4, 7.5, 7.6, 7.7_
 
-  - [ ] 7.2 Write unit tests for CLI invocation and error mapping
+  - [x] 7.2 Write unit tests for CLI invocation and error mapping
     - Default executable is `kiro-cli`; a configured executable and `cwd` are passed to `runner.start`
     - A fake `error` event with code `ENOENT` yields `CLI_NOT_FOUND`; any other error code yields `SPAWN_FAILED`
     - A fake exit with a non-zero code yields `NON_ZERO_EXIT` with that exact code and a bounded stderr excerpt in `details`
     - A pre-aborted `AbortSignal` resolves `ABORTED` without calling `runner.start`
     - _Requirements: 4.2, 4.7, 4.8, 4.9, 7.4_
 
-  - [ ]* 7.3 Write property test for Property 5 — Subprocess arguments are never shell-interpreted or concatenated
+  - [x]* 7.3 Write property test for Property 5 — Subprocess arguments are never shell-interpreted or concatenated
     - **Property 5: Subprocess arguments are never shell-interpreted or concatenated**
     - Generate arbitrary prompt strings, including ones containing shell metacharacters and `</story_text>`; assert `runner.start` is called with `args` equal to `[...AGENT_ARGS, prompt]`, the prompt occupying exactly one array element
     - Tag: `// Feature: storybook-intelligence, Property 5: Subprocess arguments are never shell-interpreted or concatenated`
     - 100+ iterations
     - **Validates: Requirements 4.1, 4.4**
 
-  - [ ]* 7.4 Write property test for Property 7 — Non-zero exit and signal are faithfully reported
+  - [x]* 7.4 Write property test for Property 7 — Non-zero exit and signal are faithfully reported
     - **Property 7: Non-zero exit and signal are faithfully reported**
     - Generate arbitrary non-zero exit codes, optional signals, and stderr content; assert `NON_ZERO_EXIT` with matching `details.exitCode`, `details.signal`, and a correctly bounded `details.stderrExcerpt`
     - Tag: `// Feature: storybook-intelligence, Property 7: Non-zero exit and signal are faithfully reported`
     - 100+ iterations
     - **Validates: Requirements 4.8**
 
-  - [ ]* 7.5 Write property test for Property 16 — Timeout always escalates from SIGTERM to SIGKILL and settles once
+  - [x]* 7.5 Write property test for Property 16 — Timeout always escalates from SIGTERM to SIGKILL and settles once
     - **Property 16: Timeout always escalates from SIGTERM to SIGKILL and settles once**
     - Using fake timers, generate arbitrary `timeoutMs`/`killGraceMs` pairs where the fake process never exits; assert `kill('SIGTERM')` then `kill('SIGKILL')` fire at the expected simulated times and the call resolves exactly once with `TIMEOUT`
     - Tag: `// Feature: storybook-intelligence, Property 16: Timeout always escalates from SIGTERM to SIGKILL and settles once`
     - 100+ iterations
     - **Validates: Requirements 7.1, 7.2**
 
-  - [ ]* 7.6 Write property test for Property 17 — Abort at any point terminates the process and resolves ABORTED
+  - [x]* 7.6 Write property test for Property 17 — Abort at any point terminates the process and resolves ABORTED
     - **Property 17: Abort at any point terminates the process and resolves ABORTED**
     - Generate an arbitrary abort timing (before start, or after a random delay while running); assert the correct kill sequence or absence of `start`, and exactly one resolution with `ABORTED`
     - Tag: `// Feature: storybook-intelligence, Property 17: Abort at any point terminates the process and resolves ABORTED`
     - 100+ iterations
     - **Validates: Requirements 7.4**
 
-  - [ ]* 7.7 Write property test for Property 18 — Every run settles with full listener and timer cleanup
+  - [x]* 7.7 Write property test for Property 18 — Every run settles with full listener and timer cleanup
     - **Property 18: Every run settles with full listener and timer cleanup**
     - Generate an arbitrary terminal outcome (success, timeout, abort, non-zero exit, spawn error, output-too-large); assert all timers are cleared, `removeAllListeners` was called, and no further `kill` call occurs after settlement
     - Tag: `// Feature: storybook-intelligence, Property 18: Every run settles with full listener and timer cleanup`
     - 100+ iterations
     - **Validates: Requirements 7.5**
 
-  - [ ]* 7.8 Write property test for Property 19 — Output byte caps are enforced at the configured boundary
+  - [x]* 7.8 Write property test for Property 19 — Output byte caps are enforced at the configured boundary
     - **Property 19: Output byte caps are enforced at the configured boundary**
     - Generate arbitrary `maxStdoutBytes` and arbitrary total delivered byte counts; assert `OUTPUT_TOO_LARGE` and termination occur if and only if delivered bytes exceed the cap
     - Tag: `// Feature: storybook-intelligence, Property 19: Output byte caps are enforced at the configured boundary`
     - 100+ iterations
     - **Validates: Requirements 7.6**
 
-  - [ ]* 7.9 Write property test for Property 20 — Error details never leak secrets or the full prompt
+  - [x]* 7.9 Write property test for Property 20 — Error details never leak secrets or the full prompt
     - **Property 20: Error details never leak secrets or the full prompt**
     - Generate an arbitrary prompt string and arbitrary secret-shaped environment variable values; for every produced `AnalysisError`, assert the serialized `details` contains neither the full prompt string nor any of the environment variable values
     - Tag: `// Feature: storybook-intelligence, Property 20: Error details never leak secrets or the full prompt`
     - 100+ iterations
     - **Validates: Requirements 7.7**
 
-- [ ] 8. Checkpoint — Ensure invoker tests pass
+- [x] 8. Checkpoint — Ensure invoker tests pass
   - Run `vitest --run` scoped to the invoker and process-runner tests; ensure all pass, including fake-timer-based property tests. Ask the user if questions arise.
 
-- [ ] 9. Implement the JSON Lines stream parser
-  - [ ] 9.1 Implement `JsonlStreamParser`, `extractRunFinished`, and `parseStream` in `packages/generation-engine/src/analysis/jsonl.ts`
+- [x] 9. Implement the JSON Lines stream parser
+  - [x] 9.1 Implement `JsonlStreamParser`, `extractRunFinished`, and `parseStream` in `packages/generation-engine/src/analysis/jsonl.ts`
     - Buffer bytes until `\n`, strip a trailing `\r`, decode complete lines as UTF-8, ignore blank/invalid-JSON/non-object lines, flush an unterminated final line on `end()`
     - `extractRunFinished` selects the last event where `type`/`event`/`kind` equals `runFinished` and reads `status`, `finalText`, `finalTextTruncated`, `meteringUsage`, `turnDurationMs` from both top-level and nested `data`/`metadata` locations
     - Track `overflow` when any line exceeds `maxLineBytes`
     - _Requirements: 5.1, 5.2, 5.3, 5.4, 5.9_
 
-  - [ ] 9.2 Write unit tests for Stream_Parser edge cases
+  - [x] 9.2 Write unit tests for Stream_Parser edge cases
     - A stream with zero `runFinished` events yields `extractRunFinished` returning `undefined`
     - A stream where `status` is `failed`, `cancelled`, or `error` is correctly read back by `extractRunFinished`
     - `finalTextTruncated: true` is correctly read back
     - _Requirements: 5.5, 5.6, 5.7_
 
-  - [ ]* 9.3 Write property test for Property 8 — Stream parsing is invariant to chunk boundaries
+  - [x]* 9.3 Write property test for Property 8 — Stream parsing is invariant to chunk boundaries
     - **Property 8: Stream parsing is invariant to chunk boundaries**
     - Generate arbitrary valid JSONL byte sequences (including multi-byte UTF-8 and CRLF) and arbitrary split points; assert events from one `push` of the whole buffer equal events from feeding the arbitrarily-split chunks sequentially
     - Tag: `// Feature: storybook-intelligence, Property 8: Stream parsing is invariant to chunk boundaries`
     - 100+ iterations
     - **Validates: Requirements 5.1, 5.3**
 
-  - [ ]* 9.4 Write property test for Property 9 — Non-runFinished noise never changes extraction
+  - [x]* 9.4 Write property test for Property 9 — Non-runFinished noise never changes extraction
     - **Property 9: Non-runFinished noise never changes extraction**
     - Generate arbitrary noise lines (blank, invalid JSON, non-`runFinished` JSON objects/arrays/scalars) interleaved in arbitrary order with zero or one `runFinished` line; assert the extraction result is identical to extracting from the `runFinished` line alone (or `undefined`)
     - Tag: `// Feature: storybook-intelligence, Property 9: Non-runFinished noise never changes extraction`
     - 100+ iterations
     - **Validates: Requirements 5.2**
 
-  - [ ]* 9.5 Write property test for Property 10 — The last runFinished event wins
+  - [x]* 9.5 Write property test for Property 10 — The last runFinished event wins
     - **Property 10: The last runFinished event wins**
     - Generate arbitrary sequences of one or more `runFinished`-shaped lines with distinct marker values; assert `extractRunFinished` returns the last one
     - Tag: `// Feature: storybook-intelligence, Property 10: The last runFinished event wins`
     - 100+ iterations
     - **Validates: Requirements 5.4**
 
-  - [ ]* 9.6 Write property test for Property 11 — Line-size overflow is detected exactly at the configured limit
+  - [x]* 9.6 Write property test for Property 11 — Line-size overflow is detected exactly at the configured limit
     - **Property 11: Line-size overflow is detected exactly at the configured limit**
     - Generate arbitrary `maxLineBytes` and arbitrary line byte lengths; assert `overflow` is set if and only if some line exceeds `maxLineBytes`
     - Tag: `// Feature: storybook-intelligence, Property 11: Line-size overflow is detected exactly at the configured limit`
     - 100+ iterations
     - **Validates: Requirements 5.9**
 
-- [ ] 10. Implement final-text parsing
-  - [ ] 10.1 Implement `parseFinalText` in `packages/generation-engine/src/analysis/finalText.ts`
+- [x] 10. Implement final-text parsing
+  - [x] 10.1 Implement `parseFinalText` in `packages/generation-engine/src/analysis/finalText.ts`
     - Strict `JSON.parse`, require a non-array object result, no fence-stripping or repair
     - _Requirements: 5.8_
 
-  - [ ] 10.2 Write unit tests for `parseFinalText` malformed-input handling
+  - [x] 10.2 Write unit tests for `parseFinalText` malformed-input handling
     - `undefined`, a non-string value, a non-JSON string, a Markdown-fenced string, and conversational text around JSON each yield `MALFORMED_JSON` with a bounded `details.excerpt`
     - A valid JSON object string parses successfully
     - _Requirements: 5.8_

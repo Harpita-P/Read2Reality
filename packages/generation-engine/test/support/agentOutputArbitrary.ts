@@ -237,6 +237,16 @@ export const FAULT_KINDS: readonly FaultKind[] = [
     },
   },
   {
+    name: 'emptyVocabSentenceIds',
+    code: 'EMPTY_VOCAB_SENTENCE_IDS',
+    cls: 'schema',
+    apply: (o) => {
+      // Vocabulary 0 is only cloned by other faults; entry 1 is targeted by dangling/vocabNotInText,
+      // and emptying its sentenceIds would mask those.
+      o.vocabulary[0].sentenceIds = [];
+    },
+  },
+  {
     name: 'limitExceeded',
     code: 'LIMIT_EXCEEDED',
     cls: 'schema',

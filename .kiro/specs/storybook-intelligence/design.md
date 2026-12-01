@@ -346,6 +346,7 @@ It never throws and collects all issues. Issue codes and their error class:
 | `INVALID_ACTION_ID` | not `<sentenceId>-a<n>` with n from 1 in order | schema |
 | `LIMIT_EXCEEDED` | any `ANALYSIS_LIMITS` bound | schema |
 | `DANGLING_REFERENCE` | slug or sentence id that does not exist | schema |
+| `EMPTY_VOCAB_SENTENCE_IDS` | vocabulary entry with an empty `sentenceIds` (ungrounded) | schema |
 | `SENTENCE_MISMATCH` | sentence count, order, id, or index differs from the Segmenter | segmentation |
 | `DUPLICATE_SENTENCE_ID`, `DUPLICATE_ACTION_ID`, `DUPLICATE_ENTITY_SLUG`, `DUPLICATE_VOCAB_WORD` | uniqueness | integrity |
 | `ENTITY_SENTENCE_INCONSISTENT` | `entity.sentenceIds` differs from the sentences that list the entity | integrity |

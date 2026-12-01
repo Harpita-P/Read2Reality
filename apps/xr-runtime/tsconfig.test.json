@@ -6,8 +6,9 @@
     "declarationMap": false,
     "noEmit": true,
     "incremental": false,
+    "types": ["vite/client", "node"],
     "rootDir": "../.."
   },
-  "include": ["src/**/*", "test-types/**/*"],
+  "include": ["src/**/*"],
   "exclude": []
 }

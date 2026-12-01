@@ -89,6 +89,7 @@ describe('validateAgentOutput', () => {
       ['INVALID_ACTION_ID', (o) => (o.sentences[0].actions[1].id = 's1-a5')],
       ['LIMIT_EXCEEDED', (o) => (o.entities[0].label = 'x'.repeat(ANALYSIS_LIMITS.maxLabelChars + 1))],
       ['DANGLING_REFERENCE', (o) => (o.sentences[1].entitySlugs = ['little-fox', 'ghost'])],
+      ['EMPTY_VOCAB_SENTENCE_IDS', (o) => (o.vocabulary[0].sentenceIds = [])],
       ['SENTENCE_MISMATCH', (o) => (o.sentences[1].id = 's9')],
       ['DUPLICATE_SENTENCE_ID', (o) => (o.sentences[1].id = 's1')],
       ['DUPLICATE_ACTION_ID', (o) => (o.sentences[0].actions[1].id = 's1-a1')],
@@ -325,6 +326,15 @@ describe('validateAgentOutput', () => {
         { word: 'river', sentenceIds: ['s2'], entitySlugs: [] },
       ];
       expect(codes(o)).toEqual([]);
+    });
+
+    it('rejects a vocabulary entry with empty sentenceIds', () => {
+      const o = valid();
+      o.vocabulary[0].sentenceIds = [];
+      const r = validateAgentOutput(o, sentences);
+      expect(!r.ok && r.issues.map((i) => [i.code, i.path])).toEqual([
+        ['EMPTY_VOCAB_SENTENCE_IDS', 'vocabulary[0].sentenceIds'],
+      ]);
     });
 
     it('rejects a substring that is not a whole word', () => {

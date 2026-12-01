@@ -1,5 +1,22 @@
 {
-  "pbtResults": {},
+  "pbtResults": {
+    "9.3 Write property test for Property 8 — Stream parsing is invariant to chunk boundaries": {
+      "status": "passed",
+      "lastRunTimestamp": 1796086488309
+    },
+    "9.4 Write property test for Property 9 — Non-runFinished noise never changes extraction": {
+      "status": "passed",
+      "lastRunTimestamp": 1796086489269
+    },
+    "9.5 Write property test for Property 10 — The last runFinished event wins": {
+      "status": "passed",
+      "lastRunTimestamp": 1796086489892
+    },
+    "9.6 Write property test for Property 11 — Line-size overflow is detected exactly at the configured limit": {
+      "status": "passed",
+      "lastRunTimestamp": 1796086490604
+    }
+  },
   "executionHistory": {
     "1. Create shared analysis contracts": [
       {
@@ -126,6 +143,245 @@
         "executionId": "434961c2-df60-46d2-942a-f8f01ed78952",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796082320591
+      }
+    ],
+    "4.1 Update `.kiro/agents/storybook-analyst.json`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082523062
+      },
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086813820
+      }
+    ],
+    "6.1 Define `ProcessRunner`, `RunningProcess`, `RunRequest` interfaces in `packages/generation-engine/src/analysis/cli/processRunner.ts`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082523440
+      },
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086818835
+      }
+    ],
+    "9.1 Implement `JsonlStreamParser`, `extractRunFinished`, and `parseStream` in `packages/generation-engine/src/analysis/jsonl.ts`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796082524142
+      },
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086827334
+      }
+    ],
+    "4.2 Write prompt-contract unit test for the agent configuration": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086814771
+      }
+    ],
+    "4. Revise the `storybook-analyst` agent configuration": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086814819
+      }
+    ],
+    "5.1 Implement `buildPrompt` in `packages/generation-engine/src/analysis/prompt.ts`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086815818
+      }
+    ],
+    "5. Implement the prompt builder": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086815851
+      }
+    ],
+    "5.2 Write property test for Property 6 — Prompt embedding is round-trip safe against injection": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086817302
+      }
+    ],
+    "6.2 Implement `NodeProcessRunner`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086819867
+      }
+    ],
+    "6.3 Implement `FakeProcessRunner` test double in `packages/generation-engine/test/support/fakeProcessRunner.ts`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086821291
+      }
+    ],
+    "6.4 Write unit tests for `NodeProcessRunner` spawn configuration": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086821574
+      }
+    ],
+    "6. Implement the process runner abstraction": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086821607
+      }
+    ],
+    "7.1 Implement `invokeAgent` and `AGENT_ARGS` in `packages/generation-engine/src/analysis/cli/invoker.ts`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086825451
+      }
+    ],
+    "10.1 Implement `parseFinalText` in `packages/generation-engine/src/analysis/finalText.ts`": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086826516
+      }
+    ],
+    "10.2 Write unit tests for `parseFinalText` malformed-input handling": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086830369
+      }
+    ],
+    "10. Implement final-text parsing": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086830420
+      }
+    ],
+    "9.2 Write unit tests for Stream_Parser edge cases": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086831434
+      }
+    ],
+    "9. Implement the JSON Lines stream parser": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086831469
+      }
+    ],
+    "7.2 Write unit tests for CLI invocation and error mapping": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086832154
+      }
+    ],
+    "7. Implement the CLI invoker": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086832233
+      }
+    ],
+    "7.3 Write property test for Property 5 — Subprocess arguments are never shell-interpreted or concatenated": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086913863
+      }
+    ],
+    "7.4 Write property test for Property 7 — Non-zero exit and signal are faithfully reported": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086914783
+      }
+    ],
+    "7.5 Write property test for Property 16 — Timeout always escalates from SIGTERM to SIGKILL and settles once": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086916294
+      }
+    ],
+    "7.6 Write property test for Property 17 — Abort at any point terminates the process and resolves ABORTED": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086917243
+      }
+    ],
+    "7.7 Write property test for Property 18 — Every run settles with full listener and timer cleanup": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086918430
+      }
+    ],
+    "7.8 Write property test for Property 19 — Output byte caps are enforced at the configured boundary": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086919812
+      }
+    ],
+    "7.9 Write property test for Property 20 — Error details never leak secrets or the full prompt": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086920836
+      }
+    ],
+    "8. Checkpoint — Ensure invoker tests pass": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086921468
+      }
+    ],
+    "9.6 Write property test for Property 11 — Line-size overflow is detected exactly at the configured limit": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086924587
+      }
+    ],
+    "9.5 Write property test for Property 10 — The last runFinished event wins": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086925589
+      }
+    ],
+    "9.4 Write property test for Property 9 — Non-runFinished noise never changes extraction": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086927197
+      }
+    ],
+    "9.3 Write property test for Property 8 — Stream parsing is invariant to chunk boundaries": [
+      {
+        "executionId": "61f4c2c0-660e-4f87-81f7-03ce8c3af0d4",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796086927588
       }
     ]
   }

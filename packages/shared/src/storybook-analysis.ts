@@ -102,6 +102,7 @@ export type ValidationIssueCode =
   | 'DUPLICATE_VOCAB_WORD'
   | 'ENTITY_SENTENCE_INCONSISTENT'
   | 'FIRST_SENTENCE_NOT_MEMBER'
+  | 'EMPTY_VOCAB_SENTENCE_IDS'
   | 'VOCAB_NOT_IN_TEXT';
 
 export interface ValidationIssue {
