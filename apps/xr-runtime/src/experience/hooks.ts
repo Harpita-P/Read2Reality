@@ -19,6 +19,8 @@ export interface WonderPagesHooks {
   playSound?(soundId?: string): Promise<PlayResult>;
   /** Re-anchors the stage to the current head pose. False when no valid pose is available. */
   recenter?(): boolean;
+  /** Console control of live reading: `__wonderpages.speech.start()` / `.stop()` / `.state`. */
+  speech?: { start(): Promise<void>; stop(): void; readonly state: string };
 }
 
 declare global {

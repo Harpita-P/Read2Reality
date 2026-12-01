@@ -199,7 +199,33 @@ Navigation returns `{ ok: true, index }` or `{ ok: false, code }` (`OUT_OF_RANGE
 
 Entities with both poke and grab interaction could stay attached to the hand after the pinch was released, because the touch pointer captured the grab. `InteractionSystem` now force-releases when a touch pointer takes the grab, and releases when the holder is not a hand grab pointer or the pinch has been inactive for more than 0.2 s. Verified on the headset. Details: `docs/hackathon/spec5-live-validation.md`.
 
-### Known limitations
+### Live speech reading (Spec 6)
+
+Press the mic button and read the sentence aloud. Each spoken word is checked against the current sentence.
+
+- **Token route:** `POST /api/speech/token` (dev server) mints a single-use ElevenLabs realtime Scribe token with the key from `.env`. The browser only ever sees the token; the permanent key never leaves the backend and is scrubbed from errors.
+- **Model:** `scribe_v3_live` through `@elevenlabs/client`, with a 1.2 s VAD commit. No keyterm or prompt biasing is sent.
+- **Word matching:** exact after normalization (lowercase, punctuation stripped, apostrophes removed). Only the stable part of a partial transcript is judged (all but the last word); a commit judges everything. A wrong word turns red and can still be corrected by a later correct word.
+- **Progression:** when the last word is read, the next sentence opens after 1.2 s and the mic stays on. On the last sentence a completion message is shown. An epoch counter, bumped on every sentence change, drops late transcripts from the previous sentence. Transcripts during or just after a Listen sound are ignored.
+- **`SpeechRecognizer`:** provider-agnostic interface in `apps/xr-runtime/src/speech/SpeechRecognizer.ts` (`start`, `stop`, `state`, and `partial`, `committed`, `error`, `state` events). Spec 7 (See & Speak) reuses it.
+- **Mic button:** beside the navigation row. "Read aloud" (blue) is off; "Listening…" with an amber dot is connecting and with a red dot is streaming.
+- **Colours:** violet = current word, green = read correctly, red = needs another try, yellow = a touched or grabbed model.
+- **Debug hook:** `window.__wonderpages.speech.start()`, `.stop()` and `.state`.
+
+Privacy and consent:
+- Capture starts only after an explicit press, with a visible streaming indicator.
+- Capture stops on mic off, XR session end, page hide and teardown.
+- The app persists no raw audio.
+- Before testing with children, review ElevenLabs audio and data retention settings (and zero-retention mode where your plan offers it) and obtain parental consent.
+
+Known limitations:
+- A slight recognition delay.
+- Matching is exact after normalization: numbers written as digits and homophones are not handled.
+- The violet current-word highlight is not yet validated on the headset.
+
+Live validation results: `docs/hackathon/spec6-live-validation.md`.
+
+## Known limitations
 
 - Press feedback is implemented and passes the automated checks, but has not been validated on the headset.
 - Frame rate, per-sentence load times, the forced-failure page check, the no-reload network check and reduced motion were not recorded. The recenter hook was not recorded either.

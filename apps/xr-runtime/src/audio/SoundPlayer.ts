@@ -62,6 +62,8 @@ export interface SoundPlayer {
    */
   play(soundId: string): Promise<PlayResult>;
   stop(): void;
+  /** True while a voice is audible (used to ignore the microphone hearing our own sound). */
+  isPlaying(): boolean;
   /** Clamps to [0, 1]. NaN is ignored. */
   setGain(gain: number): void;
   on(event: SoundPlayerEvent, handler: (soundId: string) => void): () => void;
@@ -270,6 +272,10 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
     stop() {
       cancelEpoch++;
       if (current) fadeOut(current);
+    },
+
+    isPlaying() {
+      return current !== null;
     },
 
     setGain(g) {

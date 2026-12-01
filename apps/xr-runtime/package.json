@@ -15,6 +15,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@elevenlabs/client": "^1.38.0",
     "@iwsdk/core": "^1.1.0",
     "@wonderpages/generation-engine": "*",
     "@wonderpages/shared": "*",

@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { iwsdkDev } from '@iwsdk/vite-plugin-dev';
-import type { ExperienceHandler } from '@wonderpages/backend/serving';
+import type { ExperienceHandler, SpeechTokenHandler } from '@wonderpages/backend/serving';
 
 // Repository root (this file lives in apps/xr-runtime); generated packages are in <root>/experiences.
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -37,9 +37,34 @@ function experienceServing(): Plugin {
   };
 }
 
+/** Mints single-use ElevenLabs Scribe tokens at POST /api/speech/token (dev server only; key stays server-side). */
+const SPEECH_TOKEN_PATH = '/api/speech/token';
+
+function speechTokenServing(): Plugin {
+  return {
+    name: 'wonderpages-speech-token',
+    apply: 'serve',
+    configureServer(server) {
+      let handler: Promise<SpeechTokenHandler> | undefined;
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? '').split(/[?#]/, 1)[0] ?? '';
+        if (path !== SPEECH_TOKEN_PATH) return next();
+        handler ??= server
+          .ssrLoadModule('@wonderpages/backend/serving')
+          .then((m) => (m as typeof import('@wonderpages/backend/serving')).createSpeechTokenHandler({ root: repoRoot }));
+        handler.then((h) => h(req, res, next)).catch((err: unknown) => {
+          handler = undefined;
+          next(err);
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     experienceServing(),
+    speechTokenServing(),
     iwsdkDev({
       emulator: {
         device: 'metaQuest3',

@@ -7,7 +7,7 @@
   "types": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./serving": "./src/serving/experienceServer.ts"
+    "./serving": "./src/serving/index.ts"
   },
   "dependencies": {
     "@wonderpages/shared": "*",

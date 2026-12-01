@@ -1,7 +1,7 @@
 // Canvas-drawn icons and pill buttons. Icons are shapes, not font glyphs, so they render the
 // same on every device font. `size` is the icon's bounding box edge in canvas pixels.
 
-export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker';
+export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic';
 
 export function drawGlyph(
   ctx: CanvasRenderingContext2D,
@@ -65,6 +65,21 @@ export function drawGlyph(
       }
       break;
     }
+    case 'mic': {
+      // Capsule body, a cup around it, and a stand.
+      const bw = r * 0.62;
+      ctx.roundRect(cx - bw / 2, cy - r * 0.95, bw, r * 1.3, bw / 2);
+      ctx.fill();
+      ctx.lineWidth = size * 0.11;
+      ctx.beginPath();
+      ctx.arc(cx, cy - r * 0.12, r * 0.62, 0, Math.PI);
+      ctx.moveTo(cx, cy + r * 0.5);
+      ctx.lineTo(cx, cy + r * 0.95);
+      ctx.moveTo(cx - r * 0.4, cy + r * 0.95);
+      ctx.lineTo(cx + r * 0.4, cy + r * 0.95);
+      ctx.stroke();
+      break;
+    }
   }
   ctx.restore();
 }
@@ -77,6 +92,8 @@ export interface PillOptions {
   ink: string;
   /** 0..1, for a button that is currently not useful (e.g. Back on the first sentence). */
   alpha?: number;
+  /** A small status dot at the top-right corner (e.g. red while audio is streaming). */
+  dot?: string;
 }
 
 /** A rounded button face: icon and text centred as one group. */
@@ -106,6 +123,19 @@ export function drawPill(ctx: CanvasRenderingContext2D, w: number, h: number, o:
     ctx.fillStyle = o.ink;
     ctx.fillText(o.text, x0, cy + fontSize * 0.04);
     drawGlyph(ctx, o.glyph, x0 + textWidth + gap + iconSize / 2, cy, iconSize, o.ink);
+  }
+  if (o.dot) {
+    const dr = h * 0.13;
+    const dx = w - h * 0.5;
+    const dy = h * 0.5;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.arc(dx, dy, dr * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = o.dot;
+    ctx.beginPath();
+    ctx.arc(dx, dy, dr, 0, Math.PI * 2);
+    ctx.fill();
   }
   ctx.restore();
 }

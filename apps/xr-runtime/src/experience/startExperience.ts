@@ -34,7 +34,9 @@ import { createStageRoot } from '../stage/StageRoot';
 import { setInstanceCountProvider } from '../systems/PerformanceSystem';
 import { createStatusPanel, NEUTRAL_CONTINUE_MESSAGE, NEUTRAL_READY_MESSAGE } from '../ui/StatusPanel';
 import { createListenButtons } from '../ui/ListenButtons';
+import { createMicButton } from '../ui/MicButton';
 import { createNavControls } from '../ui/NavControls';
+import { createScribeRecognizer } from '../speech/ScribeRecognizer';
 import { createSentencePanel, type SentencePanel } from '../ui/SentencePanel';
 import {
   createExperienceClient,
@@ -43,6 +45,7 @@ import {
   type Selection,
 } from './ExperienceClient';
 import { setExperienceTick } from './ExperienceTickSystem';
+import { createReadingProgression } from './readingProgression';
 import { wireReading } from './readingWiring';
 import './hooks';
 
@@ -198,6 +201,30 @@ export async function startExperience(
       }),
     );
 
+    // --- Live reading aloud (mic only opens when the mic button is poked) ---------------------
+    const recognizer = createScribeRecognizer();
+    cleanups.push(() => recognizer.stop());
+    let progression: ReturnType<typeof createReadingProgression> | undefined;
+    const mic = createMicButton({
+      world,
+      mount: panel.mount,
+      y: 0,
+      onToggle: () => void progression?.toggle(),
+    });
+    cleanups.push(() => mic.dispose());
+    progression = createReadingProgression({
+      director,
+      panel,
+      recognizer,
+      soundPlayer,
+      onSpeechState: (s) => mic.setState(s),
+      onSessionEnd: (listener) => {
+        world.renderer.xr.addEventListener('sessionend', listener);
+        return () => world.renderer.xr.removeEventListener('sessionend', listener);
+      },
+    });
+    cleanups.push(() => progression?.dispose());
+
     // --- Head anchoring and session start ------------------------------------------------------
     const xr = world.renderer.xr;
     const head = new Vector3();
@@ -246,6 +273,13 @@ export async function startExperience(
       goTo: (index) => director.goTo(index),
       playSound: (soundId) => playCurrentSound(director, soundPlayer, soundId),
       recenter,
+      speech: {
+        start: () => progression!.start(),
+        stop: () => progression!.stop(),
+        get state() {
+          return recognizer.state;
+        },
+      },
     };
     cleanups.push(() => {
       delete window.__wonderpages;

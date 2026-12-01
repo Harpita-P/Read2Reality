@@ -17,7 +17,7 @@ export const NAV_IDS: Readonly<Record<NavAction, string>> = {
 
 export const NAV_BUTTON_WIDTH = 0.2;
 export const NAV_BUTTON_HEIGHT = 0.07;
-const NAV_GAP = 0.025;
+export const NAV_GAP = 0.025;
 
 const FILL = '#5f86d9';
 const INK = '#ffffff';

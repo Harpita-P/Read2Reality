@@ -45,6 +45,10 @@ const COLORS = {
   dotCurrent: '#f2a04e',
   dotPast: '#9db8e8',
   dotFuture: '#d8dfec',
+  correct: [150, 214, 160] as const,
+  incorrect: [244, 160, 160] as const,
+  current: [228, 217, 250] as const, // #E4D9FA
+  status: '#5d6a88',
 };
 
 export interface PanelSentence {
@@ -52,6 +56,12 @@ export interface PanelSentence {
   /** Zero-based index of the sentence. */
   index: number;
   count: number;
+}
+
+/** One word of the reading-aloud layer; ranges are over the sentence text. */
+export interface ReadingMark extends TextSpan {
+  /** 'current' is the word the child should read next (soft violet). */
+  status: 'correct' | 'incorrect' | 'current';
 }
 
 export interface SentencePanelOptions {
@@ -79,6 +89,13 @@ export interface SentencePanel {
   /** Reusable by reading aloud (Spec 6): `source: 'speech'`. Ranges are over the sentence text. */
   highlight(span: TextSpan, source: HighlightSource, key?: string): void;
   clearHighlight(source: HighlightSource, key?: string): void;
+  /**
+   * Reading-aloud layer (Spec 6): soft violet (current), green and red word backgrounds under the text. Independent of
+   * the yellow interaction highlights, which draw on top, translucent with an outline.
+   */
+  setReadingMarks(marks: readonly ReadingMark[]): void;
+  /** A small neutral status line at the bottom-left of the plate; undefined clears it. */
+  setStatus(text?: string): void;
   update(deltaSeconds: number): void;
   dispose(): void;
 }
@@ -133,6 +150,9 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
   let sentence: PanelSentence | undefined;
   let layout: Layout | undefined;
   let dirty = false;
+  let marks: readonly ReadingMark[] = [];
+  let marksKey = '';
+  let status: string | undefined;
   let sinceDraw = REDRAW_INTERVAL;
   let disposed = false;
 
@@ -183,13 +203,12 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
 
-      // Highlights first, so the text sits on top of them.
-      const [r, g, b] = COLORS.highlight;
-      for (const hl of highlights.visible()) {
-        ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${(0.92 * hl.alpha).toFixed(3)})`;
+      // Layers under the text: reading marks (green/red), then interaction highlights (yellow,
+      // translucent with an outline so the reading colour stays visible beneath).
+      const band = (start: number, end: number, fill: string, stroke?: string): void => {
         for (const line of lay.lines) {
-          const a = Math.max(hl.start, line.start);
-          const e = Math.min(hl.end, line.end);
+          const a = Math.max(start, line.start);
+          const e = Math.min(end, line.end);
           if (e <= a) continue;
           const xa = line.x + ctx.measureText(s.text.slice(line.start, a)).width;
           const xb = line.x + ctx.measureText(s.text.slice(line.start, e)).width;
@@ -197,14 +216,40 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
           const top = line.baseline - lay.lineHeight * 0.46;
           ctx.beginPath();
           ctx.roundRect(xa - padX, top, xb - xa + 2 * padX, lay.lineHeight * 0.92, lay.fontPx * 0.28);
+          ctx.fillStyle = fill;
           ctx.fill();
+          if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = 6;
+            ctx.stroke();
+          }
         }
+      };
+      for (const m of marks) {
+        const [mr, mg, mb] =
+          m.status === 'correct' ? COLORS.correct : m.status === 'current' ? COLORS.current : COLORS.incorrect;
+        band(m.start, m.end, `rgba(${mr}, ${mg}, ${mb}, 0.85)`);
+      }
+      const [r, g, b] = COLORS.highlight;
+      for (const hl of highlights.visible()) {
+        band(
+          hl.start,
+          hl.end,
+          `rgba(${r}, ${g}, ${b}, ${(0.55 * hl.alpha).toFixed(3)})`,
+          `rgba(236, 178, 40, ${(0.95 * hl.alpha).toFixed(3)})`,
+        );
       }
 
       ctx.fillStyle = COLORS.text;
       for (const line of lay.lines) ctx.fillText(s.text.slice(line.start, line.end), line.x, line.baseline + lay.fontPx * 0.04);
 
       drawProgress(ctx, w, h, s);
+      if (status) {
+        ctx.font = `600 44px ${FONT_FAMILY}`;
+        ctx.fillStyle = COLORS.status;
+        ctx.textAlign = 'left';
+        ctx.fillText(status, PAD_X, h - 56);
+      }
     });
   }
 
@@ -237,6 +282,9 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
     setSentence(next) {
       sentence = next;
       layout = undefined;
+      marks = [];
+      marksKey = '';
+      status = undefined;
       highlights.reset();
       plate.visible = next !== undefined;
       if (next) draw();
@@ -247,6 +295,18 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
     },
     clearHighlight(source, key) {
       highlights.clear(source, key);
+    },
+    setReadingMarks(next) {
+      const key = next.map((m) => `${m.start}-${m.end}-${m.status}`).join(',');
+      if (key === marksKey) return;
+      marksKey = key;
+      marks = next.map((m) => ({ start: m.start, end: m.end, status: m.status }));
+      dirty = true;
+    },
+    setStatus(text) {
+      if (text === status) return;
+      status = text;
+      dirty = true;
     },
     update(dt) {
       if (disposed || !sentence) return;

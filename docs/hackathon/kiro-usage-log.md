@@ -42,6 +42,11 @@ This log records meaningful uses of Kiro features during the development of Wond
 | 2026-12-01 | Spec 5 manual Quest 3S verification | Physical Quest 3S sessions: first session of the farm package (scenes, sizing, grabbing, sound, navigation), the Read & Explore polish iterations (sentence panel, word highlighting, relevant-entity filtering, Listen button, labelled navigation, explore mode with all models grabbable), and the grab-release investigation and fix (touch pointer captured the grab; fixed in `InteractionSystem`, verified on the headset). Button press feedback is implemented but not yet validated on the headset. Frame rate, load times and several other checks were not recorded. Details: `docs/hackathon/spec5-live-validation.md`. |
 | 2026-12-01 | Spec 5 inference and spend | No CLI V3 or Crew inference runs and no paid provider calls (Meshy, ElevenLabs) in Spec 5; the farm package from Spec 4 was reused unchanged. IDE credits: not measured. |
 
+| 2026-12-01 | Spec 6 spec authoring (IDE) | Wrote the requirements-first `live-speech-reading` spec (requirements, design, tasks) through the requirements-first workflow sub-agent. IDE credits: not measured. |
+| 2026-12-01 | Spec 6 task execution (IDE sub-agents) | Implemented the token route, `ScribeRecognizer`, `ReadingTracker`, mic button, panel reading layers and `readingProgression` through grouped spec-task-execution sub-agents. IDE credits: not measured. |
+| 2026-12-01 | Spec 6 property-based testing | Selective: two `ReadingTracker` properties with fast-check, and no more. Unit tests cover the token route and the rest. |
+| 2026-12-01 | Spec 6 manual Quest 3S validation | Physical Quest 3S session confirmed live Scribe recognition, green/red word feedback, auto-advance and completion. Details: `docs/hackathon/spec6-live-validation.md`. |
+| 2026-12-01 | Spec 6 inference and spend | No Crew or CLI inference. ElevenLabs speech-to-text usage (development, validation, token checks) is provider usage, not Kiro credits. IDE credits are not measured, following the note below. |
 Note on Spec 5 IDE credits: Kiro IDE session usage records exist locally, but they are not attributable to Spec 5. The main IDE session spans several specs and reports a single combined total, and sub-agent sessions carry no spec identifier. Spec 5 credits therefore stay "not measured".
 
 ---
