@@ -1,0 +1,278 @@
+// startExperience: wires a generated Experience_Package into the running IWSDK world.
+//
+// Called by index.ts when the URL names a book and a page. It builds, in order: the stage root and
+// lighting, the glTF loader and SentenceStage, the SceneDirector (with the generation-engine
+// `toSceneGraph` projection), the SoundPlayer, the motion system, the status panel, the sentence
+// panel with its Back/Next/Restart row, the word highlights and the contextual Listen buttons; then
+// it loads the package and shows the first sentence. Navigation is on by default (the old
+// `controls=1` gate is no longer needed).
+// The existing InteractionSystem, ChallengeSystem and PerformanceSystem are registered by index.ts
+// unchanged. Nothing in here depends on a particular book: all content comes from the package.
+//
+// Never throws: failures are logged, shown as page text outside the headset, and as a neutral
+// message in the headset.
+import type { World } from '@iwsdk/core';
+import type { ExperiencePackage } from '@wonderpages/shared';
+import { DEFAULT_STAGE_CONFIG, toSceneGraph } from '@wonderpages/generation-engine/browser';
+import {
+  comfortZoneFromReachBox,
+  computeStagePose,
+  DEFAULT_STAGE_POSE_CONFIG,
+  relevantEntitySlugs,
+  yawFromQuaternion,
+} from '@wonderpages/xr-behaviors';
+import { Quaternion, Vector3 } from 'three';
+import { playCurrentSound } from '../audio/playCurrentSound';
+import { createSoundPlayer, type SoundPlayer } from '../audio/SoundPlayer';
+import { createSceneDirector, type SceneDirector, type SceneGraphProjector } from '../director/SceneDirector';
+import { entityRegistry as defaultRegistry, type EntityRegistry } from '../EntityRegistry';
+import { createGlbLoader, type GlbLoader } from '../GlbLoader';
+import { addStageLighting } from '../stage/addStageLighting';
+import { createSentenceStage, type InteractionMode } from '../stage/SentenceStage';
+import { StageMotion, setActiveStageMotion } from '../stage/StageMotion';
+import { createStageRoot } from '../stage/StageRoot';
+import { setInstanceCountProvider } from '../systems/PerformanceSystem';
+import { createStatusPanel, NEUTRAL_CONTINUE_MESSAGE, NEUTRAL_READY_MESSAGE } from '../ui/StatusPanel';
+import { createListenButtons } from '../ui/ListenButtons';
+import { createNavControls } from '../ui/NavControls';
+import { createSentencePanel, type SentencePanel } from '../ui/SentencePanel';
+import {
+  createExperienceClient,
+  showPackageError,
+  type ExperienceClient,
+  type Selection,
+} from './ExperienceClient';
+import { setExperienceTick } from './ExperienceTickSystem';
+import { wireReading } from './readingWiring';
+import './hooks';
+
+/** A head lower than this (metres above the floor) is not a valid standing or seated pose. */
+const MIN_VALID_HEAD_HEIGHT = 0.3;
+
+export interface StartExperienceDeps {
+  client?: ExperienceClient;
+  loader?: GlbLoader;
+  registry?: EntityRegistry;
+  soundPlayer?: SoundPlayer;
+  /** Defaults to `explore` (Read & Explore: everything grabbable). `plan` uses planned types. */
+  interactionMode?: InteractionMode;
+}
+
+export interface ExperienceHandle {
+  readonly director: SceneDirector;
+  /** The sentence panel; Spec 6 reading aloud calls `highlight(span, 'speech')` on it. */
+  readonly panel: SentencePanel;
+  readonly soundPlayer: SoundPlayer;
+  /** Applies to sentences shown afterwards. */
+  setInteractionMode(mode: InteractionMode): void;
+  /** Re-anchors the stage to the current head pose. False when there is no valid pose. */
+  recenter(): boolean;
+  teardown(): Promise<void>;
+}
+
+/**
+ * The director's `toSceneGraph`: generation-engine's `toSceneGraph(plan, sentenceId, manifest)`,
+ * called with the package's own plan and resolved asset manifest.
+ */
+export const projectSceneGraph: SceneGraphProjector = (plan, sentenceId, manifest) =>
+  toSceneGraph(plan, sentenceId, manifest);
+
+/**
+ * Projector for Read & Explore: the generation-engine graph minus entities that exist only to serve
+ * an activity (distractors, related-only). The plan is untouched, so `getSentence()` still returns
+ * every activity. In `plan` mode the full graph is returned.
+ */
+export function createSceneGraphProjector(getMode: () => InteractionMode): SceneGraphProjector {
+  return (plan, sentenceId, manifest) => {
+    const projected = projectSceneGraph(plan, sentenceId, manifest);
+    if (getMode() !== 'explore') return projected;
+    const sentence = plan.sentences.find((s) => s.sentenceId === sentenceId);
+    if (!sentence) return projected;
+    const keep = relevantEntitySlugs(sentence);
+    return {
+      ...projected,
+      graph: { ...projected.graph, entities: projected.graph.entities.filter((e) => keep.has(e.slug)) },
+    };
+  };
+}
+
+const errorText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+export async function startExperience(
+  world: World,
+  selection: Selection,
+  deps: StartExperienceDeps = {},
+): Promise<ExperienceHandle | undefined> {
+  const { bookId, pageId } = selection;
+  if (!bookId || !pageId) return undefined;
+
+  const cleanups: Array<() => void | Promise<void>> = [];
+  const teardownAll = async (): Promise<void> => {
+    for (const fn of cleanups.splice(0).reverse()) {
+      try {
+        await fn();
+      } catch (err) {
+        console.warn('[WonderPages] experience teardown step failed:', errorText(err));
+      }
+    }
+  };
+
+  try {
+    const client = deps.client ?? createExperienceClient();
+    const registry = deps.registry ?? defaultRegistry;
+    const zone = comfortZoneFromReachBox(DEFAULT_STAGE_CONFIG.reachBox);
+    const surface = DEFAULT_STAGE_CONFIG.surfaceHeightMeters;
+    const reducedMotion = selection.reducedMotion;
+
+    // --- Stage, lighting, motion -------------------------------------------------------------
+    const removeLighting = addStageLighting(world.scene);
+    cleanups.push(removeLighting);
+    const stageRoot = createStageRoot(world, { plannedSurfaceHeightMeters: surface });
+    cleanups.push(() => stageRoot.dispose());
+    const motion = new StageMotion({ reducedMotion });
+    setActiveStageMotion(motion);
+    cleanups.push(() => {
+      setActiveStageMotion(undefined);
+      motion.dispose();
+    });
+
+    // --- Loader, sentence stage, status panel --------------------------------------------------
+    // Package file URLs are same-origin paths (`/api/experiences/...`); no asset base URL applies.
+    const loader = deps.loader ?? createGlbLoader({ baseUrl: '' });
+    const sentenceStage = createSentenceStage({ world, stageRoot, loader, registry, zone,
+      motion,
+      interactionMode: deps.interactionMode ?? 'explore',
+    });
+    const setMode = (m: InteractionMode): void => sentenceStage.setInteractionMode(m);
+    const statusPanel = createStatusPanel({
+      stageRoot,
+      position: { x: 0, y: surface + 0.5, z: (zone.minZ + zone.maxZ) / 2 },
+      reducedMotion,
+    });
+    cleanups.push(() => statusPanel.dispose());
+
+    // --- Director ------------------------------------------------------------------------------
+    const director = createSceneDirector({
+      stage: sentenceStage,
+      toSceneGraph: createSceneGraphProjector(() => sentenceStage.getInteractionMode()),
+      loadingIndicator: statusPanel,
+      animate: true,
+    });
+    cleanups.push(() => director.dispose());
+    director.on('sentence-will-change', () => statusPanel.clearMessage());
+    director.on('error', (e) => {
+      // Details to the console only; the child sees a calm message.
+      console.warn(`[WonderPages] sentence problem (${e.code}): ${e.message}`);
+      statusPanel.showMessage(NEUTRAL_CONTINUE_MESSAGE);
+    });
+    setInstanceCountProvider(() => director.getState().entities.reduce((n, e) => n + e.instanceIds.length, 0));
+    cleanups.push(() => setInstanceCountProvider(undefined));
+
+    // --- Sentence panel, navigation row, highlights --------------------------------------------
+    // The panel's origin is the navigation row, just under the top of the comfort zone.
+    const panel = createSentencePanel({
+      world,
+      stageRoot,
+      zone,
+      eyeHeight: surface + DEFAULT_STAGE_POSE_CONFIG.headToSurfaceMeters,
+      navRowHeight: zone.maxHeight - 0.1,
+      reducedMotion,
+    });
+    cleanups.push(() => panel.dispose());
+    const nav = createNavControls({ world, mount: panel.mount, y: 0, director });
+    cleanups.push(() => nav.dispose());
+
+    // --- Sound ---------------------------------------------------------------------------------
+    const soundPlayer = deps.soundPlayer ?? createSoundPlayer();
+    cleanups.push(() => soundPlayer.dispose());
+    const listen = createListenButtons({ world, stageRoot, camera: world.camera, soundPlayer });
+    cleanups.push(() => listen.dispose());
+    let loadedPkg: ExperiencePackage | undefined;
+    cleanups.push(
+      wireReading({
+        director,
+        panel,
+        listen,
+        getInstanceObject: (id) => sentenceStage.getInstanceObject(id),
+        getPackage: () => loadedPkg,
+      }),
+    );
+
+    // --- Head anchoring and session start ------------------------------------------------------
+    const xr = world.renderer.xr;
+    const head = new Vector3();
+    const headRotation = new Quaternion();
+    let anchorPending = false;
+
+    /** Recenters from the current head pose if one is available. */
+    const recenter = (): boolean => {
+      if (!xr.isPresenting) return false;
+      world.camera.updateWorldMatrix(true, false);
+      world.camera.getWorldPosition(head);
+      world.camera.getWorldQuaternion(headRotation);
+      if (![head.x, head.y, head.z].every(Number.isFinite) || head.y < MIN_VALID_HEAD_HEIGHT) return false;
+      stageRoot.recenter(
+        computeStagePose({
+          position: { x: head.x, y: head.y, z: head.z },
+          yawRadians: yawFromQuaternion(headRotation),
+        }),
+      );
+      return true;
+    };
+
+    const onSessionStart = (): void => {
+      // This handler runs inside the XR entry gesture: create and resume the audio context now.
+      void soundPlayer.unlock();
+      anchorPending = true; // place the stage once, after the first valid viewer pose
+    };
+    xr.addEventListener('sessionstart', onSessionStart);
+    cleanups.push(() => xr.removeEventListener('sessionstart', onSessionStart));
+    if (xr.isPresenting) onSessionStart(); // the session may have started before this ran
+
+    setExperienceTick((delta) => {
+      statusPanel.update(delta);
+      panel.update(delta);
+      listen.update();
+      if (anchorPending && recenter()) anchorPending = false;
+    });
+    cleanups.push(() => setExperienceTick(undefined));
+
+    // --- Debug hooks ---------------------------------------------------------------------------
+    window.__wonderpages = {
+      director,
+      next: () => director.next(),
+      previous: () => director.previous(),
+      restart: () => director.restart(),
+      goTo: (index) => director.goTo(index),
+      playSound: (soundId) => playCurrentSound(director, soundPlayer, soundId),
+      recenter,
+    };
+    cleanups.push(() => {
+      delete window.__wonderpages;
+    });
+
+    // --- Load the package ----------------------------------------------------------------------
+    // The neutral message is up while the package downloads (a few small JSON files).
+    statusPanel.showMessage(NEUTRAL_READY_MESSAGE);
+    const loaded = await client.load(bookId, pageId);
+    if (!loaded.ok) {
+      showPackageError(loaded.error); // page text outside the headset, details in the console
+      return { director, panel, soundPlayer, setInteractionMode: setMode, recenter, teardown: teardownAll };
+    }
+    loadedPkg = loaded.pkg;
+    soundPlayer.load(loaded.pkg.sounds);
+    const count = loaded.pkg.plan.sentences.length;
+    const start = selection.sentence !== undefined && selection.sentence < count ? selection.sentence : 0;
+    statusPanel.clearMessage();
+    const result = await director.load(loaded.pkg, start);
+    if (!result.ok && result.code !== 'DISPOSED') {
+      console.warn(`[WonderPages] could not show the first sentence: ${result.code}`);
+      statusPanel.showMessage(NEUTRAL_READY_MESSAGE);
+    }
+    return { director, panel, soundPlayer, setInteractionMode: setMode, recenter, teardown: teardownAll };
+  } catch (err) {
+    console.error('[WonderPages] experience setup failed:', err);
+    await teardownAll();
+    return undefined;
+  }
+}

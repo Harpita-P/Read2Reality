@@ -131,3 +131,14 @@ describe('createFrameRateMonitor', () => {
     expect(SUSTAINED_MS).toBe(200);
   });
 });
+
+describe('instance count in the warning (Requirement 7.9)', () => {
+  it('names the current instance count when a provider is given', () => {
+    const warn = vi.fn();
+    const monitor = createFrameRateMonitor({ warn, getInstanceCount: () => 7 });
+    monitor.tick(0.15);
+    monitor.tick(0.15);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(`${WARN_MESSAGE} (7 instances)`);
+  });
+});

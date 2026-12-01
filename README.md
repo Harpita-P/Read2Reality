@@ -6,11 +6,11 @@ This is a TypeScript npm-workspaces monorepo:
 
 | Path | Contents |
 |---|---|
-| `apps/xr-runtime` | IWSDK (WebXR) mixed reality runtime for Quest 3S |
+| `apps/xr-runtime` | IWSDK (WebXR) mixed reality runtime for Quest 3S: sentence stage, scene director, sound player, reading UI and the experience loader |
 | `packages/shared` | Shared TypeScript types, no runtime dependencies |
 | `packages/generation-engine` | Story segmentation and analysis (`analyzeStory`), and the Scene & Interaction Planner (`planScene`), both through Kiro CLI custom agents |
-| `services/backend` | Multimodal generation module (ledger, Meshy and ElevenLabs steps, Crew adapter, packaging) and the `npm run generation` CLI |
-| `packages/xr-behaviors` | Pure runtime helpers, such as spoken-answer matching for See & Speak |
+| `services/backend` | Multimodal generation module (ledger, Meshy and ElevenLabs steps, Crew adapter, packaging), the `npm run generation` CLI and the experience serving route |
+| `packages/xr-behaviors` | Pure, device-independent logic: experience package validation, placement, reading (text spans, highlights, relevance) and spoken-answer matching |
 | `.kiro/` | Kiro steering, specs, custom agents and workspace MCP config |
 | `docs/hackathon/kiro-usage-log.md` | Record of Kiro feature usage |
 
@@ -41,7 +41,7 @@ The plan supports four activities:
 
 Activities are chosen across the whole page. The target is one See & Speak, one spatial comprehension question (for example "Where do the hens sleep?"), one hear-and-find sound, and three spellings, when the page supports them. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
 
-The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) use all four activities. The kitten story reuses the orange kitten GLB. Runtime handlers for these activities, speech recognition, and asset and sound generation are not built yet.
+The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) use all four activities. The kitten story reuses the orange kitten GLB. The runtime does not yet run these activities (planned for a later spec), and speech recognition is not built.
 
 ## Multimodal generation (Spec 4)
 
@@ -130,6 +130,83 @@ If the server doesn't connect, check the MCP output log in Kiro. A missing key i
 No Meshy tools are auto-approved (`"autoApprove": []`), so Kiro asks before every call. Many tools spend Meshy credits, including `meshy_text_to_3d`, `meshy_text_to_3d_refine`, `meshy_image_to_3d`, `meshy_retexture`, `meshy_remesh`, `meshy_rig` and `meshy_animate`. To check the connection for free, use `meshy_check_balance`, `meshy_list_tasks` or `meshy_list_models`.
 
 The `storybook-analyst` custom agent cannot use Meshy or any other MCP server: it has `tools: []`, `includeMcpJson: false` and a deny rule for the `mcp` capability.
+
+## Dynamic XR scene integration / Read & Explore (Spec 5)
+
+The runtime loads a generated experience package (Spec 4 output) and lets a child read it sentence by sentence on Quest 3S, touching and grabbing the models. The four vocabulary activities are not run yet; the plan's interaction types are kept unchanged for them.
+
+### Opening a package
+
+- `https://localhost:5173/?book=<bookId>&page=<pageId>` loads `experiences/<bookId>/<pageId>/`. Add `&sentence=<n>` to start at a sentence.
+- `?experience=1` opens the package picker. `reducedMotion=1` reduces stage motion.
+- `controls=1` is no longer needed: the Back / Next / Restart buttons show by default.
+
+### Launch steps
+
+```bash
+npm --workspace=apps/xr-runtime run dev       # dev server
+adb reverse tcp:5173 tcp:5173                 # Quest connected over USB
+# then open https://localhost:5173/?book=<bookId>&page=<pageId> in Quest Browser
+```
+
+A stale Vite process from another project on port 5173 can intercept `https://localhost:5173`. Stop it before testing.
+
+### Serving: `/api/experiences`
+
+`services/backend/src/serving/experienceServer.ts` is mounted as dev-only Vite middleware, so packages are served same-origin over HTTPS (no CORS, no mixed content). It reads from the gitignored `experiences/` folder. A request is checked in this order: method, id format, name decoding, manifest allowlist (only files named in the package's asset and sound manifests, plus `experience.json`), then realpath containment. It is not part of the production build.
+
+### SceneDirector API (for Spec 6)
+
+`createSceneDirector` (`apps/xr-runtime/src/director/SceneDirector.ts`) owns the loaded package and the current sentence.
+
+| Member | Behavior |
+|---|---|
+| `load(pkg, startIndex?)` | Replaces any previous package and shows `startIndex`. |
+| `goTo(index)` | Out-of-range or non-integer returns `OUT_OF_RANGE` and changes nothing. |
+| `next()` / `previous()` | Relative to the last accepted request, so rapid presses accumulate. `next()` on the last sentence emits `end-reached`. `previous()` on the first stays at 0. |
+| `restart()` | Rebuilds sentence 0 even if it is shown. |
+| `getState()` / `getSentence()` | Current status (`idle`, `loading`, `ready`, `ended`, `error`), index, and the sentence's entities and sound ids. |
+| `on(event, handler)` | Returns an unsubscribe function. A throwing handler never breaks the director. |
+| `dispose()` | Idempotent. Hides the sentence, discards prepared ones and clears subscriptions. |
+
+Navigation returns `{ ok: true, index }` or `{ ok: false, code }` (`OUT_OF_RANGE`, `NOT_LOADED`, `SUPERSEDED`, `DISPOSED`, `PREPARE_FAILED`). Events: `state-changed`, `sentence-will-change`, `sentence-ready`, `end-reached`, `error`.
+
+### SentenceStage and interaction mode
+
+`SentenceStage` (`apps/xr-runtime/src/stage/`) prepares the next sentence's entities while the current one is shown, and shows or removes them as a unit. Models are loaded through `GlbLoader`, with reference counts so shared assets are loaded once. `interactionMode` is a runtime setting: `explore` (default) makes every model grabbable and touchable, and `plan` keeps the interaction types from the ScenePlan. The plan itself is never changed.
+
+### SoundPlayer
+
+`SoundPlayer` (`apps/xr-runtime/src/audio/`) plays one sound at a time: starting a sound fades out the current one, gain is clamped to a safe range (default 0.6) and playback is replayable. Autoplay-blocked and missing sounds return `blocked` / `unavailable` and never show an error to the child.
+
+### Reading features
+
+- **Sentence panel:** large text with a progress indicator, placed so it does not cover the book or the models.
+- **Word highlighting:** touching or grabbing a model highlights its word in the sentence (soft yellow, gentle fade). The matcher handles plurals and multi-word phrases. `SentencePanel.highlight(span, source)` is the hook for Spec 6: `source` is `'interaction'` or `'speech'`, so speech recognition can highlight the spoken word the same way.
+- **Relevant entities only:** only entities mentioned in the current sentence are shown. Distractors stay in the plan and are hidden.
+- **Listen button:** appears beside an entity that has a sound and follows it when moved.
+- **Back / Next / Restart:** labelled buttons under the panel.
+- **Press feedback:** a pressed button turns dark charcoal and returns on release.
+
+### Device-independent logic
+
+`packages/xr-behaviors` holds the logic that does not need a headset, each part tested with Vitest and fast-check:
+
+- `experience/`: experience package validation, and placement (stage pose and instance layout).
+- `reading/`: word forms and phrase spans, relevant-entity selection, sound association, text wrapping and the highlight model.
+
+### Grab-release fix
+
+Entities with both poke and grab interaction could stay attached to the hand after the pinch was released, because the touch pointer captured the grab. `InteractionSystem` now force-releases when a touch pointer takes the grab, and releases when the holder is not a hand grab pointer or the pinch has been inactive for more than 0.2 s. Verified on the headset. Details: `docs/hackathon/spec5-live-validation.md`.
+
+### Known limitations
+
+- Press feedback is implemented and passes the automated checks, but has not been validated on the headset.
+- Frame rate, per-sentence load times, the forced-failure page check, the no-reload network check and reduced motion were not recorded. The recenter hook was not recorded either.
+- Recenter is a console hook only (`window.__wonderpages.recenter()`), with no in-headset control.
+- The serving route is dev-only.
+
+Live validation results: `docs/hackathon/spec5-live-validation.md`.
 
 ## Known limitations
 

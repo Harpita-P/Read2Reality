@@ -4,7 +4,7 @@ import { resolve as resolvePath } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { resolveUrl } from '../GlbLoader';
 import { formatPrompt } from './TestScenePresenter';
-import { fitToHeight } from './fitToHeight';
+import { fitToHeight } from '../stage/fitToHeight';
 import { ORANGE_KITTEN_ASSET, TEST_SCENE_ENTITIES } from './testScene';
 
 const glbPath = resolvePath(__dirname, '../../public/test-assets', ORANGE_KITTEN_ASSET);

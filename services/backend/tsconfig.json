@@ -24,6 +24,9 @@
     },
     {
       "path": "../../packages/generation-engine"
+    },
+    {
+      "path": "../../packages/xr-behaviors"
     }
   ]
 }

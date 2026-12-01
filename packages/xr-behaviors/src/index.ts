@@ -3,3 +3,5 @@
 // are deferred to a later milestone.
 
 export { normalizeSpoken, matchesSpokenAnswer } from './matchesSpokenAnswer';
+export * from './experience';
+export * from './reading';

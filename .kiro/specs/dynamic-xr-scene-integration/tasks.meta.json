@@ -1,0 +1,465 @@
+{
+  "pbtResults": {
+    "1.3 Write property test and unit tests for the validator": {
+      "status": "passed",
+      "lastRunTimestamp": 1796143647981
+    },
+    "5.2 Write unit tests and the loader accounting property": {
+      "status": "passed",
+      "lastRunTimestamp": 1796145430331
+    },
+    "6.2 Write the director property test and event-order unit tests with a fake stage": {
+      "status": "passed",
+      "lastRunTimestamp": 1796145746962
+    }
+  },
+  "executionHistory": {
+    "1.1 Add optional `instanceCount` and `footprint` to `SceneEntity` in `packages/shared/src/index.ts`; populate them in `toSceneGraph`; update the existing `toSceneGraph` tests": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141250
+      },
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143159200
+      },
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143577175
+      }
+    ],
+    "1.2 Create `packages/xr-behaviors/src/experience/` with `isSafeId`, `isSafeFileRef` and `validateExperiencePackage`; export from the package index; add the `@wonderpages/generation-engine` dependency only if the stage config is needed here": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141287
+      },
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143159377
+      },
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143578686
+      }
+    ],
+    "2.1 Implement `createExperienceHandler` in `services/backend/src/serving/experienceServer.ts`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141313
+      },
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143592045
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144854645
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144857712
+      }
+    ],
+    "2.2 Mount the handler as a Vite dev middleware in `apps/xr-runtime/vite.config.ts` under `/api/experiences` and add the `exports[\"./serving\"]` entry to `services/backend/package.json`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141343
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144865780
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145269161
+      }
+    ],
+    "3.1 Create `apps/xr-runtime/src/experience/ExperienceClient.ts` and `readSelection`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141459
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145278256
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145455797
+      }
+    ],
+    "4.1 Add `layoutInstances`, `computeStagePose` and `ComfortZone` to `packages/xr-behaviors/src/experience/placement.ts`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141488
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144867241
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145271074
+      }
+    ],
+    "4.3 Create `apps/xr-runtime/src/stage/`: `StageRoot`, `addStageLighting` (extracted from `addTestSceneLighting`), `proceduralFactory`, `StageMotion` tween and system; move `fitToHeight` from `testScene/` to `stage/` and update imports": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141521
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144869133
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145273277
+      }
+    ],
+    "5.1 Implement `SentenceStage` (`prepare`, `show`, `hide`, `discard`) in `apps/xr-runtime/src/stage/SentenceStage.ts`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141555
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145280379
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145458731
+      }
+    ],
+    "6.1 Implement `SceneDirector` in `apps/xr-runtime/src/director/SceneDirector.ts`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141584
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145462726
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145766315
+      }
+    ],
+    "7.1 Implement `SoundPlayer` in `apps/xr-runtime/src/audio/SoundPlayer.ts`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141610
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145464721
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145768298
+      }
+    ],
+    "8.1 Create `startExperience` and branch `index.ts`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141635
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145775921
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796146422245
+      }
+    ],
+    "8.2 Create `TestControls` (four poke buttons under `Stage_Root`) and `StatusPanel` (loading dots, neutral message)": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141662
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145777088
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796146422396
+      }
+    ],
+    "9. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141693
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796146423980
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796146498816
+      }
+    ],
+    "10. Live Quest validation": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141714
+      },
+      {
+        "executionId": "9ad162ba-12a4-48f1-b5d6-0978081b764a",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796148030591
+      },
+      {
+        "executionId": "c2d464a7-9b5a-4e79-ae74-9d2ec7b63a3b",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796151127794
+      }
+    ],
+    "11. Documentation and Kiro usage log": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143141739
+      },
+      {
+        "executionId": "c2d464a7-9b5a-4e79-ae74-9d2ec7b63a3b",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796151128180
+      }
+    ],
+    "1.3 Write property test and unit tests for the validator": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143145824
+      },
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143591945
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144854006
+      }
+    ],
+    "2.3 Write unit tests for the handler using temp folders": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143146976
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144865975
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145270010
+      }
+    ],
+    "3.2 Write unit tests with a fake `fetch`": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143147765
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145278875
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145456733
+      }
+    ],
+    "4.2 Write property test for placement": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143148265
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796144867801
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145272101
+      }
+    ],
+    "5.2 Write unit tests and the loader accounting property": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143149829
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145280936
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145458861
+      }
+    ],
+    "6.2 Write the director property test and event-order unit tests with a fake stage": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143150778
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145463720
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145766900
+      }
+    ],
+    "7.2 Write the audio property test and unit tests": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143151819
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145465729
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145768941
+      }
+    ],
+    "8.3 Write an integration test with a fake world and fake GLB fetcher": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143152892
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145777778
+      },
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796146423229
+      }
+    ],
+    "1. Shared contract and pure experience helpers": [
+      {
+        "executionId": "b443fdbe-9bf5-47ca-ad84-dce615f59aff",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796143578791
+      }
+    ],
+    "2. Backend experience serving": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145269258
+      }
+    ],
+    "4. Placement and stage primitives": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145273301
+      }
+    ],
+    "3. Runtime package client and selection": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145455869
+      }
+    ],
+    "5. Sentence stage and resource lifecycle": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145458754
+      }
+    ],
+    "6. SceneDirector": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145766338
+      }
+    ],
+    "7. Audio": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796145768321
+      }
+    ],
+    "8. Wiring, test controls and child-safe states": [
+      {
+        "executionId": "faa8b468-d85e-4684-9077-ebfd73b28e33",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796146422421
+      }
+    ]
+  }
+}

@@ -1,9 +1,9 @@
 // TEMPORARY MILESTONE FIXTURE (not book content): bootstrap glue called by
 // index.ts. Replace with generation-engine driven scene loading later.
 import type { World } from '@iwsdk/core';
-import { DirectionalLight, HemisphereLight, type Scene } from 'three';
 import { entityRegistry } from '../EntityRegistry';
 import { createGlbLoader } from '../GlbLoader';
+import { addStageLighting } from '../stage/addStageLighting';
 import { ChallengeSystem, setChallengePresenter } from '../systems/ChallengeSystem';
 import { buildTestScene, type BuiltScene } from './buildTestScene';
 import { TestScenePresenter } from './TestScenePresenter';
@@ -11,35 +11,11 @@ import { TestSceneAnimationSystem, setTestSceneTick } from './TestSceneAnimation
 import { createTestSceneDirector, type TestSceneDirector } from './TestSceneDirector';
 import { TEST_SCENE_ENTITIES, testAssetBaseUrl } from './testScene';
 
-declare global {
-  interface Window {
-    __wonderpages?: {
-      requestHint(): void;
-      nextChallenge(): void;
-      restart(): void;
-    };
-  }
-}
+// `window.__wonderpages` is declared in ../experience/hooks.ts (shared with the dynamic experience).
+import '../experience/hooks';
 
-/**
- * MeshStandardMaterial renders black without any light, and the AR scene has no
- * environment map. Minimal fill + key light for the temporary fixture only; it
- * adds no background, so passthrough stays transparent. Returns a remover.
- */
-export function addTestSceneLighting(scene: Scene): () => void {
-  const fill = new HemisphereLight(0xffffff, 0x8899aa, 1.6);
-  fill.name = 'wonderpages-test-fill';
-  const key = new DirectionalLight(0xffffff, 1.8);
-  key.name = 'wonderpages-test-key';
-  key.position.set(0.5, 2, 1); // from above, slightly right and toward the user
-  scene.add(fill, key);
-  return () => {
-    scene.remove(fill, key);
-    fill.dispose();
-    key.dispose();
-  };
-}
-
+/** Test scene lighting: the shared stage lighting (kept as a named export). */
+export const addTestSceneLighting = addStageLighting;
 /**
  * Must run BEFORE `world.registerSystem(ChallengeSystem)` so the system's
  * controller is created with the scene presenter.

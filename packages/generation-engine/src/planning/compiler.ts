@@ -503,6 +503,8 @@ export function toSceneGraph(plan: ScenePlan, sentenceId: string, manifest: Asse
       rotation,
       scale: 1,
       fitHeight: e.heightMeters,
+      instanceCount: e.instanceCount,
+      footprint: { widthMeters: e.footprint.widthMeters, depthMeters: e.footprint.depthMeters },
     });
   }
   return { graph: { entities }, warnings };

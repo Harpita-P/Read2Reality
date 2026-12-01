@@ -16,12 +16,15 @@
   },
   "dependencies": {
     "@iwsdk/core": "^1.1.0",
+    "@wonderpages/generation-engine": "*",
     "@wonderpages/shared": "*",
+    "@wonderpages/xr-behaviors": "*",
     "three": "npm:super-three@0.185.0"
   },
   "devDependencies": {
-    "@types/three": "^0.185.4",
     "@iwsdk/vite-plugin-dev": "^1.1.0",
+    "@types/three": "^0.185.4",
+    "@wonderpages/backend": "*",
     "vite": "^5.4.21"
   }
 }

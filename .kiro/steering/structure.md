@@ -27,15 +27,15 @@ wonderpages-xr/
 
 **`apps/companion`** — React PWA. Handles camera capture, OCR submission, session creation, vocabulary progress display, and flashcard export. Communicates with the backend over REST and Supabase Realtime.
 
-**`apps/xr-runtime`** — React + Three.js WebXR app targeting Meta Quest 3S via the Meta Immersive Web SDK. Receives a validated scene graph from the generation engine, renders 3D assets and runs the four vocabulary activities (See & Speak, Spatial Placement & Grouping, Listen & Identify, 3D Word Building) with hand tracking and, later, speech recognition. No character animation in the MVP.
+**`apps/xr-runtime`** — React + Three.js WebXR app targeting Meta Quest 3S via the Meta Immersive Web SDK. Receives a validated scene graph from the generation engine, loads generated experience packages and renders them sentence by sentence (`stage/`, `director/`, `audio/`, `ui/`, `experience/`) in Read & Explore mode with hand tracking. The four vocabulary activities and speech recognition are later specs. No character animation in the MVP.
 
 **`packages/shared`** — TypeScript types for the scene graph, vocabulary entries, session state, and API contracts. No runtime dependencies. Imported by all other packages.
 
 **`packages/generation-engine`** — Stateless pipeline: story text → deterministic segmentation → `analyzeStory` (`storybook-analyst` agent) → `planScene` (`scene-architect` agent: validated intent → deterministic compiler → per-sentence scene configurations, activities, asset and sound requirements) → `toSceneGraph`. OCR is a later step. Asset and sound generation (Meshy, ElevenLabs) live in `services/backend/src/generation/` and are driven by `npm run generation`; working state goes to the gitignored `.generation/` and `experiences/` folders.
 
-**`packages/xr-behaviors`** — Discrete, pure, testable runtime helpers, currently `matchesSpokenAnswer` for See & Speak (word identification, rejects negated answers such as "that's not a cat"). Each helper is validated with Vitest + fast-check before the runtime consumes it.
+**`packages/xr-behaviors`** — Discrete, pure, testable runtime helpers, currently `matchesSpokenAnswer` for See & Speak (word identification, rejects negated answers such as "that's not a cat"), plus the experience logic (package validation, placement) and reading logic (text spans, highlights, relevance). Each helper is validated with Vitest + fast-check before the runtime consumes it.
 
-**`services/backend`** — Currently the generation module (`src/generation/`), crew agent templates (`crew-agents/`) and the `npm run generation` CLI. Planned: Node.js Express (or Hono) service. Owns asset caching (keyed on book + entity hash, shared across sentences and pages), session persistence, Supabase writes, and Meshy MCP proxy.
+**`services/backend`** — Currently the generation module (`src/generation/`), crew agent templates (`crew-agents/`), the `npm run generation` CLI and the dev experience serving route (`src/serving/`, `/api/experiences`). Planned: Node.js Express (or Hono) service. Owns asset caching (keyed on book + entity hash, shared across sentences and pages), session persistence, Supabase writes, and Meshy MCP proxy.
 
 **`.kiro/agents/`** — Custom CLI V3 agent definitions. All Kiro agent artifacts live here under official Kiro config paths.
 

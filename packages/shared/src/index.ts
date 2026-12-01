@@ -13,6 +13,10 @@ export interface SceneEntity {
   rotation: EulerLike;
   scale: number;
   fitHeight?: number;     // metres; normalize the model to this height at load time
+  /** Number of instances to show in a row (1-6). Absent means 1. */
+  instanceCount?: number;
+  /** Planned footprint in metres; for several instances, `widthMeters` spans the whole row. */
+  footprint?: { widthMeters: number; depthMeters: number };
 }
 
 export interface SessionState {

@@ -6,7 +6,7 @@ import { Box3, type Object3D } from 'three';
 import { EntityIdTag } from '../components/EntityIdTag';
 import type { EntityRegistry } from '../EntityRegistry';
 import type { GlbLoader } from '../GlbLoader';
-import { fitToHeight } from './fitToHeight';
+import { fitToHeight } from '../stage/fitToHeight';
 import type { TestSceneEntity } from './testScene';
 
 export interface BuiltEntity {

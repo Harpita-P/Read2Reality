@@ -13,6 +13,8 @@
   "include": ["src/**/*"],
   "exclude": ["src/**/*.test.ts"],
   "references": [
-    { "path": "../../packages/shared" }
+    { "path": "../../packages/shared" },
+    { "path": "../../packages/generation-engine" },
+    { "path": "../../packages/xr-behaviors" }
   ]
 }

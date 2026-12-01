@@ -31,6 +31,8 @@ export interface FrameRateMonitor {
  */
 export function createFrameRateMonitor(options?: {
   warn?: (msg: string) => void;
+  /** When it returns a number, the warning names the current instance count (Requirement 7.9). */
+  getInstanceCount?: () => number | undefined;
 }): FrameRateMonitor {
   const state: FrameRateMonitorState = { slowMs: 0, warned: false };
   const warn = (msg: string) =>
@@ -49,14 +51,22 @@ export function createFrameRateMonitor(options?: {
       state.slowMs += deltaSeconds * 1000;
       if (!state.warned && state.slowMs > SUSTAINED_MS) {
         state.warned = true;
-        warn(WARN_MESSAGE);
+        const count = options?.getInstanceCount?.();
+        warn(count === undefined ? WARN_MESSAGE : `${WARN_MESSAGE} (${count} instances)`);
       }
     },
   };
 }
 
+let instanceCountProvider: (() => number | undefined) | undefined;
+
+/** Supplies the number of entities currently shown, for the warning. Pass undefined to clear. */
+export function setInstanceCountProvider(provider: (() => number | undefined) | undefined): void {
+  instanceCountProvider = provider;
+}
+
 export class PerformanceSystem extends createSystem({}) {
-  private monitor = createFrameRateMonitor();
+  private monitor = createFrameRateMonitor({ getInstanceCount: () => instanceCountProvider?.() });
 
   update(delta: number, _time: number): void {
     this.monitor.tick(delta);

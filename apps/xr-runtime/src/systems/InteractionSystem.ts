@@ -29,6 +29,7 @@ import {
   PokeInteractable,
   Pressed,
   Grabbed,
+  GrabSystem,
   Transform,
 } from '@iwsdk/core';
 import { EntityIdTag } from '../components/EntityIdTag';
@@ -54,6 +55,30 @@ export function onInteraction(listener: InteractionListener): () => void {
   };
 }
 
+const endListeners = new Set<InteractionListener>();
+
+/**
+ * Subscribe to interaction ENDS (a poke contact or grab released). `type` is the kind that ended.
+ * Delivered even while hand tracking is lost, so held state (e.g. a highlight) never gets stuck.
+ */
+export function onInteractionEnd(listener: InteractionListener): () => void {
+  endListeners.add(listener);
+  return () => {
+    endListeners.delete(listener);
+  };
+}
+
+/** Dispatch an interaction end to all end listeners. */
+export function emitInteractionEnd(event: InteractionEvent): void {
+  for (const l of [...endListeners]) {
+    try {
+      l(event);
+    } catch (err) {
+      console.error('[WonderPages] interaction end listener failed:', err);
+    }
+  }
+}
+
 /** Dispatch an interaction event to all listeners. A throwing listener does not affect others. */
 export function emitInteraction(event: InteractionEvent): void {
   for (const l of [...listeners]) {
@@ -74,6 +99,8 @@ export const TRACKING_RESTORED_MESSAGE = '[WonderPages] hand tracking restored';
 
 export interface InteractionTrackerOptions {
   emit: (event: InteractionEvent) => void;
+  /** Called when an entity that was active (poked or grabbed) is released. */
+  emitEnd?: (event: InteractionEvent) => void;
   /** Optional external override; if omitted the tracker's own flag is used. */
   isTrackingLost?: () => boolean;
   /** Called once per entity key lacking a usable id. Defaults to console.warn. */
@@ -135,11 +162,11 @@ export function createInteractionTracker(
   return {
     onPokeQualify: (id, key) => begin('poke', activePoke, id, key),
     onPokeEnd(id) {
-      if (typeof id === 'string') activePoke.delete(id);
+      if (typeof id === 'string' && activePoke.delete(id)) options.emitEnd?.({ entityId: id, type: 'poke' });
     },
     onGrabBegin: (id, key) => begin('grab', activeGrab, id, key),
     onGrabEnd(id) {
-      if (typeof id === 'string') activeGrab.delete(id);
+      if (typeof id === 'string' && activeGrab.delete(id)) options.emitEnd?.({ entityId: id, type: 'grab' });
     },
     onTrackingChange(next: boolean): void {
       if (next === lost) return;
@@ -204,15 +231,54 @@ function resolveId(entity: EntityLike): string | undefined {
 
 const keyOf = (e: EntityLike) => `${e.index}:${e.generation}`;
 
+// ---------------------------------------------------------------------------
+// Grab-release safety (pure decision logic)
+// ---------------------------------------------------------------------------
+
+/** Seconds a grab may outlive its pinch before it is force-released. */
+export const GRAB_RELEASE_GRACE_S = 0.2;
+
+export interface HolderInputState {
+  /** The holding hand is the primary input source as a hand (pinch = select). */
+  handPrimary: boolean;
+  /** The holding hand is the primary input source as a controller (squeeze button). */
+  controllerPrimary: boolean;
+  /** The hand's pinch (select) is currently active. */
+  selectActive: boolean;
+}
+
+/** True while the input that started a hand grab no longer supports it. */
+export function isGrabOrphaned(s: HolderInputState): boolean {
+  if (s.controllerPrimary) return false; // controller squeeze is not tracked here
+  return !(s.handPrimary && s.selectActive);
+}
+
+/**
+ * Root cause (IWSDK 1.1.0): the grab handle captures the first pointer that presses the object
+ * and ignores later ones (HandleStore.capturePointer, multitouch false). The touch pointer
+ * auto-presses any PokeInteractable within 2 cm of the fingertip, which is exactly where a
+ * pinch happens. The handle then follows the finger, the touch pointer never leaves the
+ * surface, and the pinch release goes to the grab pointer, which holds nothing.
+ */
+type PointerDownListener = (event: { pointerType?: string }) => void;
+type PointerTarget = {
+  addEventListener(type: 'pointerdown', l: PointerDownListener): void;
+  removeEventListener(type: 'pointerdown', l: PointerDownListener): void;
+};
+
 export class InteractionSystem extends createSystem({
   poked: { required: [Transform, PokeInteractable, Pressed] },
   grabbed: { required: [Transform, OneHandGrabbable, Grabbed] },
+  pokeAndGrab: { required: [Transform, PokeInteractable, OneHandGrabbable] },
 }) {
   handTrackingEnabled = true;
 
-  private tracker = createInteractionTracker({ emit: emitInteraction });
+  private tracker = createInteractionTracker({ emit: emitInteraction, emitEnd: emitInteractionEnd });
   private teardown: Array<() => void> = [];
   private featureChecked = false;
+  private touchGuards = new Map<object, () => void>();
+  /** Seconds each grabbed entity has been without a supporting pinch. */
+  private orphanedFor = new Map<string, number>();
 
   init(): void {
     if (!isHandTrackingFeatureAvailable(this.world.session)) {
@@ -238,6 +304,8 @@ export class InteractionSystem extends createSystem({
       this.queries.grabbed.subscribe('disqualify', (e) => {
         tracker.onGrabEnd(resolveId(e as EntityLike));
       }),
+      this.queries.pokeAndGrab.subscribe('qualify', (e) => this.guardTouchCapture(e)),
+      this.queries.pokeAndGrab.subscribe('disqualify', (e) => this.touchGuards.get(e)?.()),
       this.world.onXRFrame((frame) => {
         // The session usually starts after systems are registered, so the
         // feature check is repeated on the first frame.
@@ -253,6 +321,56 @@ export class InteractionSystem extends createSystem({
     );
   }
 
+  /**
+   * A grabbable that is also pokeable must never be held by the touch pointer. When a touch
+   * pointer presses it, cancel the handle's capture through the public GrabSystem API so the
+   * pinch (grab pointer) can take the grab. The poke itself (Pressed, highlight) is unaffected.
+   */
+  private guardTouchCapture(entity: unknown): void {
+    const e = entity as { object3D?: unknown };
+    const obj = e.object3D as PointerTarget | undefined;
+    if (!obj || this.touchGuards.has(entity as object)) return;
+    const listener: PointerDownListener = (event) => {
+      if (event.pointerType === 'touch') this.world.getSystem(GrabSystem)?.forceRelease(entity as never);
+    };
+    obj.addEventListener('pointerdown', listener);
+    this.touchGuards.set(entity as object, () => {
+      obj.removeEventListener('pointerdown', listener);
+      this.touchGuards.delete(entity as object);
+    });
+  }
+
+  update(delta: number): void {
+    if (!this.handTrackingEnabled) return;
+    const grab = this.world.getSystem(GrabSystem);
+    if (!grab) return;
+    const xr = this.input.xr;
+    const seen = new Set<string>();
+    for (const entity of this.queries.grabbed.entities) {
+      const key = keyOf(entity as EntityLike);
+      seen.add(key);
+      const hand = grab.getHolderHand(entity);
+      if (!hand) {
+        // Held by something other than a hand grab pointer (the touch pointer): release.
+        grab.forceRelease(entity);
+        continue;
+      }
+      const orphaned = isGrabOrphaned({
+        handPrimary: xr.isPrimary('hand', hand),
+        controllerPrimary: xr.isPrimary('controller', hand),
+        selectActive: xr.getSelectState(hand).active,
+      });
+      const t = orphaned ? (this.orphanedFor.get(key) ?? 0) + delta : 0;
+      if (t > GRAB_RELEASE_GRACE_S) {
+        grab.forceRelease(entity);
+        this.orphanedFor.delete(key);
+      } else {
+        this.orphanedFor.set(key, t);
+      }
+    }
+    for (const key of this.orphanedFor.keys()) if (!seen.has(key)) this.orphanedFor.delete(key);
+  }
+
   private disable(): void {
     if (!this.handTrackingEnabled) return;
     this.handTrackingEnabled = false;
@@ -263,6 +381,7 @@ export class InteractionSystem extends createSystem({
   }
 
   destroy(): void {
+    for (const off of [...this.touchGuards.values()]) off();
     for (const off of this.teardown.splice(0)) off();
   }
 }

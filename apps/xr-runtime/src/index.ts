@@ -16,6 +16,16 @@ import { InteractionSystem } from './systems/InteractionSystem';
 import { ChallengeSystem } from './systems/ChallengeSystem';
 import { PerformanceSystem } from './systems/PerformanceSystem';
 import { applyPassthroughSettings, checkImmersiveArSupport, showError } from './xrBootstrap';
+import {
+  createExperienceClient,
+  needsPicker,
+  readSelection,
+  showPackageError,
+  showPicker,
+} from './experience/ExperienceClient';
+import { ExperienceTickSystem } from './experience/ExperienceTickSystem';
+import { startExperience } from './experience/startExperience';
+import { StageMotionSystem } from './stage/StageMotion';
 // Temporary milestone fixture (not book content); see testScene/testScene.ts.
 import {
   prepareTestScene,
@@ -28,13 +38,25 @@ const container = document.getElementById('app') as HTMLElement;
 
 const xrSupported = await checkImmersiveArSupport(navigator);
 
-if (!xrSupported) {
+if (needsPicker(readSelection(window.location.search))) {
+  // Dynamic mode requested without a book or page: let the user choose before any XR session starts.
+  try {
+    showPicker(await createExperienceClient().list());
+  } catch (err) {
+    showPackageError({
+      code: 'NETWORK',
+      message: err instanceof Error ? err.message : 'Could not list story pages.',
+    });
+  }
+} else if (!xrSupported) {
   showError(
     'WonderPages XR requires a Meta Quest 3S. Please open this page in Quest Browser.',
     document,
   );
 } else {
   // --- IWSDK World bootstrap ---
+  const selection = readSelection(window.location.search);
+  const dynamic = selection.bookId !== undefined && selection.pageId !== undefined;
   try {
     const world = await World.create(container, {
       xr: {
@@ -66,15 +88,27 @@ if (!xrSupported) {
     // InteractionSystem (priority 0): poke/grab event detection via qualify subscriptions
     // ChallengeSystem   (priority 1): challenge state machine
     // PerformanceSystem (priority 2): fps monitoring, sub-36fps warning
-    // The scene presenter must exist before ChallengeSystem.init() creates its controller.
-    const presenter = prepareTestScene(world);
-    world.registerSystem(InteractionSystem, { priority: 0 });
-    world.registerSystem(ChallengeSystem, { priority: 1 });
-    world.registerSystem(PerformanceSystem, { priority: 2 });
-    registerTestSceneSystems(world);
+    if (dynamic) {
+      // Generated experience (?book=&page=): the same three systems, plus the stage motion and
+      // per-frame experience hooks. The test scene is not started.
+      world.registerSystem(InteractionSystem, { priority: 0 });
+      world.registerSystem(ChallengeSystem, { priority: 1 });
+      world.registerSystem(PerformanceSystem, { priority: 2 });
+      world.registerSystem(StageMotionSystem, { priority: 3 });
+      world.registerSystem(ExperienceTickSystem, { priority: 4 });
+      // Failures are logged inside, shown as page text outside the headset, and never crash the session.
+      void startExperience(world, selection);
+    } else {
+      // The scene presenter must exist before ChallengeSystem.init() creates its controller.
+      const presenter = prepareTestScene(world);
+      world.registerSystem(InteractionSystem, { priority: 0 });
+      world.registerSystem(ChallengeSystem, { priority: 1 });
+      world.registerSystem(PerformanceSystem, { priority: 2 });
+      registerTestSceneSystems(world);
 
-    // Temporary test scene; failures are logged inside and never crash the session.
-    void startTestScene(world, presenter);
+      // Temporary test scene; failures are logged inside and never crash the session.
+      void startTestScene(world, presenter);
+    }
 
   } catch (err) {
     showError(

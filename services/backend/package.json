@@ -6,11 +6,13 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./serving": "./src/serving/experienceServer.ts"
   },
   "dependencies": {
     "@wonderpages/shared": "*",
     "@wonderpages/generation-engine": "*",
+    "@wonderpages/xr-behaviors": "*",
     "@modelcontextprotocol/sdk": "1.32.2",
     "zod": "4.6.7"
   },
