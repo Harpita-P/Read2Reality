@@ -11,5 +11,3 @@ coverage/
 *.key
 .iwsdk/
 .tsc-out/
-# AI-generated assets (e.g. Meshy GLBs): kept local until redistribution rights are verified
-apps/xr-runtime/public/assets/generated/
