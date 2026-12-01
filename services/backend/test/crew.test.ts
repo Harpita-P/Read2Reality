@@ -152,6 +152,14 @@ describe('conductorSeed', () => {
     const seed = conductorSeed(paths, 'book-x', 'page-1');
     expect(seed).toContain('concurrency_cap=2');
     expect(seed).toMatch(/Round 1 \(analysis\)[\s\S]*Round 2 \(planning\)[\s\S]*Round 3 \(generation\)[\s\S]*Round 4/);
+    // Every requirement gets its own item, skipped results do not end the run, seeds stay untouched.
+    expect(seed).toContain('requirement_queue');
+    expect(seed).toMatch(/exactly one item for every entry/);
+    expect(seed).toContain('sound-designer');
+    expect(seed).toMatch(/skipped[^.]*terminal outcome[^.]*not a reason to stop/);
+    expect(seed).toMatch(/character for character/);
+    expect(seed).toMatch(/retryAllowed/);
+    expect(seed).toMatch(/Never dispatch the planner a third time/);
     expect(seed).toContain('"book-x"');
     expect(seed).not.toContain('Requirements already in this page');
     expect(seed).not.toMatch(/trust/i);
@@ -164,7 +172,7 @@ describe('conductorSeed', () => {
     const seed = conductorSeed(paths, 'farm-book', 'page-1');
     const reqs = requirementsFromPlan('farm-book', farmPlan).generated;
     expect(reqs.length).toBeGreaterThan(0);
-    for (const r of reqs) expect(seed).toContain(r.key);
+    for (const r of reqs) expect(seed).toContain(`${r.key} (${r.inputs.kind} ${r.inputs.kind === 'asset' ? r.inputs.assetId : r.inputs.soundId}) -> ${r.inputs.kind === 'asset' ? 'asset-generator' : 'sound-designer'}`);
     const empty = conductorSeed(bookPaths(dir, 'other-book'), 'other-book', 'page-1');
     // The same template with the plan section removed and ids swapped contains no plan content.
     for (const r of reqs) expect(empty).not.toContain(r.key);
@@ -189,7 +197,7 @@ describe('readWorkerReply', () => {
   it('returns the last assistant reply byte for byte for the right agent and project', () => {
     const reply = '{"a":"line1\\n  two"}\n';
     transcript({ agent: 'storybook-analyst', project: root }, 'first', reply);
-    expect(readWorkerReply(slot, 'storybook-analyst', root, home)).toEqual({ slot, agent: 'storybook-analyst', project: root, reply });
+    expect(readWorkerReply(slot, 'storybook-analyst', root, home)).toEqual({ slot, agent: 'storybook-analyst', project: root, reply, prompt: 'seed' });
     expect(readWorkerReply(`dashboard_${slot}`, 'storybook-analyst', root, home).slot).toBe(slot);
   });
 

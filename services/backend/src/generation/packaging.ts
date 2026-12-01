@@ -40,6 +40,10 @@ export function buildPackage(
   const sounds: SoundManifest = {};
   const requirements: RequirementReport[] = [];
   const warnings = [...(run.warnings ?? [])];
+  // Served from the cache = already succeeded before this run began (a file generated during the run
+  // updates its entry after startedAt).
+  const startedMs = Date.parse(run.startedAt);
+  const reusedFromCache = (e: (typeof l.entries)[string] | undefined): boolean => e?.status === 'succeeded' && Date.parse(e.updatedAt) < startedMs;
   let meshyCredits = 0;
   let soundCount = 0;
 
@@ -59,7 +63,7 @@ export function buildPackage(
     } else {
       warnings.push(`Asset ${a.assetId} is missing (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}).`);
     }
-    requirements.push({ key, kind: 'asset', id: a.assetId, status: e?.status ?? 'pending', reused: false, ...(e?.lastError ? { error: e.lastError } : {}) });
+    requirements.push({ key, kind: 'asset', id: a.assetId, status: e?.status ?? 'pending', reused: reusedFromCache(e), ...(e?.lastError ? { error: e.lastError } : {}) });
   }
   for (const s of plan.soundRequirements) {
     const key = reqs.keyById[s.soundId]!;
@@ -71,7 +75,7 @@ export function buildPackage(
     } else {
       warnings.push(`Sound ${s.soundId} is missing (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}).`);
     }
-    requirements.push({ key, kind: 'sound', id: s.soundId, status: e?.status ?? 'pending', reused: false, ...(e?.lastError ? { error: e.lastError } : {}) });
+    requirements.push({ key, kind: 'sound', id: s.soundId, status: e?.status ?? 'pending', reused: reusedFromCache(e), ...(e?.lastError ? { error: e.lastError } : {}) });
   }
   for (const r of reqs.generated) {
     const e = l.entries[r.key];

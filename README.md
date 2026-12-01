@@ -57,7 +57,7 @@ The backend module `services/backend/src/generation/` turns one page's story tex
 | `sound-designer` | Runs one ElevenLabs sound step for one requirement | user-level Crew spec, from `services/backend/crew-agents/` |
 | `wonderpages-conductor` | Crew conductor that dispatches the four agents in rounds (at most 2 at once) | user-level Crew spec, installed `kirocrew-conductor` plus an overlay |
 
-Crew ignores `permissions`, MCP and Powers on workspace agents, so the scoped agents are installed per machine into the user agents folder by `install-agents`. Agents never call paid provider tools and never write files. They call step tools of a local stdio MCP server, `wonderpages-generation`, and the TypeScript step does the paid call.
+Crew ignores `permissions`, MCP and Powers on workspace agents, so the scoped agents are installed per machine into the user agents folder by `install-agents`. Agents never call paid provider tools and never write files. The conductor uses `page_overview`, `analysis_seed`, `submit_analysis`, `planning_seed`, `submit_plan`, `requirement_queue` and `package_page`: the seed tools return the exact text to dispatch (the submit tools reject any difference), `requirement_queue` lists every requirement to dispatch, and a second planner rejection stops with `PLAN_ATTEMPTS_EXHAUSTED`. Workers call step tools of a local stdio MCP server, `wonderpages-generation`, and the TypeScript step does the paid call.
 
 ### Modes
 
@@ -90,14 +90,12 @@ npm run generation -- reconcile --book my-book --key <key> --adopt-preview <id> 
 Live validation results, credit use and defects are in `docs/hackathon/spec4-live-validation.md`.
 
 ### Limitations
-
-- No Crew `asset-generator` or `sound-designer` worker has completed a paid generation. Paid steps were verified in Direct_Mode only, and the `sound-designer` was never dispatched under Crew.
-- In one Crew run with approvals off, the conductor closed the first 2 blocked items and did not dispatch the other 4.
-- The conductor altered one planning-seed field in one run. `submit_plan` validation is the authority.
-- Planner output is not deterministic: one live planner reply failed schema validation, another passed.
-- `report.json` marks `reused: false` for requirements served from cache in a Crew run.
-- The Meshy MCP client fixes (a "Still Running" result maps to `IN_PROGRESS`; no `response_format` on download) have no unit test.
-- The fake-agent path through `analyzeStory` and `planScene` is not exercised in the backend tests.
+- No Crew `asset-generator` or `sound-designer` worker has completed a paid generation. Paid steps were verified in Direct_Mode only; under Crew only reuse and skipped outcomes were seen (live runs E, F, F2).
+- The planner retry, seed-mismatch rejection and the Meshy client fixes (a "Still Running" result maps to `IN_PROGRESS`; no `response_format` on download) are verified by unit tests only.
+- The `package_page` refusal backstop was not exercised live.
+- Planner output is not deterministic; the conductor allows one re-dispatch, then `PLAN_ATTEMPTS_EXHAUSTED`.
+- Operational: `kirocrew` reuses MCP server processes between runs. Stop stale `generation.mjs mcp` processes after changing generation code.
+- Resolved in the cleanup: the conductor stopping after 2 items, seed rewriting, `reused: false` in Crew reports, untested Meshy fixes and the `sound-designer` never being dispatched.
 
 ## Meshy MCP integration (Kiro)
 

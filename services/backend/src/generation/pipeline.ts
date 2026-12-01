@@ -8,7 +8,7 @@ import { createContext } from './context';
 import { conductorSeed, crewOutcome, type CrewOutcome, runConductor } from './crew';
 import { generateDirect, type DirectOptions, type DirectResult } from './direct';
 import { buildPackage, type PackageResult } from './packaging';
-import { pageFiles, recordStory } from './page';
+import { pageFiles, recordStory, writeRunMarker } from './page';
 import { bookPaths, GenerationError } from './paths';
 import { readRunConfig } from './runConfig';
 export interface CrewModeOptions {
@@ -46,6 +46,7 @@ export async function generateExperience(o: GenerateExperienceOptions): Promise<
   mkdirSync(paths.book, { recursive: true });
   const seedFile = join(paths.book, `seed-${o.pageId}.txt`);
   writeFileSync(seedFile, conductorSeed(paths, o.bookId, o.pageId));
+  writeRunMarker(paths, o.pageId, startedAt); // the conductor's tools count only results newer than this
   const run = await runConductor(
     { root: paths.root, seedFile, timeoutSeconds: c.timeoutSeconds ?? 1800, idleGraceSeconds: c.idleGraceSeconds ?? 60, kiroBudget, ...(c.executable ? { executable: c.executable } : {}) },
     c.runner,

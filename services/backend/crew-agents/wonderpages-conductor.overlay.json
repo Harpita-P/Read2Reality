@@ -8,6 +8,7 @@
     "@wonderpages-generation/submit_analysis",
     "@wonderpages-generation/planning_seed",
     "@wonderpages-generation/submit_plan",
+    "@wonderpages-generation/requirement_queue",
     "@wonderpages-generation/package_page",
     "@wonderpages-generation/requirement_status"
   ],
@@ -25,6 +26,7 @@
           "wonderpages-generation/submit_analysis",
           "wonderpages-generation/planning_seed",
           "wonderpages-generation/submit_plan",
+          "wonderpages-generation/requirement_queue",
           "wonderpages-generation/package_page",
           "wonderpages-generation/requirement_status"
         ],

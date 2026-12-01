@@ -4,10 +4,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
 import { createContext } from './context';
-import { readWorkerReply } from './crewSessions';
+import { PlanAttempts } from './attempts';
+import { assertQueueComplete, requirementQueue } from './completion';
 import { Ledger } from './ledger';
 import { buildPackage } from './packaging';
-import { acceptAnalysisReply, acceptPlanReply, analysisSeed, pageFiles, planningSeed, requirementSummaries } from './page';
+import { pageFiles, readRunStartMs, requirementSummaries } from './page';
+import { analysisDispatchSeed, planningDispatchSeed, submitAnalysis, submitPlan } from './submit';
 import { bookPaths, GenerationError } from './paths';
 import { runAssetStep, runSoundStep } from './steps';
 import { existsSync } from 'node:fs';
@@ -23,6 +25,15 @@ const ids = { bookId: z.string().describe('Book id (kebab-case).'), pageId: z.st
 
 export async function startMcpServer(root: string, role: Role): Promise<void> {
   const server = new McpServer({ name: 'wonderpages-generation', version: '0.1.0' });
+  // Crew reuses this process across runs, so the run start comes from the marker the CLI writes
+  // before each run (process start only as a fallback for manual use).
+  const processStartedMs = Date.now();
+  const planAttempts = new PlanAttempts();
+  const runStart = (paths: ReturnType<typeof bookPaths>, pageId: string): number => {
+    const t = readRunStartMs(paths, pageId, processStartedMs);
+    planAttempts.useRun(t);
+    return t;
+  };
   const ledgerFor = (bookId: string) => {
     const p = bookPaths(root, bookId);
     return { paths: p, ledger: new Ledger(p.ledger, p.lock, bookId) };
@@ -39,10 +50,10 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
         return fail(e);
       }
     });
-    server.registerTool('analysis_seed', { description: 'The exact input to send to the storybook-analyst worker for this page.', inputSchema: ids }, async ({ bookId, pageId }) => {
+    server.registerTool('analysis_seed', { description: 'The exact seed to dispatch to the storybook-analyst worker, budget line included. Pass it unchanged: submit_analysis rejects any other input.', inputSchema: ids }, async ({ bookId, pageId }) => {
       try {
         const { paths } = ledgerFor(bookId);
-        return text({ ok: true, seed: analysisSeed(paths, pageId), acceptancePath: pageFiles(paths, pageId).analysis });
+        return text({ ok: true, seed: analysisDispatchSeed(paths, pageId), acceptancePath: pageFiles(paths, pageId).analysis });
       } catch (e) {
         return fail(e);
       }
@@ -50,17 +61,17 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
     server.registerTool('submit_analysis', { description: "Validate the storybook-analyst worker's reply (read from its Crew session) and record the analysis.", inputSchema: { ...ids, workerSession: z.string().describe('The worker session slot, e.g. chat-12-1796105312.') } }, async ({ bookId, pageId, workerSession }) => {
       try {
         const { paths } = ledgerFor(bookId);
-        const w = readWorkerReply(workerSession, 'storybook-analyst', paths.root);
-        const a = acceptAnalysisReply(paths, pageId, w.reply);
-        return text({ ok: true, sentences: a.sentences.length, entities: a.entities.map((e) => e.slug), vocabulary: a.vocabulary.length, analysisPath: pageFiles(paths, pageId).analysis });
+        const { analysis: a, seedSha256 } = submitAnalysis(paths, pageId, workerSession);
+        return text({ ok: true, seedSha256, sentences: a.sentences.length, entities: a.entities.map((e) => e.slug), vocabulary: a.vocabulary.length, analysisPath: pageFiles(paths, pageId).analysis });
       } catch (e) {
         return fail(e);
       }
     });
-    server.registerTool('planning_seed', { description: 'The exact input to send to the scene-architect worker for this page.', inputSchema: ids }, async ({ bookId, pageId }) => {
+    server.registerTool('planning_seed', { description: 'The exact seed to dispatch to the scene-architect worker, budget line included (after a rejection it carries the validation issues). Pass it unchanged: submit_plan rejects any other input. Fails with PLAN_ATTEMPTS_EXHAUSTED when no further attempt is allowed.', inputSchema: ids }, async ({ bookId, pageId }) => {
       try {
         const { paths } = ledgerFor(bookId);
-        return text({ ok: true, seed: planningSeed(paths, pageId), acceptancePath: pageFiles(paths, pageId).plan });
+        runStart(paths, pageId);
+        return text({ ok: true, seed: planningDispatchSeed(paths, pageId, planAttempts), attempt: planAttempts.rejections(pageId) + 1, acceptancePath: pageFiles(paths, pageId).plan });
       } catch (e) {
         return fail(e);
       }
@@ -68,17 +79,32 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
     server.registerTool('submit_plan', { description: "Validate and compile the scene-architect worker's reply, record the plan, and return the generation requirements.", inputSchema: { ...ids, workerSession: z.string() } }, async ({ bookId, pageId, workerSession }) => {
       try {
         const { paths, ledger } = ledgerFor(bookId);
-        const w = readWorkerReply(workerSession, 'scene-architect', paths.root);
-        const plan = acceptPlanReply(paths, pageId, w.reply, ledger);
-        return text({ ok: true, sentences: plan.sentences.length, activities: plan.sentences.flatMap((s) => s.activities.map((a) => a.category)), requirements: requirementSummaries(paths, pageId, ledger) });
+        runStart(paths, pageId);
+        const { plan, seedSha256, attempt } = submitPlan(paths, pageId, ledger, workerSession, planAttempts);
+        return text({ ok: true, seedSha256, attempt, sentences: plan.sentences.length, activities: plan.sentences.flatMap((s) => s.activities.map((a) => a.category)), requirements: requirementSummaries(paths, pageId, ledger) });
       } catch (e) {
         return fail(e);
       }
     });
-    server.registerTool('package_page', { description: 'Assemble the experience package from the ledger and report what is complete or missing.', inputSchema: ids }, async ({ bookId, pageId }) => {
+    server.registerTool(
+      'requirement_queue',
+      { description: 'Every generation requirement of the page plan with its agent (asset-generator or sound-designer), work item title, resultPath and whether it has a terminal result from this run (succeeded, reused, skipped, failed or ambiguous). Dispatch one item for each entry with terminal false.', inputSchema: ids },
+      async ({ bookId, pageId }) => {
+        try {
+          const { paths, ledger } = ledgerFor(bookId);
+          const q = requirementQueue(paths, pageId, ledger, runStart(paths, pageId));
+          return text({ ok: true, total: q.items.length, pendingCount: q.pending.length, complete: q.complete, requirements: q.items });
+        } catch (e) {
+          return fail(e);
+        }
+      },
+    );
+    server.registerTool('package_page', { description: 'Assemble the experience package from the ledger. Refused with REQUIREMENTS_PENDING until every requirement has a terminal result from this run.', inputSchema: ids }, async ({ bookId, pageId }) => {
       try {
         const { paths, ledger } = ledgerFor(bookId);
-        const r = buildPackage(paths, pageId, ledger, { mode: 'crew', startedAt: new Date().toISOString() });
+        const since = runStart(paths, pageId);
+        assertQueueComplete(requirementQueue(paths, pageId, ledger, since));
+        const r = buildPackage(paths, pageId, ledger, { mode: 'crew', startedAt: new Date(since).toISOString() });
         return text({ ok: true, complete: r.complete, dir: r.dir, warnings: r.pkg.report.warnings, sceneGraphWarnings: r.sceneGraphWarnings, requirements: r.pkg.report.requirements });
       } catch (e) {
         return fail(e);

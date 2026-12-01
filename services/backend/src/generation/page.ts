@@ -32,6 +32,26 @@ export const pageFiles = (paths: Paths, pageId: string) => {
   return { dir, story: join(dir, 'story.txt'), analysis: join(dir, 'analysis.json'), intent: join(dir, 'intent.json'), plan: join(dir, 'plan.json') };
 };
 
+/**
+ * The start of the current Crew run for a page. Crew keeps an MCP server process alive across runs,
+ * so the process start time is not the run start; the CLI writes this marker before launching Crew.
+ */
+export const runMarkerFile = (paths: Paths, pageId: string): string => join(paths.book, `run-${pageId}.json`);
+
+export function writeRunMarker(paths: Paths, pageId: string, startedAt: string): void {
+  write(runMarkerFile(paths, pageId), { pageId, startedAt });
+}
+
+/** Run start in ms: the marker when present and valid, else `fallbackMs`. */
+export function readRunStartMs(paths: Paths, pageId: string, fallbackMs: number): number {
+  try {
+    const t = Date.parse((JSON.parse(readFileSync(runMarkerFile(paths, pageId), 'utf8')) as { startedAt?: string }).startedAt ?? '');
+    return Number.isFinite(t) ? t : fallbackMs;
+  } catch {
+    return fallbackMs;
+  }
+}
+
 export function recordStory(paths: Paths, pageId: string, text: string): void {
   if (text.trim().length === 0) throw new GenerationError('EMPTY_STORY', 'The story text is empty.');
   write(pageFiles(paths, pageId).story, text);

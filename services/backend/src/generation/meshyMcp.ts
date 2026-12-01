@@ -21,10 +21,20 @@ function errorText(r: ToolResult): string {
   return ((r.content ?? []).find((c) => c.type === 'text')?.text ?? 'Meshy tool error').slice(0, 300);
 }
 
+/** The part of the MCP client this module uses (tests pass a fake). */
+export interface MeshyToolClient {
+  callTool(params: { name: string; arguments: Record<string, unknown> }, resultSchema?: undefined, options?: { timeout?: number }): Promise<unknown>;
+  close(): Promise<void>;
+}
+
 export async function connectMeshy(root: string): Promise<MeshyProvider> {
   const transport = new StdioClientTransport({ command: process.execPath, args: [join(root, 'scripts/mcp/meshy-mcp.mjs')], stderr: 'ignore' });
   const client = new Client({ name: 'wonderpages-generation', version: '0.1.0' });
   await client.connect(transport);
+  return meshyFromClient(client as unknown as MeshyToolClient);
+}
+
+export function meshyFromClient(client: MeshyToolClient): MeshyProvider {
   // Paid submissions must not be resent by a client-side retry, so they run with one long timeout.
   const call = async (name: string, args: Record<string, unknown>, paid: boolean): Promise<Record<string, unknown>> => {
     let r: ToolResult;

@@ -133,6 +133,10 @@ Crew does the orchestration; TypeScript does every paid or safety-critical step.
 - **No blind retry:** `ambiguous` entries are never retried automatically. They are resolved by a separate, explicit step: for Meshy, look up recent tasks (free `meshy_list_tasks` or REST) and adopt a matching one; for ElevenLabs, which is synchronous, a person decides. Only `failed` entries (a definite provider error, or an artifact that failed validation) are retried, within `maxAttemptsPerRequirement`.
 - **Cache reuse:** keys are the book id plus a hash of the generation inputs, so the Crew validation of the farm page reuses the Direct_Mode assets and sound and pays only Kiro credits.
 
+## Integration Cleanup Findings (Task 9/10)
+- Resolved (live runs E and F2): the conductor processes every requirement via `requirement_queue`; `analysis_seed` / `planning_seed` return exact seeds and `submit_analysis` / `submit_plan` reject any difference; `reused: true` is reported for cached requirements; the `sound-designer` is dispatched under Crew; Meshy client fixes have unit tests. A planner rejection allows one re-dispatch, then `PLAN_ATTEMPTS_EXHAUSTED`.
+- Still unresolved: the planner retry, seed-mismatch rejection and Meshy fixes are unit-tested only; no paid generation under a Crew worker; the `package_page` refusal backstop was not exercised live; operationally, stop stale `generation.mjs mcp` processes after code changes.
+
 ## Experiment Results (2026-11-30, approved)
 
 Each experiment ran once, with one approved corrected retry for E2 and E3. None used `--approval-mode trust`. No Meshy or ElevenLabs paid calls were made, no credentials appeared in any transcript (checked for the Meshy key prefix), and `agent.crew_mode_agent` and `agent.approval_mode` were never changed (`kirocrew-conductor`, `auto`). Probe agent specs were created only in `~/.kiro/agents/` and deleted afterwards.

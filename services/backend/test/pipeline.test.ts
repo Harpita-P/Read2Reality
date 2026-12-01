@@ -86,6 +86,7 @@ describe('generateExperience in Direct_Mode', () => {
     expect(Object.keys(written.assets).sort()).toEqual(farmPlan.assetRequirements.map((a) => a.assetId).sort());
     expect(written.report).toMatchObject({ mode: 'direct', meshyCredits: 150, sounds: 1 });
     expect(written.report.requirements.every((q) => q.status === 'succeeded')).toBe(true);
+    expect(written.report.requirements.every((q) => q.reused === false)).toBe(true); // generated in this run
     for (const s of written.plan.sentences) expect(toSceneGraph(written.plan, s.sentenceId, written.assets).warnings).toEqual([]);
   });
 
@@ -103,8 +104,12 @@ describe('generateExperience in Direct_Mode', () => {
   it('reuses the cache on a second run with zero provider calls', async () => {
     const first = context(true);
     await generateExperience({ mode: 'direct', root: dir, bookId: BOOK, pageId: PAGE, plan: farmPlan, context: first.ctx });
+    await new Promise((ok) => setTimeout(ok, 10));
     const second = context(true);
     const r = await generateExperience({ mode: 'direct', root: dir, bookId: BOOK, pageId: PAGE, plan: farmPlan, context: second.ctx });
+    const report = readPkg(r.package!.dir).report;
+    expect(report.requirements).toHaveLength(6);
+    expect(report.requirements.every((q) => q.status === 'succeeded' && q.reused === true)).toBe(true);
     expect(second.calls).toEqual({ preview: 0, refine: 0, sound: 0 });
     expect(r.steps!.every((s) => s.reused)).toBe(true);
     expect(r.package!.complete).toBe(true);
@@ -119,7 +124,7 @@ describe('generateExperience in Direct_Mode', () => {
     expect(pkg.complete).toBe(false);
     const report = readPkg(pkg.dir).report;
     expect(report.warnings.some((w) => w.includes('is missing'))).toBe(true);
-    expect(report.requirements.every((q) => q.status === 'skipped' && q.error?.code === 'APPROVAL_REQUIRED')).toBe(true);
+    expect(report.requirements.every((q) => q.status === 'skipped' && q.error?.code === 'APPROVAL_REQUIRED' && q.reused === false)).toBe(true);
     expect(report.meshyCredits).toBe(0);
   });
 });
@@ -130,6 +135,7 @@ describe('generateExperience in Crew_Mode', () => {
     const done = context(true);
     await generateExperience({ mode: 'direct', root: dir, bookId: BOOK, pageId: PAGE, plan: farmPlan, context: done.ctx });
     rmSync(bookPaths(dir, BOOK).experience(PAGE), { recursive: true, force: true });
+    await new Promise((ok) => setTimeout(ok, 10));
 
     const runner = new FakeProcessRunner();
     const p = generateExperience({ mode: 'crew', root: dir, bookId: BOOK, pageId: PAGE, crew: { runner, kiroBudget: 5, timeoutSeconds: 60, idleGraceSeconds: 1 } });
@@ -138,11 +144,15 @@ describe('generateExperience in Crew_Mode', () => {
     runner.last.emitExit(0);
     const r = await p;
 
+    const marker = JSON.parse(readFileSync(join(bookPaths(dir, BOOK).book, `run-${PAGE}.json`), 'utf8')) as { startedAt: string };
+    expect(Date.parse(marker.startedAt)).toBe(Date.parse(readPkg(r.package!.dir).report.startedAt));
     expect(r.crew).toMatchObject({ ok: true, code: 'DONE', exitCode: 0 });
     expect(r.package!.complete).toBe(true);
     const report = readPkg(r.package!.dir).report;
     expect(report).toMatchObject({ mode: 'crew', kiroCredits: 2.5, crew: { status: 'DONE', exitCode: 0, runId: 'chat-1-1' } });
     expect(report.requirements.every((q) => q.status === 'succeeded')).toBe(true);
+    // Everything was generated before this Crew run began, so it is reported as served from the cache.
+    expect(report.requirements.every((q) => q.reused === true)).toBe(true);
   });
 
   it('reports a failed conductor run without a plan and does not write a package', async () => {
