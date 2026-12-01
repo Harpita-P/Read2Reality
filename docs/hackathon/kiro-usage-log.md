@@ -58,4 +58,5 @@ This log records meaningful uses of Kiro features during the development of Wond
 
 | Date | Feature | What was accomplished |
 |---|---|---|
-| _(pending)_ | Meshy 3D asset generation | — |
+| 2026-11-30 | Native workspace MCP server (Meshy) | Configured the official Meshy MCP server (`@meshy-ai/meshy-mcp-server` v0.6.13, pinned as a root devDependency) through Kiro's native workspace MCP config, `.kiro/settings/mcp.json`, and removed the old Context7 server from the user config. A small launcher, `scripts/mcp/meshy-mcp.mjs`, reads only `MESHY_API_KEY` from the gitignored `.env`, never prints it, keeps stdout clean for JSON-RPC and runs the server in stdio mode in a gitignored `.meshy/` folder. A credit-free stdio handshake discovered 28 tools. `autoApprove` is empty, so every Meshy tool call needs approval. The `storybook-analyst` agent stays isolated from MCP (`tools: []`, `includeMcpJson: false`, MCP deny rule). |
+| 2026-11-30 | Native MCP tool invocation | Called `meshy_check_balance` through Kiro's native MCP integration. It returned 1,070 credits (monthly), confirming authentication and end-to-end communication. The call is free, so no Meshy credits were consumed. The new server adds two `npm audit` findings (`@meshy-ai/meshy-mcp-server` via `zod`, high severity, no fix available), documented in the README. |

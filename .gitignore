@@ -11,3 +11,5 @@ coverage/
 *.key
 .iwsdk/
 .tsc-out/
+# Meshy MCP server working directory (downloads in .meshy/meshy_output/)
+.meshy/

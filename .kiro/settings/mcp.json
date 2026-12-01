@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "meshy": {
+      "command": "node",
+      "args": ["scripts/mcp/meshy-mcp.mjs"],
+      "disabled": false,
+      "autoApprove": []
+    }
+  }
+}
