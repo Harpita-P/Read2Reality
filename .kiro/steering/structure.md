@@ -31,11 +31,11 @@ wonderpages-xr/
 
 **`packages/shared`** — TypeScript types for the scene graph, vocabulary entries, session state, and API contracts. No runtime dependencies. Imported by all other packages.
 
-**`packages/generation-engine`** — Stateless pipeline: story text → deterministic segmentation → `analyzeStory` (`storybook-analyst` agent) → `planScene` (`scene-architect` agent: validated intent → deterministic compiler → per-sentence scene configurations, activities, asset and sound requirements) → `toSceneGraph`. OCR and asset/sound generation (Meshy, ElevenLabs) are later, separate steps.
+**`packages/generation-engine`** — Stateless pipeline: story text → deterministic segmentation → `analyzeStory` (`storybook-analyst` agent) → `planScene` (`scene-architect` agent: validated intent → deterministic compiler → per-sentence scene configurations, activities, asset and sound requirements) → `toSceneGraph`. OCR is a later step. Asset and sound generation (Meshy, ElevenLabs) live in `services/backend/src/generation/` and are driven by `npm run generation`; working state goes to the gitignored `.generation/` and `experiences/` folders.
 
 **`packages/xr-behaviors`** — Discrete, pure, testable runtime helpers, currently `matchesSpokenAnswer` for See & Speak (word identification, rejects negated answers such as "that's not a cat"). Each helper is validated with Vitest + fast-check before the runtime consumes it.
 
-**`services/backend`** — Node.js Express (or Hono) service. Owns asset caching (keyed on book + entity hash, shared across sentences and pages), session persistence, Supabase writes, and Meshy MCP proxy.
+**`services/backend`** — Currently the generation module (`src/generation/`), crew agent templates (`crew-agents/`) and the `npm run generation` CLI. Planned: Node.js Express (or Hono) service. Owns asset caching (keyed on book + entity hash, shared across sentences and pages), session persistence, Supabase writes, and Meshy MCP proxy.
 
 **`.kiro/agents/`** — Custom CLI V3 agent definitions. All Kiro agent artifacts live here under official Kiro config paths.
 

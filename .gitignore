@@ -13,3 +13,7 @@ coverage/
 .tsc-out/
 # Meshy MCP server working directory (downloads in .meshy/meshy_output/)
 .meshy/
+# Generation ledger, cache and built tools (local only)
+.generation/
+# Generated experience packages (not committed until redistribution rights are checked)
+experiences/

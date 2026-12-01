@@ -9,6 +9,7 @@ This is a TypeScript npm-workspaces monorepo:
 | `apps/xr-runtime` | IWSDK (WebXR) mixed reality runtime for Quest 3S |
 | `packages/shared` | Shared TypeScript types, no runtime dependencies |
 | `packages/generation-engine` | Story segmentation and analysis (`analyzeStory`), and the Scene & Interaction Planner (`planScene`), both through Kiro CLI custom agents |
+| `services/backend` | Multimodal generation module (ledger, Meshy and ElevenLabs steps, Crew adapter, packaging) and the `npm run generation` CLI |
 | `packages/xr-behaviors` | Pure runtime helpers, such as spoken-answer matching for See & Speak |
 | `.kiro/` | Kiro steering, specs, custom agents and workspace MCP config |
 | `docs/hackathon/kiro-usage-log.md` | Record of Kiro feature usage |
@@ -41,6 +42,62 @@ The plan supports four activities:
 Activities are chosen across the whole page. The target is one See & Speak, one spatial comprehension question (for example "Where do the hens sleep?"), one hear-and-find sound, and three spellings, when the page supports them. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
 
 The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) use all four activities. The kitten story reuses the orange kitten GLB. Runtime handlers for these activities, speech recognition, and asset and sound generation are not built yet.
+
+## Multimodal generation (Spec 4)
+
+The backend module `services/backend/src/generation/` turns one page's story text into an experience package: validated GLB assets (Meshy), validated sound files (ElevenLabs), an asset manifest, a sound manifest, the scene plan and a run report. Contracts live in `packages/shared/src/generation.ts`. Output goes to the gitignored `experiences/` folder and all working state (ledger, cache, built tools, run settings) to the gitignored `.generation/` folder. Neither is committed.
+
+### Agents
+
+| Agent | Role | Where it lives |
+|---|---|---|
+| `storybook-analyst` | Story text to structured analysis | `.kiro/agents/` (no tools) |
+| `scene-architect` | Analysis to scene and activity intent | `.kiro/agents/` (no tools) |
+| `asset-generator` | Runs one Meshy asset step for one requirement | user-level Crew spec, from `services/backend/crew-agents/` |
+| `sound-designer` | Runs one ElevenLabs sound step for one requirement | user-level Crew spec, from `services/backend/crew-agents/` |
+| `wonderpages-conductor` | Crew conductor that dispatches the four agents in rounds (at most 2 at once) | user-level Crew spec, installed `kirocrew-conductor` plus an overlay |
+
+Crew ignores `permissions`, MCP and Powers on workspace agents, so the scoped agents are installed per machine into the user agents folder by `install-agents`. Agents never call paid provider tools and never write files. They call step tools of a local stdio MCP server, `wonderpages-generation`, and the TypeScript step does the paid call.
+
+### Modes
+
+- **Direct_Mode** (`direct`): TypeScript runs analysis, planning and the generation steps itself, calling the agents through `kiro-cli`. No Crew.
+- **Crew_Mode** (`crew`): the conductor coordinates the same steps as work items. Both modes share the ledger, validators and packaging, so they produce the same package. Crew_Mode against a fully cached page makes no provider calls.
+
+### Budget, approvals and duplicate prevention
+
+Paid work is controlled by `.generation/<bookId>/run.json`, which only a person edits (through `budget` and `approve`). Defaults: Meshy credits 0, sounds 0, approvals off, 2 attempts per requirement, concurrency 2. Without approval a paid step returns `APPROVAL_REQUIRED` and makes no provider call.
+
+The TypeScript Generation_Ledger is the source of truth, not Crew's work ledger. Before a paid call the step takes a file lock, reserves budget, and writes `submitting`. The provider task id is recorded as soon as it is returned. A request whose outcome is unknown becomes `ambiguous` and is never retried automatically; resolve it with `reconcile`. Finished requirements are cached by book and entity hash and reused across sentences, pages and runs.
+
+### Secrets
+
+`MESHY_API_KEY` and `ELEVENLABS_API_KEY` are read only from the environment or the gitignored root `.env`, inside TypeScript steps and the Meshy launcher. They never appear in prompts, transcripts, ledger, reports or committed files. Do not put them in agent specs.
+
+### Running it
+
+```bash
+npm run generation -- install-agents                                  # write the user-level agent specs
+npm run generation -- story --book my-book --page page-1 --file story.txt
+npm run generation -- budget --book my-book --meshy-credits 160 --sounds 1 --kiro-credits 15
+npm run generation -- approve --book my-book --meshy --elevenlabs     # add --revoke to withdraw
+npm run generation -- direct --book my-book --page page-1             # Direct_Mode
+npm run generation -- crew --book my-book --page page-1 --kiro-budget 15   # Crew_Mode
+npm run generation -- status --book my-book --page page-1
+npm run generation -- reconcile --book my-book --key <key> --adopt-preview <id> | --adopt-refine <id> | --mark-failed
+```
+
+Live validation results, credit use and defects are in `docs/hackathon/spec4-live-validation.md`.
+
+### Limitations
+
+- No Crew `asset-generator` or `sound-designer` worker has completed a paid generation. Paid steps were verified in Direct_Mode only, and the `sound-designer` was never dispatched under Crew.
+- In one Crew run with approvals off, the conductor closed the first 2 blocked items and did not dispatch the other 4.
+- The conductor altered one planning-seed field in one run. `submit_plan` validation is the authority.
+- Planner output is not deterministic: one live planner reply failed schema validation, another passed.
+- `report.json` marks `reused: false` for requirements served from cache in a Crew run.
+- The Meshy MCP client fixes (a "Still Running" result maps to `IN_PROGRESS`; no `response_format` on download) have no unit test.
+- The fake-agent path through `analyzeStory` and `planScene` is not exercised in the backend tests.
 
 ## Meshy MCP integration (Kiro)
 

@@ -1,0 +1,169 @@
+// Command-line entry for generation, bundled to .generation/bin/generation.mjs (see
+// scripts/generation/build.mjs). The `mcp` subcommand is the stdio MCP server that Crew agents
+// launch; every other subcommand is run by a person. stdout carries JSON (or MCP frames).
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createContext } from './context';
+import { generationBin, installAgents } from './crew';
+import { generateExperience } from './pipeline';
+import { startMcpServer, type Role } from './mcpServer';
+import { pageFiles, recordStory, requirementSummaries } from './page';
+import { assertId, bookPaths, GenerationError } from './paths';
+import { readRunConfig, writeRunConfig } from './runConfig';
+import { reconcile } from './steps';
+import { totals } from './ledger';
+import { existsSync } from 'node:fs';
+
+type Flags = Record<string, string | true>;
+
+export function parseArgs(argv: string[]): { command: string | undefined; flags: Flags } {
+  const [command, ...rest] = argv;
+  const flags: Flags = {};
+  for (let i = 0; i < rest.length; i++) {
+    const a = rest[i]!;
+    if (!a.startsWith('--')) throw new GenerationError('USAGE', `Unexpected argument "${a}".`);
+    const name = a.slice(2);
+    const next = rest[i + 1];
+    if (next === undefined || next.startsWith('--')) flags[name] = true;
+    else {
+      flags[name] = next;
+      i++;
+    }
+  }
+  return { command, flags };
+}
+
+const str = (f: Flags, name: string): string => {
+  const v = f[name];
+  if (typeof v !== 'string') throw new GenerationError('USAGE', `Missing --${name} <value>.`);
+  return v;
+};
+const num = (f: Flags, name: string): number | undefined => {
+  const v = f[name];
+  if (v === undefined) return undefined;
+  const n = typeof v === 'string' ? Number(v) : NaN;
+  if (!Number.isFinite(n) || n < 0) throw new GenerationError('USAGE', `--${name} must be a non-negative number.`);
+  return n;
+};
+const out = (data: unknown) => process.stdout.write(JSON.stringify(data, null, 2) + '\n');
+
+const USAGE = `usage: generation <command> [flags]
+  mcp --root <dir> --role <conductor|asset|sound>   stdio MCP server (launched by Crew agents)
+  install-agents [--dir <agents dir>]               write the user-level agent specs
+  story --book <id> --page <id> --file <path>       record the page's story text
+  budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N]
+  approve --book <id> [--meshy] [--elevenlabs] [--revoke]
+  direct --book <id> --page <id>                    run the pipeline in Direct_Mode
+  crew --book <id> --page <id> [--timeout S] [--idle-grace S] [--kiro-budget N]
+  status --book <id> [--page <id>]
+  reconcile --book <id> --key <key> (--adopt-preview <id> | --adopt-refine <id> | --mark-failed)
+common: --root <dir> (default: current directory)`;
+
+export async function main(argv: string[]): Promise<number> {
+  const { command, flags } = parseArgs(argv);
+  const root = resolve(typeof flags.root === 'string' ? flags.root : process.cwd());
+  const book = () => assertId('book', str(flags, 'book'));
+  const page = () => assertId('page', str(flags, 'page'));
+
+  switch (command) {
+    case 'mcp': {
+      const role = str(flags, 'role');
+      if (role !== 'conductor' && role !== 'asset' && role !== 'sound') throw new GenerationError('USAGE', '--role must be conductor, asset or sound.');
+      await startMcpServer(root, role as Role);
+      return -1; // keep serving until stdin closes
+    }
+    case 'install-agents': {
+      const files = installAgents({ root, node: process.execPath, bin: generationBin(root), ...(typeof flags.dir === 'string' ? { agentsDir: resolve(flags.dir) } : {}) });
+      out({ ok: true, installed: files });
+      return 0;
+    }
+    case 'story': {
+      const paths = bookPaths(root, book());
+      recordStory(paths, page(), readFileSync(resolve(str(flags, 'file')), 'utf8'));
+      out({ ok: true, story: pageFiles(paths, page()).story });
+      return 0;
+    }
+    case 'budget':
+    case 'approve': {
+      const paths = bookPaths(root, book());
+      const c = readRunConfig(paths, book());
+      if (command === 'budget') {
+        const m = num(flags, 'meshy-credits');
+        const s = num(flags, 'sounds');
+        const a = num(flags, 'attempts');
+        const k = num(flags, 'concurrency');
+        const kc = num(flags, 'kiro-credits');
+        if (kc !== undefined) c.budget.maxKiroCredits = kc;
+        if (m !== undefined) c.budget.maxMeshyCredits = m;
+        if (s !== undefined) c.budget.maxSounds = s;
+        if (a !== undefined) c.budget.maxAttemptsPerRequirement = a;
+        if (k !== undefined) c.budget.maxConcurrency = k as 1 | 2;
+      } else {
+        const on = flags.revoke !== true;
+        if (flags.meshy === true) c.approvals.meshy = on;
+        if (flags.elevenlabs === true) c.approvals.elevenlabs = on;
+      }
+      readRunConfigCheck(c);
+      writeRunConfig(paths, c);
+      out({ ok: true, runConfig: paths.runConfig, budget: c.budget, approvals: c.approvals });
+      return 0;
+    }
+    case 'direct': {
+      const r = await generateExperience({ mode: 'direct', root, bookId: book(), pageId: page() });
+      out({ ok: true, complete: r.package?.complete, dir: r.package?.dir, kiroCredits: r.kiroCredits, steps: r.steps?.map(({ key, kind, id, status, code, message }) => ({ key, kind, id, status, code, message })) });
+      return r.package?.complete ? 0 : 2;
+    }
+    case 'crew': {
+      const timeout = num(flags, 'timeout');
+      const grace = num(flags, 'idle-grace');
+      const kiro = num(flags, 'kiro-budget');
+      const r = await generateExperience({
+        mode: 'crew',
+        root,
+        bookId: book(),
+        pageId: page(),
+        crew: { ...(timeout !== undefined ? { timeoutSeconds: timeout } : {}), ...(grace !== undefined ? { idleGraceSeconds: grace } : {}), ...(kiro !== undefined ? { kiroBudget: kiro } : {}) },
+      });
+      out({ ...r.crew, ...(r.package ? { complete: r.package.complete, dir: r.package.dir } : {}) });
+      return r.crew?.ok ? 0 : 1;
+    }
+    case 'status': {
+      const ctx = createContext(root, book());
+      const l = ctx.ledger.read();
+      const entries = Object.values(l.entries).map((e) => ({ key: e.key, kind: e.kind, status: e.status, attempts: e.attempts, phase: e.phase, taskIds: e.providerTaskIds, cost: e.cost, error: e.lastError }));
+      const pageId = typeof flags.page === 'string' ? assertId('page', flags.page) : undefined;
+      const requirements = pageId && existsSync(pageFiles(ctx.paths, pageId).plan) ? requirementSummaries(ctx.paths, pageId, ctx.ledger) : undefined;
+      out({ ok: true, bookId: ctx.config.bookId, budget: ctx.config.budget, approvals: ctx.config.approvals, totals: totals(l), entries, ...(requirements ? { requirements } : {}) });
+      await ctx.close();
+      return 0;
+    }
+    case 'reconcile': {
+      const ctx = createContext(root, book());
+      const key = str(flags, 'key');
+      const adopt = typeof flags['adopt-preview'] === 'string' ? ({ phase: 'preview', taskId: flags['adopt-preview'] } as const) : typeof flags['adopt-refine'] === 'string' ? ({ phase: 'refine', taskId: flags['adopt-refine'] } as const) : undefined;
+      if (!adopt && flags['mark-failed'] !== true) throw new GenerationError('USAGE', 'Give --adopt-preview <id>, --adopt-refine <id> or --mark-failed.');
+      const e = reconcile(ctx, key, adopt ? { adoptTask: adopt } : { markFailed: true });
+      out({ ok: true, key: e.key, status: e.status, phase: e.phase });
+      return 0;
+    }
+    default:
+      process.stderr.write(USAGE + '\n');
+      return command === undefined || command === 'help' || flags.help === true ? 0 : 2;
+  }
+}
+
+function readRunConfigCheck(c: { budget: { maxConcurrency: number; maxAttemptsPerRequirement: number } }): void {
+  if (![1, 2].includes(c.budget.maxConcurrency)) throw new GenerationError('USAGE', '--concurrency must be 1 or 2.');
+  if (!(c.budget.maxAttemptsPerRequirement >= 1)) throw new GenerationError('USAGE', '--attempts must be at least 1.');
+}
+
+main(process.argv.slice(2)).then(
+  (code) => {
+    if (code >= 0) process.exitCode = code;
+  },
+  (e) => {
+    const g = e instanceof GenerationError ? e : new GenerationError('INTERNAL', String((e as Error)?.message ?? e).slice(0, 300));
+    process.stderr.write(JSON.stringify({ ok: false, code: g.code, message: g.message, details: g.details }) + '\n');
+    process.exitCode = 1;
+  },
+);

@@ -1,0 +1,37 @@
+{
+  "description": "WonderPages conductor: the installed Kiro Crew conductor plus pre-approval for work_dispatch, the goal-conductor skill and the WonderPages page tools. Orchestrates analysis, planning, asset and sound generation as dependent work items.",
+  "tools": ["@wonderpages-generation"],
+  "allowedTools": [
+    "@kirocrew-dashboard/work_dispatch",
+    "@wonderpages-generation/page_overview",
+    "@wonderpages-generation/analysis_seed",
+    "@wonderpages-generation/submit_analysis",
+    "@wonderpages-generation/planning_seed",
+    "@wonderpages-generation/submit_plan",
+    "@wonderpages-generation/package_page",
+    "@wonderpages-generation/requirement_status"
+  ],
+  "mcpServers": {
+    "wonderpages-generation": { "command": "${NODE}", "args": ["${GENERATION_BIN}", "mcp", "--root", "${ROOT}", "--role", "conductor"] }
+  },
+  "permissions": {
+    "rules": [
+      {
+        "capability": "mcp",
+        "match": [
+          "kirocrew-dashboard/work_dispatch",
+          "wonderpages-generation/page_overview",
+          "wonderpages-generation/analysis_seed",
+          "wonderpages-generation/submit_analysis",
+          "wonderpages-generation/planning_seed",
+          "wonderpages-generation/submit_plan",
+          "wonderpages-generation/package_page",
+          "wonderpages-generation/requirement_status"
+        ],
+        "effect": "allow"
+      },
+      { "capability": "mcp", "match": ["meshy/*", "wonderpages-generation/generate_asset", "wonderpages-generation/generate_sound"], "effect": "deny" },
+      { "capability": "skill", "match": ["goal-conductor"], "effect": "allow" }
+    ]
+  }
+}

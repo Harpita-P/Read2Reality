@@ -1,0 +1,285 @@
+// Crew_Mode: installs the per-machine agent specs, writes the conductor's seed from the page
+// state, and runs one unattended Kiro Crew conductor run. Crew orchestrates; every paid or
+// validating step runs inside our MCP tools.
+import { NodeProcessRunner, type ProcessRunner } from '@wonderpages/generation-engine';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { GenerationError, type Paths } from './paths';
+import { pageFiles, readPlan } from './page';
+import { requirementsFromPlan } from './requirements';
+
+export const CONDUCTOR = 'wonderpages-conductor';
+export const ASSET_AGENT = 'asset-generator';
+export const SOUND_AGENT = 'sound-designer';
+/** Crew runs at most this many agents at once (Requirement 7.3). */
+export const CREW_MAX_CONCURRENCY = 2;
+export const generationBin = (root: string) => join(root, '.generation', 'bin', 'generation.mjs');
+export const WORKER_AGENTS = { analysis: 'storybook-analyst', planning: 'scene-architect', asset: ASSET_AGENT, sound: SOUND_AGENT } as const;
+
+const userAgents = () => join(homedir(), '.kiro', 'agents');
+
+export interface InstallInfo {
+  root: string;
+  node: string;
+  bin: string; // bundled generation CLI
+  /** Target directory; defaults to ~/.kiro/agents (tests pass a temp dir). */
+  agentsDir?: string;
+}
+
+function fill(template: string, info: InstallInfo, kirocrewWork: unknown): unknown {
+  const s = template
+    .replaceAll('${NODE}', info.node)
+    .replaceAll('${ROOT}', info.root)
+    .replaceAll('${GENERATION_BIN}', info.bin)
+    .replaceAll('${MESHY_LAUNCHER}', join(info.root, 'scripts/mcp/meshy-mcp.mjs'));
+  const spec = JSON.parse(s) as Record<string, any>;
+  if (spec.mcpServers?.['kirocrew-work'] === '${KIROCREW_WORK}') spec.mcpServers['kirocrew-work'] = kirocrewWork;
+  return spec;
+}
+
+/**
+ * Writes `wonderpages-conductor`, `asset-generator` and `sound-designer` into ~/.kiro/agents.
+ * They must be user-level: Crew ignores permissions and MCP servers on workspace agents.
+ * The conductor is the installed Crew conductor plus exactly: work_dispatch, the goal-conductor
+ * skill and our conductor tools. Nothing gets blanket trust.
+ */
+export function installAgents(info: InstallInfo): string[] {
+  const dir = info.agentsDir ?? userAgents();
+  const installedConductor = join(dir, 'kirocrew-conductor.json');
+  const installedWorker = join(dir, 'kirocrew-worker.json');
+  if (!existsSync(installedConductor) || !existsSync(installedWorker)) {
+    throw new GenerationError('CREW_NOT_INSTALLED', 'Kiro Crew agent specs were not found in ~/.kiro/agents; run `kirocrew setup` first.');
+  }
+  const base = JSON.parse(readFileSync(installedConductor, 'utf8')) as Record<string, any>;
+  const worker = JSON.parse(readFileSync(installedWorker, 'utf8')) as Record<string, any>;
+  const kirocrewWork = worker.mcpServers?.['kirocrew-work'];
+  if (!kirocrewWork) throw new GenerationError('CREW_NOT_INSTALLED', 'The installed Crew worker spec has no kirocrew-work server.');
+  const templates = join(info.root, 'services/backend/crew-agents');
+  const overlay = fill(readFileSync(join(templates, `${CONDUCTOR}.overlay.json`), 'utf8'), info, kirocrewWork) as Record<string, any>;
+  const conductor = structuredClone(base);
+  conductor.name = CONDUCTOR;
+  conductor.description = overlay.description;
+  conductor.tools = [...new Set([...(base.tools ?? []), ...overlay.tools])];
+  conductor.allowedTools = [...new Set([...(base.allowedTools ?? []), ...overlay.allowedTools])];
+  conductor.mcpServers = { ...(base.mcpServers ?? {}), ...overlay.mcpServers };
+  conductor.permissions = { rules: [...(base.permissions?.rules ?? []), ...overlay.permissions.rules] };
+  const out: string[] = [];
+  mkdirSync(dir, { recursive: true });
+  const save = (name: string, spec: unknown) => {
+    const file = join(dir, `${name}.json`);
+    writeFileSync(file, JSON.stringify(spec, null, 2) + '\n', { mode: 0o600 });
+    out.push(file);
+  };
+  save(CONDUCTOR, conductor);
+  for (const name of [ASSET_AGENT, SOUND_AGENT]) save(name, fill(readFileSync(join(templates, `${name}.json`), 'utf8'), info, kirocrewWork));
+  return out;
+}
+
+/** The conductor's goal, built from the page state: nothing about a specific story is hardcoded. */
+export function conductorSeed(paths: Paths, bookId: string, pageId: string): string {
+  const f = pageFiles(paths, pageId);
+  // When a plan already exists, list its requirements so the run is anchored to them; the tool
+  // results (page_overview / submit_plan) remain authoritative for cached state.
+  let known = '';
+  if (existsSync(f.plan)) {
+    const reqs = requirementsFromPlan(bookId, readPlan(paths, pageId)).generated;
+    known = `\n\nRequirements already in this page's plan (${reqs.length}; one item each, none for cached ones):\n${reqs
+      .map((r) => `- ${r.key} (${r.inputs.kind} ${r.inputs.kind === 'asset' ? r.inputs.assetId : r.inputs.soundId})`)
+      .join('\n')}`;
+  }
+  return `WonderPages generation run. Book "${bookId}", page "${pageId}". You orchestrate with the work ledger; you never analyze, plan or generate anything yourself.
+
+Your page tools (server wonderpages-generation): page_overview, analysis_seed, submit_analysis, planning_seed, submit_plan, package_page. Always pass bookId "${bookId}" and pageId "${pageId}".
+
+Rules for every item:
+- Use work_dispatch with the item's title, agent, agent_kind "template", acceptance and seed. Every seed starts with its budget line.
+- Use the acceptance object given below exactly. Accept an item only when accept_eval passes, then close it done.
+- If a tool returns ok:false or a worker reports failed, skipped or ambiguous, close that item failed (or blocked) with the reason and continue with independent items. Never re-dispatch an item more than once, and only when its worker reported in_progress or busy.
+- Do not ask a person and do not change any file yourself.
+
+Round 0: call page_overview. Record the goal "Generate the WonderPages experience for ${bookId}/${pageId}" with work_ledger_record action=goal and concurrency_cap=${CREW_MAX_CONCURRENCY}. Never run more than ${CREW_MAX_CONCURRENCY} items at once. The work ledger has no dependency field, so you enforce the order yourself: finish a round completely before starting the next.
+
+Round 1 (analysis), only if page_overview says analysis is false: call analysis_seed. Dispatch title "analysis", agent "storybook-analyst", acceptance {"kind":"file","path":"${f.analysis}","min_bytes":50}, seed = "budget: 10m." on its own line followed by the returned seed text exactly. storybook-analyst and scene-architect never call work_report, so no wake will arrive for them and a quiet turn ends the run. After dispatching one, keep your turn going: call kirocrew-core wait for about 15 seconds, then session_status on the worker's session slot (the chat-... id in the work_dispatch result), and repeat (at most 12 times) until the worker is idle with a reply. Then call submit_analysis with the worker's session slot (the chat-... id). If submit_analysis is ok, accept_eval and close the item done. If not, close it failed, skip Rounds 2-3, and go to Round 4.
+
+Round 2 (planning), only if page_overview says plan is false: call planning_seed and dispatch title "planning", agent "scene-architect", acceptance {"kind":"file","path":"${f.plan}","min_bytes":50}, seed = "budget: 10m." line followed by the returned seed exactly. Wait for it the same way (wait, session_status, repeat), then call submit_plan with its session slot. submit_plan (or page_overview when the plan already exists) returns the requirements list. If submit_plan fails with a validation error (for example SCHEMA_INVALID), close that item failed and dispatch exactly one corrected "planning" item: the same seed, then a line "Your previous reply was rejected: " followed by the error's issues (paths and messages) and "Reply again with one corrected JSON object." Wait and submit_plan as before. If that also fails, close it failed and go to Round 4.
+
+Round 3 (generation): for every requirement whose cached is false, dispatch one item: title "<kind> <id>", agent "asset-generator" for kind asset or "sound-designer" for kind sound, acceptance {"kind":"file","path":"<its resultPath>","min_bytes":20,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, seed = "budget: 20m." line, then "bookId: ${bookId}" and "key: <its key>" lines. The ledger's concurrency cap keeps at most two running; dispatch the next one when a seat frees. Requirements with cached true need no item: they are reused.
+
+Round 4: call package_page and finish with one line: PACKAGE <complete true|false> followed by the item outcomes.${known}`;
+}
+
+
+export const MAX_CREW_STDOUT_BYTES = 4 * 1024 * 1024;
+export const MAX_CREW_STDERR_BYTES = 16 * 1024;
+/** Extra time beyond Crew's own `--timeout` before we kill the process ourselves. */
+export const WATCHDOG_SLACK_SECONDS = 30;
+const KILL_GRACE_MS = 5000;
+
+/** Failures we detect ourselves, without a usable Crew exit code. */
+export type CrewFailure = 'CREW_UNAVAILABLE' | 'CREW_SPAWN_FAILED' | 'OUTPUT_TOO_LARGE' | 'WATCHDOG_TIMEOUT' | 'INVALID_OPTIONS';
+
+export interface CrewRunResult {
+  exitCode: number;
+  json: Record<string, unknown> | undefined;
+  stderrTail: string;
+  failure?: CrewFailure;
+}
+
+export interface ConductorOptions {
+  root: string;
+  seedFile: string;
+  timeoutSeconds: number;
+  idleGraceSeconds: number;
+  /** Kiro credit limit for this run (required: every run is budgeted). */
+  kiroBudget: number;
+  executable?: string;
+  /** Maximum stdout bytes kept before the run is stopped. */
+  maxStdoutBytes?: number;
+}
+
+/** The exact argv of one unattended conductor run. Never contains an approval/trust mode. */
+export function conductorArgs(o: Pick<ConductorOptions, 'root' | 'seedFile' | 'timeoutSeconds' | 'idleGraceSeconds' | 'kiroBudget'>): string[] {
+  return ['chat', '--headless', '--agent', CONDUCTOR, '--cwd', o.root, '--message-file', o.seedFile, '--until-done', '--idle-grace', String(o.idleGraceSeconds), '--timeout', String(o.timeoutSeconds), '--budget', String(o.kiroBudget), '--json'];
+}
+
+/** Last JSON object in the output: the whole text, else the final suffix starting at a line with `{`. */
+export function parseLastJsonObject(text: string): Record<string, unknown> | undefined {
+  const t = text.trim();
+  const tryParse = (s: string): Record<string, unknown> | undefined => {
+    try {
+      const v = JSON.parse(s) as unknown;
+      return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  const whole = tryParse(t);
+  if (whole) return whole;
+  const lines = t.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    if (!lines[i]!.startsWith('{')) continue;
+    const v = tryParse(lines.slice(i).join('\n'));
+    if (v) return v;
+  }
+  return undefined;
+}
+
+/**
+ * Runs one unattended conductor run on a ProcessRunner (no shell, no trust mode). Never throws:
+ * spawn problems, oversized output and watchdog timeouts come back as `failure`.
+ */
+export function runConductor(o: ConductorOptions, runner: ProcessRunner = new NodeProcessRunner()): Promise<CrewRunResult> {
+  const bad = (n: number) => !Number.isFinite(n) || n <= 0;
+  if (bad(o.kiroBudget) || bad(o.timeoutSeconds) || !Number.isFinite(o.idleGraceSeconds) || o.idleGraceSeconds < 0) {
+    return Promise.resolve({ exitCode: -1, json: undefined, stderrTail: 'A positive Kiro credit budget, a positive timeout and a non-negative idle grace are required.', failure: 'INVALID_OPTIONS' });
+  }
+  const maxStdout = o.maxStdoutBytes ?? MAX_CREW_STDOUT_BYTES;
+  return new Promise((resolve) => {
+    const out: Buffer[] = [];
+    let outBytes = 0;
+    let err = '';
+    let failure: CrewFailure | undefined;
+    let settled = false;
+    let proc: ReturnType<ProcessRunner['start']> | undefined;
+    let watchdog: NodeJS.Timeout | undefined;
+    let killTimer: NodeJS.Timeout | undefined;
+
+    const finish = (exitCode: number) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      clearTimeout(killTimer);
+      proc?.removeAllListeners();
+      const stdout = Buffer.concat(out).toString('utf8');
+      resolve({ exitCode, json: failure ? undefined : parseLastJsonObject(stdout), stderrTail: err, ...(failure ? { failure } : {}) });
+    };
+    const stop = (why: CrewFailure) => {
+      failure ??= why;
+      proc?.kill('SIGTERM');
+      killTimer = setTimeout(() => {
+        proc?.kill('SIGKILL');
+        finish(-1);
+      }, KILL_GRACE_MS);
+    };
+
+    try {
+      proc = runner.start({ executable: o.executable ?? 'kirocrew', args: conductorArgs(o), cwd: o.root });
+    } catch (e) {
+      failure = (e as NodeJS.ErrnoException).code === 'ENOENT' ? 'CREW_UNAVAILABLE' : 'CREW_SPAWN_FAILED';
+      return finish(-1);
+    }
+    proc.onStdout((c) => {
+      if (failure) return;
+      outBytes += c.byteLength;
+      if (outBytes > maxStdout) return stop('OUTPUT_TOO_LARGE');
+      out.push(Buffer.from(c));
+    });
+    proc.onStderr((c) => {
+      err = (err + Buffer.from(c).toString('utf8')).slice(-MAX_CREW_STDERR_BYTES);
+    });
+    proc.onError((e) => {
+      failure ??= e.code === 'ENOENT' ? 'CREW_UNAVAILABLE' : 'CREW_SPAWN_FAILED';
+      finish(-1);
+    });
+    proc.onExit((code) => finish(code ?? -1));
+    watchdog = setTimeout(() => stop('WATCHDOG_TIMEOUT'), (o.timeoutSeconds + WATCHDOG_SLACK_SECONDS) * 1000);
+  });
+}
+
+export interface CrewOutcome {
+  ok: boolean;
+  code: string;
+  message: string;
+  /** Short, redacted summaries of what Crew was waiting for (APPROVAL_REQUIRED only). */
+  asks?: string[];
+  slot?: string;
+  credits?: number;
+  items?: unknown[];
+}
+
+const SECRET = [/\b[A-Za-z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD)[A-Za-z0-9_]*\s*[=:]\s*\S+/gi, /\bBearer\s+\S+/gi, /\bsk[-_][A-Za-z0-9_-]{8,}/g, /\bmsy_[A-Za-z0-9_-]+/g];
+const redact = (s: string) => SECRET.reduce((acc, re) => acc.replace(re, '[redacted]'), s);
+
+/** One short, redacted line per ask; never the full payload. */
+export function summarizeAsks(asks: unknown): string[] {
+  if (!Array.isArray(asks)) return [];
+  const fields = ['title', 'tool', 'name', 'kind', 'question', 'prompt', 'message', 'summary'];
+  return asks.slice(0, 10).map((a) => {
+    let line: string;
+    if (typeof a === 'string') line = a;
+    else if (a && typeof a === 'object') {
+      const r = a as Record<string, unknown>;
+      line = fields.filter((f) => typeof r[f] === 'string').map((f) => `${f}: ${r[f] as string}`).join('; ') || 'pending ask';
+    } else line = 'pending ask';
+    return redact(line.replace(/\s+/g, ' ')).slice(0, 200);
+  });
+}
+
+/** Maps a run (documented exit codes, our own failures, the JSON result) to a structured outcome. */
+export function crewOutcome(r: CrewRunResult): CrewOutcome {
+  const j = r.json;
+  const extra: Partial<CrewOutcome> = {
+    ...(typeof j?.slot === 'string' ? { slot: j.slot } : {}),
+    ...(typeof j?.credits === 'number' && Number.isFinite(j.credits) ? { credits: j.credits } : {}),
+    ...(Array.isArray(j?.items) ? { items: j.items as unknown[] } : {}),
+  };
+  const fail = (code: string, message: string, more: Partial<CrewOutcome> = {}): CrewOutcome => ({ ok: false, code, message, ...extra, ...more });
+  switch (r.failure) {
+    case 'CREW_UNAVAILABLE':
+      return fail('CREW_UNAVAILABLE', 'The kirocrew command was not found; install Kiro Crew or use Direct_Mode.');
+    case 'CREW_SPAWN_FAILED':
+      return fail('CREW_UNAVAILABLE', 'kirocrew could not be started; use Direct_Mode.');
+    case 'OUTPUT_TOO_LARGE':
+      return fail('CREW_OUTPUT_TOO_LARGE', 'Crew output exceeded the size cap and the run was stopped.');
+    case 'WATCHDOG_TIMEOUT':
+      return fail('TIMEOUT', 'Crew did not finish within the timeout and was stopped.');
+    case 'INVALID_OPTIONS':
+      return fail('INVALID_OPTIONS', r.stderrTail);
+  }
+  if (r.exitCode === 3) return fail('APPROVAL_REQUIRED', 'Crew stopped because an approval is pending; nothing was approved automatically.', { asks: summarizeAsks(j?.asks) });
+  if (r.exitCode === 4) return fail('TIMEOUT', 'Crew stopped at its timeout.');
+  if (r.exitCode === 5) return fail('BUDGET_EXCEEDED', 'Crew stopped at its Kiro credit budget.');
+  if (r.exitCode === 0) return j ? { ok: true, code: 'DONE', message: 'Crew run finished.', ...extra } : fail('CREW_RESULT_INVALID', 'Crew exited cleanly but its JSON result could not be parsed.');
+  return fail(j ? `CREW_${String(j.status ?? 'FAILED').toUpperCase().replace(/[^A-Z0-9]+/g, '_')}` : 'CREW_FAILED', `Crew exited with code ${r.exitCode}.`);
+}

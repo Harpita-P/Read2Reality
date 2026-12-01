@@ -9,6 +9,12 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@wonderpages/shared": "*"
+    "@wonderpages/shared": "*",
+    "@wonderpages/generation-engine": "*",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  },
+  "scripts": {
+    "typecheck:test": "tsc -p tsconfig.test.json"
   }
 }

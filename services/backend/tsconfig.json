@@ -4,12 +4,26 @@
     "composite": true,
     "declaration": true,
     "declarationMap": true,
-    "outDir": "./dist",
+    "outDir": "./.tsc-out",
     "rootDir": "./src",
-    "noEmit": false
+    "noEmit": false,
+    "tsBuildInfoFile": "./.tsc-out/tsconfig.tsbuildinfo",
+    "types": [
+      "node"
+    ]
   },
-  "include": ["src/**/*"],
+  "include": [
+    "src/**/*"
+  ],
+  "exclude": [
+    "src/**/*.test.ts"
+  ],
   "references": [
-    { "path": "../../packages/shared" }
+    {
+      "path": "../../packages/shared"
+    },
+    {
+      "path": "../../packages/generation-engine"
+    }
   ]
 }

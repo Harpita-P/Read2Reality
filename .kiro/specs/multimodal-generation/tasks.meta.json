@@ -6,6 +6,174 @@
         "executionId": "23368ecd-5bca-4863-b7aa-243515dd453b",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
         "timestamp": 1796104519263
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855034
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855141
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136863603
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136938218
+      }
+    ],
+    "2. Add generation contracts": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855352
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136861188
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136938490
+      }
+    ],
+    "3. Implement the Generation_Ledger, cache and artifact validators": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855415
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136940976
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137050643
+      }
+    ],
+    "4. Create the Asset Generator": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855583
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137058902
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137287908
+      }
+    ],
+    "5. Create the Sound Designer": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855629
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137288834
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137502813
+      }
+    ],
+    "6. Implement the Crew adapter": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855655
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137289062
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137502881
+      }
+    ],
+    "7. Implement the pipeline and Experience_Package": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855683
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137505194
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137655485
+      }
+    ],
+    "8. Checkpoint - Ensure all tests pass": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855702
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137655978
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796137746438
+      }
+    ],
+    "9. Live validation (approved calls only)": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855798
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796138213007
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796140096092
+      }
+    ],
+    "10. Update documentation and the Kiro usage log": [
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796136855832
+      },
+      {
+        "executionId": "eaac8c90-f4bf-47d1-bbe2-fa47688a459e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796140096217
       }
     ]
   }

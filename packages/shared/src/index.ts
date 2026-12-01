@@ -33,3 +33,4 @@ export type EulerLike   = { x: number; y: number; z: number; order?: string };
 
 export * from './storybook-analysis';
 export * from './scene-plan';
+export * from './generation';
