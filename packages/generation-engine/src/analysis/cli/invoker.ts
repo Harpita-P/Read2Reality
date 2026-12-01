@@ -77,11 +77,39 @@ function concat(chunks: Uint8Array[], total: number): Uint8Array {
   return out;
 }
 
+/** Default agent; equals the value embedded in {@link AGENT_ARGS}. */
+export const DEFAULT_AGENT_NAME = 'storybook-analyst';
+
+/** Lowercase kebab-case, at most 64 chars, never starting with `-` (so it cannot parse as a flag). */
+export const AGENT_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
+
+/** Index of the agent name inside {@link AGENT_ARGS}: the element after `--agent`. */
+const AGENT_NAME_INDEX = AGENT_ARGS.indexOf('--agent') + 1;
+
+/** Builds the argument array: `AGENT_ARGS` with the agent name substituted, then the prompt as one element. */
+function buildArgs(prompt: string, agentName: string): string[] {
+  const args: string[] = [...AGENT_ARGS];
+  args[AGENT_NAME_INDEX] = agentName;
+  args.push(prompt);
+  return args;
+}
+
 export function invokeAgent(
   prompt: string,
   options: InvokerOptions,
   runner: ProcessRunner,
+  agentName: string = DEFAULT_AGENT_NAME,
 ): Promise<InvokeResult> {
+  if (typeof agentName !== 'string' || !AGENT_NAME_PATTERN.test(agentName)) {
+    return Promise.resolve({
+      ok: false,
+      error: makeError('SPAWN_FAILED', 'The agent name is invalid; the CLI was not started.', {
+        reason: 'INVALID_AGENT_NAME',
+        pattern: AGENT_NAME_PATTERN.source,
+      }),
+      wallMs: 0,
+    });
+  }
   const executable = options.executable ?? INVOKER_DEFAULTS.executable;
   const timeoutMs = options.timeoutMs ?? INVOKER_DEFAULTS.timeoutMs;
   const killGraceMs = options.killGraceMs ?? INVOKER_DEFAULTS.killGraceMs;
@@ -187,7 +215,7 @@ export function invokeAgent(
     try {
       proc = runner.start({
         executable,
-        args: [...AGENT_ARGS, prompt],
+        args: buildArgs(prompt, agentName),
         cwd: options.cwd,
         env: options.env,
       });

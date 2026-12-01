@@ -1,5 +1,5 @@
-// xr-behaviors — stub placeholder
+// xr-behaviors
 // Discrete, testable behavior commands (appear, animate, highlight, speak, reward)
 // are deferred to a later milestone.
 
-export {};
+export { normalizeSpoken, matchesSpokenAnswer } from './matchesSpokenAnswer';

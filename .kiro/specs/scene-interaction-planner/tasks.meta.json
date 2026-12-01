@@ -1,0 +1,570 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Create shared scene-plan contracts": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094583147
+      },
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094666272
+      }
+    ],
+    "2.1 In `packages/shared/src/index.ts`, widen `SceneEntity.interactionType` to `'poke' | 'grab' | 'none'` and add optional `fitHeight?: number`": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094667205
+      }
+    ],
+    "2.2 In `apps/xr-runtime/src/testScene/buildTestScene.ts`, add a guard so `spec.interactionType === 'none'` adds no `PokeInteractable`/`OneHandGrabbable` component, while `'poke'`/`'grab'` behavior is unchanged": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094670680
+      }
+    ],
+    "2.3 Write unit tests confirming existing `buildTestScene` fixtures (`poke`/`grab`) still add their respective component, and a `'none'` fixture entity adds neither": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094673856
+      }
+    ],
+    "2. Widen `SceneEntity` and add the `xr-runtime` interaction guard": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094673899
+      }
+    ],
+    "3. Checkpoint - Ensure contract and runtime-guard tests pass": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094677515
+      }
+    ],
+    "4.1 Implement `DEFAULT_STAGE_CONFIG` in `packages/generation-engine/src/planning/stageConfig.ts` per the design's Data Models anchor table": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094682045
+      },
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094865362
+      }
+    ],
+    "5.1 Implement `normalizeSpoken` and `matchesSpokenAnswer` in `packages/xr-behaviors/src/matchesSpokenAnswer.ts` (pure, no dependencies; create the package scaffold and export from its index if absent): lowercase, replace punctuation other than apostrophe/hyphen with spaces, collapse whitespace, drop leading articles `a`/`an`/`the`, whole-word token-sequence matching, no phonetic scoring": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094683256
+      },
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094866246
+      }
+    ],
+    "4.2 Implement `resolveAnchor`, `deriveFootprint`, `footprintsOverlap`, `withinReachBox`, and `resolveRelative` in `packages/generation-engine/src/planning/placement.ts`, including the per-relation Target_Region derivation from the design": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094870227
+      }
+    ],
+    "5.2 Write unit tests for examples: `\"It's a kitten!\"` vs `[\"kitten\",\"cat\"]`, leading article, multi-word answer, substring non-match (`\"concatenate\"` vs `[\"cat\"]`), empty transcript, empty answers": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094871776
+      }
+    ],
+    "5.3 Write property test for Property 24 - Any accepted answer embedded in surrounding words matches": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094872819
+      }
+    ],
+    "5.4 Write property test for Property 25 - A transcript containing no accepted answer as a whole word never matches": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094874243
+      }
+    ],
+    "5.5 Write property test for Property 26 - Articles and punctuation never change the matcher result": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094874931
+      }
+    ],
+    "5. Implement `matchesSpokenAnswer` in `packages/xr-behaviors`": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094874958
+      }
+    ],
+    "4.3 Write property test for Property 1 - Anchor resolution is deterministic and configuration-only": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094878589
+      }
+    ],
+    "4.4 Write property test for Property 2 - Reach-box and footprint-overlap rejection is exact": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094879625
+      }
+    ],
+    "4.5 Write property test for Property 5 - Every spatial-placement activity compiles a Target_Region derived from its relation and reference": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094881597
+      }
+    ],
+    "4.6 Write unit test for the \"unaffordanced relations accepted\" example (`near`/`beside`/`above`/`in-front-of`/`behind` resolve without any declared Affordance)": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094882095
+      }
+    ],
+    "4. Implement the Stage_Config and placement resolution": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094882122
+      }
+    ],
+    "6.1 Implement `validateScenePlanIntent` and `validateGenerationPrompt` in `packages/generation-engine/src/planning/validator.ts`: schema/shape checks, `ActivityIntent` category-field matching, referential integrity (slugs, `soundId`), grounding, relation/affordance/clearance/elevation/give-to-kind checks, See & Speak checks (accepted answers, target word linkage, entity-collision, hint structure, nonverbal distractors, target visibility, unknown fields), independent-recall leak check via `matchesSpokenAnswer`, sound duration bound, word length/character checks, and strict plain-text generation-prompt checks for assets (3-400) and sounds (3-200)": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796094890307
+      },
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095818368
+      }
+    ],
+    "6.6 Write property test for Property 8 - Dangling entity references are always detected": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095822450
+      }
+    ],
+    "6.11 Write unit test for the \"no forced activity/category\" example (empty `activities` array, and activities from only one category, both validate)": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095823473
+      }
+    ],
+    "6.2 Write property test for Property 3 - Affordance-gated relations are rejected exactly when the affordance is missing": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095825004
+      }
+    ],
+    "6.10 Write property test for Property 15 - Generation prompts are bounded plain text": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095826032
+      }
+    ],
+    "6.4 Write property test for Property 6 - Activity fields matching a different category than declared are always rejected": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095827469
+      }
+    ],
+    "6.8 Write property test for Property 10 - See & Speak hint and nonverbal alternative are validated exactly": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095828483
+      }
+    ],
+    "6.9 Write property test for Property 14 - Sound duration outside the configured bound is always rejected, inside is always accepted": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095829508
+      }
+    ],
+    "6.3 Write property test for Property 4 - Clearance and elevation boundaries for `under` and `below` are enforced at the configured threshold": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095831050
+      }
+    ],
+    "6.5 Write property test for Property 7 - Grounding violations are detected for both grounding kinds": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095831451
+      }
+    ],
+    "6.7 Write property test for Property 9 - See & Speak accepted answers are validated exactly": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095832299
+      }
+    ],
+    "6. Implement the intent validator": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095832324
+      }
+    ],
+    "7. Checkpoint - Ensure placement, matcher, and validator tests pass": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095835465
+      }
+    ],
+    "8.1 Implement `deriveInteractionTypes` in `packages/generation-engine/src/planning/interaction.ts` per the design (spatial subjects `grab`; `touch-to-hear`/`hear-and-find` targets `poke`; `see-and-speak` and `word-building` add no requirement; conflict detection)": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095841354
+      },
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096723912
+      }
+    ],
+    "8.4 Implement `normalizeWord` and `toLetterSequence` in `packages/generation-engine/src/planning/wordBuilding.ts`": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796095841687
+      },
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096724057
+      }
+    ],
+    "8.2 Write property test for Property 11 - Interaction type derivation follows the grab/poke/none precedence with no false conflict": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096725291
+      }
+    ],
+    "8.3 Write property test for Property 12 - Conflicting interaction requirements are always rejected, never resolved by substitution": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096726280
+      }
+    ],
+    "8.5 Write property test for Property 20 - Word normalization preserves the A-Z letter multiset including repeats": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096727779
+      }
+    ],
+    "8.6 Write property test for Property 21 - Letter-sequence length outside the configured bound is always rejected": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096728772
+      }
+    ],
+    "8.7 Write property test for Property 22 - Any character outside A-Z causes rejection": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096729128
+      }
+    ],
+    "8. Implement interaction-type derivation and word-building normalization": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096729160
+      }
+    ],
+    "9.1 Implement the child-facing template functions and `cardWordOrder` (FNV-1a seed from activity id, mulberry32, Fisher-Yates) in `packages/generation-engine/src/planning/prompts.ts`: `independentRecallPrompt`, `hintPrompt`, `guidedRepetitionPrompt`, `nonverbalPrompt`, `placementPrompt`, `touchToHearPrompt`, `hearAndFindPrompt`, `wordBuildingPrompt`; implement no template for sound or asset generation prompts": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096734402
+      }
+    ],
+    "9.2 Implement `compileScenePlan` and `toSceneGraph` in `packages/generation-engine/src/planning/compiler.ts`: per-sentence placement resolution, `CompiledEntity`/`CompiledActivity` assembly (including `CompiledSeeAndSpeak`), interaction-conflict rejection, sentence-text copy from the analysis, pass-through of validated generation prompts, asset/sound requirement dedup, and `SceneGraph` projection via the `AssetManifest`": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096735954
+      }
+    ],
+    "9.3 Write property test for Property 13 - Asset and sound requirements are deduped by id with a complete reference union": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096736874
+      }
+    ],
+    "9.4 Write property test for Property 16 - Every child-facing string comes from a fixed template, never from agent-supplied free text": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096738404
+      }
+    ],
+    "9.5 Write property test for Property 17 - Independent-recall prompt never reveals the target or accepted answers": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096739358
+      }
+    ],
+    "9.6 Write property test for Property 18 - Word-card order is a deterministic permutation seeded by activity id": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096740384
+      }
+    ],
+    "9.7 Write property test for Property 19 - Compiled sentence text always equals the source analysis text": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096741874
+      }
+    ],
+    "9.8 Write property test for Property 23 - Compiled slot count always equals the normalized letter sequence length": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096742862
+      }
+    ],
+    "9.9 Write unit tests for compiled See & Speak prompts (independent, hint variants with and without `soundId`, guided repetition with \"a\"/\"an\", character \"Who is this?\" and named-character guided prompt, nonverbal prompt)": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096744352
+      }
+    ],
+    "9.10 Write unit tests for `toSceneGraph` output shape against a fixture `ScenePlan` and `AssetManifest`": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096745360
+      }
+    ],
+    "9. Implement prompt templates and the Compiler": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096745466
+      }
+    ],
+    "10. Checkpoint - Ensure interaction, word-building, and Compiler tests pass": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096745737
+      }
+    ],
+    "11.1 In `packages/generation-engine/test/fixtures/scene-interaction-planner/`, build a hand-written `StorybookAnalysis` fixture (via `segmentStory` + a hand-written `AgentOutput` passing `validateAgentOutput`) for a short story containing an orange kitten, a ball, an apple, and a character (Lily). The story text MUST contain every word the fixtures use: `kitten`, `cat`, `ball`, `apple`, and a meow sound word; vocabulary links `kitten` and `cat` to the kitten entity": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096751634
+      },
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097761216
+      }
+    ],
+    "13.1 In `packages/generation-engine/src/analysis/cli/invoker.ts`, add an `agentName: string = 'storybook-analyst'` parameter to `invokeAgent`, build `args` from the literal flag sequence with `agentName` substituted, and keep `AGENT_ARGS` exported and unchanged": [
+      {
+        "executionId": "8a9a5da5-6a99-479a-9fe4-8626a5cede5d",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796096752338
+      },
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097761998
+      }
+    ],
+    "11.3 In the same folder, build an `AssetManifest` fixture mapping the kitten's `assetId` to the existing `apps/xr-runtime/public/assets/generated/orange-kitten.glb`": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097766173
+      }
+    ],
+    "11.2 In the same folder, build a `ScenePlanIntent` fixture covering all four categories: See & Speak for the orange kitten (word `kitten`, `acceptedAnswers: [\"kitten\",\"cat\",\"kitty\"]`, semantic hint `animal` with the meow `soundId`, word-cards nonverbal alternative with distractors `ball` and `apple` from the story vocabulary); place the ball `near` the kitten (grab); Listen & Identify for the meow (`touch-to-hear` and `hear-and-find` on the kitten, with an Agent-written sound Generation_Prompt); word building `CAT` (kitten) and `APPLE` (repeated letter); asset requests with Agent-written asset Generation_Prompts": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097768488
+      }
+    ],
+    "13.3 Write a unit test confirming `analyzeStory`'s existing call site is unaffected (default `agentName` produces identical behavior)": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097769548
+      }
+    ],
+    "13.2 Write property test for Property 28 - Invoker argument-array integrity is preserved under agent-name generalization": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097770068
+      }
+    ],
+    "13. Generalize the CLI invoker with backward compatibility": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097770134
+      }
+    ],
+    "11.4 In the same folder, build a mocked JSON Lines stream fixture using the captured envelope shape from `storybook-intelligence` (`runStarted`, `sessionUpdate`, `metadata`, `runFinished` with `status`/`finalText`/`finalTextTruncated`) wrapping the Task 11.2 intent as `finalText`": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097774799
+      }
+    ],
+    "11. Build fixtures for the orange-kitten/ball/apple/Lily story": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097774831
+      }
+    ],
+    "12.1 Create `.kiro/agents/scene-architect.json` with `tools: []`, `includeMcpJson: false`, `includePowers: false`, the same six `deny` permission rules as `storybook-analyst.json`, and a `prompt` describing the `<story_analysis>` input, the `scene-plan.agent.v1` output schema, the See & Speak rules (structured hints and nonverbal alternative, accepted answers, no child-facing text), and the Agent's responsibility to write concise plain-text asset and sound generation prompts within the length bounds": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097776117
+      }
+    ],
+    "12.2 Write a prompt-contract unit test that reads and `JSON.parse`s `.kiro/agents/scene-architect.json`, asserting `tools` is `[]`, `includeMcpJson`/`includePowers` are `false`, all six capabilities have a `deny` rule, and the prompt contains `scene-plan.agent.v1`, `<story_analysis>`, and `see-and-speak`, without invoking the model": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097780908
+      }
+    ],
+    "12. Create the `scene-architect` agent configuration": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097780943
+      }
+    ],
+    "14.1 Implement `buildScenePlanPrompt` in `packages/generation-engine/src/planning/prompt.ts`, mirroring `analysis/prompt.ts`'s `<`/`>`/`&` escaping around a `<story_analysis>` block": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097782264
+      }
+    ],
+    "14.2 Write a unit test confirming the built prompt contains the `<story_analysis>` tag and escapes `<`, `>`, and `&`": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097783232
+      }
+    ],
+    "14. Implement the scene-planning prompt builder": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097783266
+      }
+    ],
+    "15.1 Implement `planScene` in `packages/generation-engine/src/planning/service.ts`: build the prompt, invoke `scene-architect` via the generalized `invokeAgent`, parse the stream and final text reusing `parseStream`/`parseFinalText`, require `status === 'success'`, reject `finalTextTruncated`, call `validateScenePlanIntent`, call `compileScenePlan` on success, map every failure to a `PlanError`, and never throw for a specified failure": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097784849
+      }
+    ],
+    "15.2 Export `planScene`, `compileScenePlan`, `toSceneGraph`, `validateScenePlanIntent`, `validateGenerationPrompt`, `DEFAULT_STAGE_CONFIG`, and the prompt/placement/interaction/word-building helpers from `packages/generation-engine/src/planning/index.ts`": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097786825
+      }
+    ],
+    "15.3 Write mocked-stream integration tests for `planScene`'s full success path (using the Task 11.4 fixture stream) and its `TEXT_TRUNCATED`/`RUN_NOT_SUCCESSFUL`/`NO_RUN_FINISHED` failure paths": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097788225
+      }
+    ],
+    "17.1 Update `README.md` and the steering documents `product.md`, `tech.md`, `structure.md` to describe the four final activity categories (See & Speak, Spatial Placement & Grouping, Listen & Identify, 3D Word Building), the Scene & Interaction Planner architecture, the `scene-architect` agent, and the `matchesSpokenAnswer` helper in `packages/xr-behaviors`; state in `tech.md` that speech recognition on Quest Browser remains the documented fallback concern (cloud speech-to-text) and is out of this milestone; keep the exclusion of animation/rigging/timelines; do not remove or contradict documentation of existing working infrastructure": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097790876
+      }
+    ],
+    "17.2 Append an entry to `docs/hackathon/kiro-usage-log.md` describing how Kiro IDE spec-driven development and CLI V3 custom agent configuration were used to build this feature": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097791352
+      }
+    ],
+    "17. Update documentation and the Kiro usage log": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097791390
+      }
+    ],
+    "16. Checkpoint - Ensure agent config, invoker, prompt builder, and service tests pass": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097796729
+      }
+    ],
+    "18. Final checkpoint - Full verification": [
+      {
+        "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796097828650
+      }
+    ]
+  }
+}

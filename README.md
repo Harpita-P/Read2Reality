@@ -8,7 +8,8 @@ This is a TypeScript npm-workspaces monorepo:
 |---|---|
 | `apps/xr-runtime` | IWSDK (WebXR) mixed reality runtime for Quest 3S |
 | `packages/shared` | Shared TypeScript types, no runtime dependencies |
-| `packages/generation-engine` | Story segmentation, validation and the Kiro CLI story-analysis service |
+| `packages/generation-engine` | Story segmentation and analysis (`analyzeStory`), and the Scene & Interaction Planner (`planScene`), both through Kiro CLI custom agents |
+| `packages/xr-behaviors` | Pure runtime helpers, such as spoken-answer matching for See & Speak |
 | `.kiro/` | Kiro steering, specs, custom agents and workspace MCP config |
 | `docs/hackathon/kiro-usage-log.md` | Record of Kiro feature usage |
 
@@ -25,6 +26,19 @@ npm --workspace=apps/xr-runtime run build     # production build
 ```
 
 To open the dev server on a Quest 3S over USB, run `adb reverse tcp:5173 tcp:5173`, then browse to `https://localhost:5173/` in Quest Browser and accept the self-signed certificate warning.
+
+## Scene & Interaction Planner
+
+`planScene(analysis)` turns a validated `StorybookAnalysis` into a plan of per-sentence 3D scenes and vocabulary activities. It runs the `scene-architect` custom agent (`.kiro/agents/scene-architect.json`, same restrictions as `storybook-analyst`: no tools, no MCP, deny rules) through Kiro CLI V3, then validates and compiles its output. The agent only chooses entities, sizes, named anchors or relations, activities, and generation prompts for assets and sounds. Deterministic code owns all coordinates, sentence text and every child-facing prompt.
+
+The plan supports four activities:
+
+1. **See & Speak:** "What is this?", with accepted spoken answers, a structured hint, guided repetition and a word-card alternative.
+2. **Spatial Placement & Grouping:** grab entities and place them relative to another (near, inside, on, under, give-to and more). Relations the reference can't support are rejected, never substituted.
+3. **Listen & Identify:** touch to hear a sound, or hear a sound and find the entity.
+4. **3D Word Building:** spell a word with procedural letters, which the runtime builds.
+
+The representative fixture in `packages/generation-engine/test/fixtures/scene-interaction-planner/` uses all four activities and reuses the orange kitten GLB. Runtime handlers for these activities, speech recognition, and asset and sound generation are not built yet.
 
 ## Meshy MCP integration (Kiro)
 

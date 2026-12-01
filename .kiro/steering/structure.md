@@ -9,8 +9,8 @@ wonderpages-xr/
 │   └── xr-runtime/         # Meta Quest 3S WebXR experience — Three.js scenes, hand tracking, speech
 ├── packages/
 │   ├── shared/             # Types, constants, and utilities used across apps and services
-│   ├── generation-engine/  # OCR extraction, multimodal AI, scene graph construction, Meshy orchestration
-│   └── xr-behaviors/       # Validated, reusable behavior commands consumed by xr-runtime
+│   ├── generation-engine/  # Story analysis, scene & interaction planning (Kiro CLI agents), later OCR and asset generation
+│   └── xr-behaviors/       # Validated, pure runtime helpers (e.g. spoken-answer matching) consumed by xr-runtime
 ├── services/
 │   └── backend/            # Node.js API — session management, asset caching, Supabase sync
 ├── .kiro/
@@ -27,13 +27,13 @@ wonderpages-xr/
 
 **`apps/companion`** — React PWA. Handles camera capture, OCR submission, session creation, vocabulary progress display, and flashcard export. Communicates with the backend over REST and Supabase Realtime.
 
-**`apps/xr-runtime`** — React + Three.js WebXR app targeting Meta Quest 3S via the Meta Immersive Web SDK. Receives a validated scene graph from the generation engine, renders 3D assets, drives animations, and handles hand-tracked word interactions and speech recognition.
+**`apps/xr-runtime`** — React + Three.js WebXR app targeting Meta Quest 3S via the Meta Immersive Web SDK. Receives a validated scene graph from the generation engine, renders 3D assets and runs the four vocabulary activities (See & Speak, Spatial Placement & Grouping, Listen & Identify, 3D Word Building) with hand tracking and, later, speech recognition. No character animation in the MVP.
 
 **`packages/shared`** — TypeScript types for the scene graph, vocabulary entries, session state, and API contracts. No runtime dependencies. Imported by all other packages.
 
-**`packages/generation-engine`** — Stateless pipeline: page scan → OCR → sentence segmentation → entity extraction → scene graph → Meshy asset requests → cached asset resolution. Exposes a single `generateScene(page)` function.
+**`packages/generation-engine`** — Stateless pipeline: story text → deterministic segmentation → `analyzeStory` (`storybook-analyst` agent) → `planScene` (`scene-architect` agent: validated intent → deterministic compiler → per-sentence scene configurations, activities, asset and sound requirements) → `toSceneGraph`. OCR and asset/sound generation (Meshy, ElevenLabs) are later, separate steps.
 
-**`packages/xr-behaviors`** — Discrete, testable behavior commands (appear, animate, highlight, speak, reward). Each command has a defined input schema and is validated with Vitest + fast-check before the runtime consumes it.
+**`packages/xr-behaviors`** — Discrete, pure, testable runtime helpers, currently `matchesSpokenAnswer` for See & Speak (word identification, rejects negated answers such as "that's not a cat"). Each helper is validated with Vitest + fast-check before the runtime consumes it.
 
 **`services/backend`** — Node.js Express (or Hono) service. Owns asset caching (keyed on book + entity hash, shared across sentences and pages), session persistence, Supabase writes, and Meshy MCP proxy.
 

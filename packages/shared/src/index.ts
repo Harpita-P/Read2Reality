@@ -8,10 +8,11 @@ export interface SceneEntity {
   slug: string;           // stable semantic identifier → entityId
   label: string;          // human-readable display name
   assetUrl: string;       // relative URL resolved against VITE_ASSET_BASE_URL
-  interactionType: 'poke' | 'grab';
+  interactionType: 'poke' | 'grab' | 'none';
   position: Vector3Like;
   rotation: EulerLike;
   scale: number;
+  fitHeight?: number;     // metres; normalize the model to this height at load time
 }
 
 export interface SessionState {
@@ -31,3 +32,4 @@ export type Vector3Like = { x: number; y: number; z: number };
 export type EulerLike   = { x: number; y: number; z: number; order?: string };
 
 export * from './storybook-analysis';
+export * from './scene-plan';

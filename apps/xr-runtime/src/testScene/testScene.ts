@@ -29,7 +29,7 @@ const none = { x: 0, y: 0, z: 0 };
  *   `scale` is ignored. Used for generated assets of unknown size.
  * - `prompt`: challenge prompt text that replaces "Can you find the <label>?".
  */
-export type TestSceneEntity = SceneEntity & { fitHeight?: number; prompt?: string };
+export type TestSceneEntity = SceneEntity & { prompt?: string };
 
 // AI-generated asset (Meshy text-to-3D, refined texture), stored locally and
 // served from public/; no Meshy credentials or network access at runtime.

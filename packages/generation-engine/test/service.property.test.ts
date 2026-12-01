@@ -488,9 +488,10 @@ describe('analyzeStory properties (end to end through a fake runner)', () => {
               script = streamScript(buildStream({ omitRunFinished: true }));
               break;
             case 'invalidOutput': {
-              if (inj.cls === 'schema') FAULT_KINDS.filter((k) => k.cls === 'schema')[inj.p1 % 11]!.apply(o, inj.p2);
-              else if (inj.cls === 'integrity') FAULT_KINDS.filter((k) => k.cls === 'integrity')[inj.p1 % 6]!.apply(o, inj.p2);
-              else SENTENCE_MUTATIONS[inj.p1 % SENTENCE_MUTATIONS.length]!.apply(o, inj.p1, inj.p2);
+              if (inj.cls === 'schema' || inj.cls === 'integrity') {
+                const kinds = FAULT_KINDS.filter((k) => k.cls === inj.cls);
+                kinds[inj.p1 % kinds.length]!.apply(o, inj.p2);
+              } else SENTENCE_MUTATIONS[inj.p1 % SENTENCE_MUTATIONS.length]!.apply(o, inj.p1, inj.p2);
               script = okScript(o);
               break;
             }

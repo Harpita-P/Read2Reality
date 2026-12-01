@@ -70,7 +70,9 @@ export async function buildTestScene(options: BuildTestSceneOptions): Promise<Bu
 
       entity.addComponent(EntityIdTag, { value: entityId });
       // Both need a raycastable mesh in the object tree; GLB meshes provide it.
-      entity.addComponent(spec.interactionType === 'poke' ? PokeInteractable : OneHandGrabbable);
+      if (spec.interactionType !== 'none') {
+        entity.addComponent(spec.interactionType === 'poke' ? PokeInteractable : OneHandGrabbable);
+      }
 
       const record: BuiltEntity = { entityId, slug: spec.slug, label: spec.label, object, prompt: spec.prompt };
       built.push(record);

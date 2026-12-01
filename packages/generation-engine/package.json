@@ -9,7 +9,8 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@wonderpages/shared": "*"
+    "@wonderpages/shared": "*",
+    "@wonderpages/xr-behaviors": "*"
   },
   "scripts": {
     "typecheck:test": "tsc -p tsconfig.test.json"

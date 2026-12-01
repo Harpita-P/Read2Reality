@@ -83,6 +83,13 @@ describe('analyzeStory', () => {
     expect(runner.requests[0]!.args).toEqual([...AGENT_ARGS, buildPrompt(sentences)]);
   });
 
+  it('calls the invoker with the default agent: args are exactly [...AGENT_ARGS, prompt] (scene-interaction-planner 13.3)', async () => {
+    const { runner } = await run(SAMPLE_STORY, [good()]);
+    const prompt = buildPrompt(sentences);
+    expect(runner.requests[0]!.args).toEqual([...AGENT_ARGS, prompt]);
+    expect(runner.requests[0]!.args[AGENT_ARGS.indexOf('--agent') + 1]).toBe('storybook-analyst');
+  });
+
   it('passes cwd to the runner', async () => {
     const { runner } = await run(SAMPLE_STORY, [good()], { cwd: '/some/workspace' });
     expect(runner.requests[0]!.cwd).toBe('/some/workspace');

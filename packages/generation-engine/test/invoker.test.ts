@@ -35,6 +35,38 @@ describe('invokeAgent', () => {
     await p;
   });
 
+  it('substitutes only the agent name when one is given, keeping the prompt as one element', async () => {
+    const runner = new FakeProcessRunner();
+    const p = invokeAgent('a b; c', {}, runner, 'scene-architect');
+    const args = runner.requests[0]!.args;
+    expect(args).toEqual([...AGENT_ARGS.map((a) => (a === 'storybook-analyst' ? 'scene-architect' : a)), 'a b; c']);
+    expect(args).toHaveLength(AGENT_ARGS.length + 1);
+    runner.last.emitExit(0);
+    await p;
+  });
+
+  it.each(['', '-agent', '--v3', 'Scene', 'a b', 'a;b', 'a\nb', '../x', 'a'.repeat(65), ' scene'])(
+    'rejects invalid agent name %j with a structured error and never starts the CLI',
+    async (name) => {
+      const runner = new FakeProcessRunner();
+      const r = await invokeAgent('x', {}, runner, name);
+      expect(runner.startCount).toBe(0);
+      expect(r.ok).toBe(false);
+      if (r.ok) return;
+      expect(r.error.code).toBe('SPAWN_FAILED');
+      expect(r.error.details).toMatchObject({ reason: 'INVALID_AGENT_NAME' });
+      expect(JSON.stringify(r.error)).not.toContain(name || '\u0000');
+    },
+  );
+
+  it('accepts a 64-character agent name', async () => {
+    const runner = new FakeProcessRunner();
+    const p = invokeAgent('x', {}, runner, 'a'.repeat(64));
+    expect(runner.startCount).toBe(1);
+    runner.last.emitExit(0);
+    await p;
+  });
+
   it('returns stdout chunks on a clean exit', async () => {
     const runner = new FakeProcessRunner();
     const p = invokeAgent('x', {}, runner);

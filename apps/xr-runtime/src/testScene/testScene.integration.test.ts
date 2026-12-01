@@ -9,7 +9,7 @@ import { resolve as resolvePath } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { Box3, type Object3D } from 'three';
 import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { OneHandGrabbable, type World } from '@iwsdk/core';
+import { OneHandGrabbable, PokeInteractable, type World } from '@iwsdk/core';
 import { EntityIdTag } from '../components/EntityIdTag';
 import { createEntityRegistry, type EntityRegistry } from '../EntityRegistry';
 import { createGlbLoader, type GlbLoader } from '../GlbLoader';
@@ -193,6 +193,45 @@ describe('wired test scene (fake world, real registry/loader/controller)', () =>
     expect(registry.activeIds().size).toBe(0);
     expect(loader.stats().cacheSize).toBe(0);
     expect(scene.entities).toHaveLength(0);
+  });
+});
+
+describe('buildTestScene interaction components', () => {
+  const base = { assetUrl: 'cube.glb', position: { x: 0, y: 1, z: -0.5 }, rotation: { x: 0, y: 0, z: 0 }, scale: 0.1 };
+
+  async function buildWith(entities: Parameters<typeof buildTestScene>[0]['entities']) {
+    const fake = makeFakeWorld();
+    const scene = await buildTestScene({
+      world: fake.world,
+      loader: createGlbLoader({ fetchGltf: async () => makeFakeGltf().gltf, baseUrl: '' }),
+      registry: createEntityRegistry(),
+      entities,
+    });
+    return { fake, scene };
+  }
+
+  const has = (e: FakeEntity, c: unknown) => e.components.some((x) => x.component === c);
+
+  it('adds PokeInteractable for poke and OneHandGrabbable for grab entities', async () => {
+    const { fake, scene } = await buildWith([
+      { ...base, slug: 'p', label: 'P', interactionType: 'poke' },
+      { ...base, slug: 'g', label: 'G', interactionType: 'grab' },
+    ]);
+    expect(has(fake.entities[0], PokeInteractable)).toBe(true);
+    expect(has(fake.entities[0], OneHandGrabbable)).toBe(false);
+    expect(has(fake.entities[1], OneHandGrabbable)).toBe(true);
+    expect(has(fake.entities[1], PokeInteractable)).toBe(false);
+    scene.teardown();
+  });
+
+  it("adds no interaction component for 'none' but still tags the entity", async () => {
+    const { fake, scene } = await buildWith([{ ...base, slug: 'n', label: 'N', interactionType: 'none' }]);
+    expect(scene.entities).toHaveLength(1);
+    const e = fake.entities[0];
+    expect(has(e, PokeInteractable)).toBe(false);
+    expect(has(e, OneHandGrabbable)).toBe(false);
+    expect(e.components.find((c) => c.component === EntityIdTag)?.data?.value).toBe('n');
+    scene.teardown();
   });
 });
 

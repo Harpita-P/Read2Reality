@@ -11,7 +11,9 @@
 | 3D asset generation | Meshy API via MCP |
 | Procedural geometry | Three.js (simple objects that don't warrant Meshy) |
 | OCR + multimodal AI | Vision-capable LLM (page scan extraction) |
-| Speech | Web Speech API (recognition + synthesis) — **unverified on Quest Browser**; cloud speech-to-text (e.g. Whisper via backend) is the fallback |
+| Speech | Web Speech API (recognition + synthesis) — **unverified on Quest Browser**; cloud speech-to-text (e.g. Whisper via backend) is the fallback. Needed for See & Speak; not yet integrated |
+| Sound effects | ElevenLabs Text-to-Sound Effects (planned, separate generation step from planning) |
+| 3D letters | Three.js procedural geometry (never Meshy) |
 | Persistence & sync | Supabase (Postgres + Realtime) |
 | Testing | Vitest, fast-check (property-based) |
 

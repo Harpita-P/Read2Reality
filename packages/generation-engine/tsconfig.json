@@ -15,6 +15,9 @@
   "references": [
     {
       "path": "../../packages/shared"
+    },
+    {
+      "path": "../../packages/xr-behaviors"
     }
   ],
   "exclude": [
