@@ -34,10 +34,10 @@ Implementation-first, five grouped tasks: backend token route, pure tracker, rec
     - Tracker per sentence, epoch guard, 1.2 s completion then `director.next()`, completion state after the last sentence, neutral unavailable message, Back/Next/Restart preserved
     - _Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6_
 
-- [ ] 5. Validation, docs and release
+- [x] 5. Validation, docs and release
   - [x] 5.1 Run typecheck and build for the touched packages, then stop and ask the user to validate live on the Quest 3S (mic permission, green/red feedback, auto-advance, mic off stops streaming)
     - _Requirements: 2.2, 3.3, 5.3, 6.1_
-  - [-] 5.2 Add the README Spec 6 section (setup, privacy and parental consent note on ElevenLabs retention and zero-retention settings), update `docs/hackathon/` usage log, run the full regression suite, then commit and push
+  - [x] 5.2 Add the README Spec 6 section (setup, privacy and parental consent note on ElevenLabs retention and zero-retention settings), update `docs/hackathon/` usage log, run the full regression suite, then commit and push
     - _Requirements: 5.5_
 
 ## Notes
