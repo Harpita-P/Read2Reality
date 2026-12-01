@@ -153,7 +153,7 @@ A stale Vite process from another project on port 5173 can intercept `https://lo
 
 ### Serving: `/api/experiences`
 
-`services/backend/src/serving/experienceServer.ts` is mounted as dev-only Vite middleware, so packages are served same-origin over HTTPS (no CORS, no mixed content). It reads from the gitignored `experiences/` folder. A request is checked in this order: method, id format, name decoding, manifest allowlist (only files named in the package's asset and sound manifests, plus `experience.json`), then realpath containment. It is not part of the production build.
+`services/backend/src/serving/experienceServer.ts` is mounted as dev-only Vite middleware, so packages are served same-origin over HTTPS (no CORS, no mixed content). It reads from the gitignored `experiences/` folder. A request is checked in this order: method, id format, name decoding, manifest allowlist (only files named in the package's asset and sound manifests; `experience.json` is not served as a file), then realpath containment. `experience.json` is read server-side, validated, and returned with resolved URLs only through the package route `GET /api/experiences/<book>/<page>`; the list route is `GET /api/experiences/`. It is not part of the production build.
 
 ### SceneDirector API (for Spec 6)
 
@@ -173,7 +173,7 @@ Navigation returns `{ ok: true, index }` or `{ ok: false, code }` (`OUT_OF_RANGE
 
 ### SentenceStage and interaction mode
 
-`SentenceStage` (`apps/xr-runtime/src/stage/`) prepares the next sentence's entities while the current one is shown, and shows or removes them as a unit. Models are loaded through `GlbLoader`, with reference counts so shared assets are loaded once. `interactionMode` is a runtime setting: `explore` (default) makes every model grabbable and touchable, and `plan` keeps the interaction types from the ScenePlan. The plan itself is never changed.
+`SentenceStage` (`apps/xr-runtime/src/stage/`) builds, shows and removes one sentence's entities as a unit. Background prefetch is done by `SceneDirector` (`apps/xr-runtime/src/director/SceneDirector.ts`), which calls `stage.prepare` for index±1 once a sentence is ready, keeps only that window, and prepares make-before-break. Models are loaded through `GlbLoader`, with reference counts so shared assets are loaded once. `interactionMode` is a runtime setting: `explore` (default) makes every model grabbable and touchable, and `plan` keeps the interaction types from the ScenePlan. The plan itself is never changed.
 
 ### SoundPlayer
 
