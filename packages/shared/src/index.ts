@@ -41,3 +41,5 @@ export * from './generation';
 export * from './activity-result';
 export * from './discovery';
 export * from './conversation';
+export * from './page-reader';
+export * from './jobs';

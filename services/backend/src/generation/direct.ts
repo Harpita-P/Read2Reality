@@ -4,7 +4,7 @@ import { analyzeStory, planScene, type ProcessRunner } from '@wonderpages/genera
 import type { ScenePlan, StorybookAnalysis } from '@wonderpages/shared';
 import { createContext } from './context';
 import { buildPackage, type PackageResult } from './packaging';
-import { pageFiles, readAnalysis, readStory, recordAnalysis, recordPlan, recordStory } from './page';
+import { pageFiles, readAnalysis, readStory, readVisualContext, recordAnalysis, recordPlan, recordStory } from './page';
 import { GenerationError } from './paths';
 import { pageRequirements } from './narration';
 import { runAssetStep, runNarrationStep, runSoundStep, type StepContext, type StepResult } from './steps';
@@ -41,14 +41,15 @@ export async function generateDirect(o: DirectOptions): Promise<DirectResult> {
     if (o.story) recordStory(paths, o.pageId, o.story);
     if (o.analysis) recordAnalysis(paths, o.pageId, o.analysis);
     if (!existsSync(f.analysis) && !o.plan) {
-      const r = await analyzeStory(readStory(paths, o.pageId), { cwd: paths.root, ...(o.agentRunner ? { runner: o.agentRunner } : {}) });
+      const ctx = readVisualContext(paths, o.pageId);
+      const r = await analyzeStory(readStory(paths, o.pageId), { cwd: paths.root, ...(o.agentRunner ? { runner: o.agentRunner } : {}), ...(ctx ? { illustrationContext: ctx } : {}) });
       if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details });
       kiroCredits += r.metrics.credits ?? 0;
       recordAnalysis(paths, o.pageId, r.analysis);
     }
     let plan = o.plan;
     if (!plan && !existsSync(f.plan)) {
-      const r = await planScene(readAnalysis(paths, o.pageId), { cwd: paths.root, ...(o.agentRunner ? { runner: o.agentRunner } : {}) });
+      const r = await planScene(readAnalysis(paths, o.pageId), { cwd: paths.root, ...(o.agentRunner ? { runner: o.agentRunner } : {}), ...(ctx ? { illustrationContext: ctx } : {}) });
       if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details });
       kiroCredits += r.metrics.credits ?? 0;
       plan = r.plan;

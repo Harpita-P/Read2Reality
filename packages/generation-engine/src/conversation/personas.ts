@@ -184,6 +184,7 @@ export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly
       visualDescription: e.visualDescription,
       sentenceIds: e.sentenceIds,
       ...(e.characterEligibility ? { characterEligibility: e.characterEligibility } : {}),
+      ...(e.appearance ? { appearance: e.appearance } : {}),
     }));
   const config = {
     schemaVersion: CHARACTER_PERSONAS_SCHEMA_VERSION,

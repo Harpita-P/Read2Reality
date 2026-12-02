@@ -20,6 +20,9 @@ export const isBusy = (s: ConversationState): boolean => s !== 'idle';
 
 export const FRIENDLY = {
   error: "Let's try again later!",
+  disabled: "Talking isn't turned on for this story. Ask a grown-up.",
+  unknownCharacter: "I can't chat with this one right now.",
+  emptyQuestion: 'Ask me a question!',
   busy: 'One moment, then try again!',
   timeout: 'Tap Talk to Me when you are ready!',
   empty: "I didn't hear a question. Try again!",

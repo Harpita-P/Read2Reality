@@ -39,6 +39,20 @@ export function readRunConfig(paths: Paths, bookId: string): GenerationRunConfig
   return c;
 }
 
+/**
+ * How many workers may run at once: min(`max`, run.json budget.maxConcurrency). A missing run.json counts as the
+ * default (2); an unreadable or invalid one falls back to 1, the cheapest and safest cap.
+ */
+export function effectiveConcurrency(paths: Paths, bookId: string, max = 2): number {
+  const cap = Math.max(1, Math.floor(max));
+  try {
+    const n = readRunConfig(paths, bookId).budget.maxConcurrency;
+    return Number.isInteger(n) && n >= 1 ? Math.min(cap, n) : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export function writeRunConfig(paths: Paths, config: GenerationRunConfig): void {
   mkdirSync(dirname(paths.runConfig), { recursive: true });
   writeFileSync(paths.runConfig, JSON.stringify(config, null, 2) + '\n');
@@ -46,9 +60,15 @@ export function writeRunConfig(paths: Paths, config: GenerationRunConfig): void 
 
 /**
  * The conversation section of run.json with defaults applied; always safe to call (a missing file
- * means conversations are off). `approved` is true when the separate `approvals.conversation` or the
- * section's own `approved` flag is set; `approve --conversation` writes both. The turn service reads
- * this to enforce the enable flag and the budgets.
+ * means conversations are off).
+ *
+ * Flag semantics:
+ * - `enabled` + `enabledPages`: the parent's runtime authorization for conversations on a page. Survives revocation.
+ * - `maxConversationTtsCharacters` and the turn caps: the parent-approved runtime allowance (a combined total with
+ *   pregenerated greeting and fallback characters). Survives revocation.
+ * - `approved` (true when `approvals.conversation` or the section's own flag is set; `approve --conversation` writes
+ *   both): ONLY the generation-time approval to spend on pregenerating greetings and fallbacks. Revoked after every
+ *   generate run and not needed at runtime.
  */
 export function readConversationConfig(paths: Paths, bookId: string = basename(paths.book)): ConversationRunConfig {
   const cv = readRunConfig(paths, bookId);
@@ -80,4 +100,11 @@ export function setConversationEnabled(paths: Paths, bookId: string, pageId: str
 export function setConversationApproval(c: GenerationRunConfig, on: boolean): void {
   c.approvals.conversation = on;
   c.conversation = { ...DEFAULT_CONVERSATION_RUN_CONFIG, ...(c.conversation ?? {}), approved: on };
+}
+/** Turns every generation-time spend approval off. Budgets, `conversation.enabled` and `enabledPages` stay (runtime conversations keep working). Used after a generate phase so approvals never outlive the run they were given for. */
+export function revokeAllApprovals(paths: Paths, bookId: string): void {
+  const c = readRunConfig(paths, bookId);
+  c.approvals = { ...c.approvals, meshy: false, elevenlabs: false, narration: false, conversation: false };
+  if (c.conversation) c.conversation = { ...c.conversation, approved: false };
+  writeRunConfig(paths, c);
 }

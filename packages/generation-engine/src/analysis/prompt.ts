@@ -1,4 +1,4 @@
-import { DISCOVERY_CONFIG as C, type SegmentedSentence, type StorybookAnalysis } from '@wonderpages/shared';
+import { DISCOVERY_CONFIG as C, type SegmentedSentence, type StorybookAnalysis, type VisualContext } from '@wonderpages/shared';
 
 const escapeJson = (json: string): string =>
   json.replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026');
@@ -24,11 +24,32 @@ export function discoveryConfigBlock(): string {
  */
 export function buildPrompt(
   sentences: readonly SegmentedSentence[],
-  options: { discoveries?: boolean } = {},
+  options: { discoveries?: boolean; illustrationContext?: VisualContext } = {},
 ): string {
   const records = sentences.map((s) => ({ id: s.id, index: s.index, text: s.text }));
   const base = `<story_text>\n${escapeJson(JSON.stringify(records))}\n</story_text>`;
-  return options.discoveries === true ? `${base}\n${discoveryConfigBlock()}` : base;
+  const withContext = hasIllustrationContext(options.illustrationContext)
+    ? `${base}\n${illustrationContextBlock(options.illustrationContext)}`
+    : base;
+  return options.discoveries === true ? `${withContext}\n${discoveryConfigBlock()}` : withContext;
+}
+
+const hasIllustrationContext = (c: VisualContext | undefined): c is VisualContext => c !== undefined && c.entries.length > 0;
+
+/**
+ * The delimited illustration notes (subject, kind, attributes, setting, confirmed). Supplemental
+ * data only: the agent may attach an `appearance` to entities the story text already names.
+ */
+export function illustrationContextBlock(context: VisualContext): string {
+  const entries = context.entries.map((e) => ({
+    subject: e.subject,
+    kind: e.kind,
+    attributes: e.attributes,
+    ...(e.setting ? { setting: e.setting } : {}),
+    source: e.source,
+    confirmed: e.confirmed,
+  }));
+  return `<illustration_context>\n${escapeJson(JSON.stringify({ entries }))}\n</illustration_context>`;
 }
 
 /**
@@ -44,6 +65,7 @@ export function buildDiscoveryPrompt(analysis: StorybookAnalysis): string {
       kind: e.kind,
       visualDescription: e.visualDescription,
       sentenceIds: e.sentenceIds,
+      ...(e.appearance ? { appearance: e.appearance } : {}),
     })),
     vocabulary: analysis.vocabulary.map((v) => ({ word: v.word, entitySlugs: v.entitySlugs })),
   };

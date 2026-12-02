@@ -8,7 +8,9 @@ import { PlanAttempts } from './attempts';
 import { assertQueueComplete, requirementQueue } from './completion';
 import { Ledger } from './ledger';
 import { buildPackage } from './packaging';
-import { pageFiles, readRunStartMs, requirementSummaries } from './page';
+import { pageFiles, readPlan, readRunPhase, readRunStartMs, requirementSummaries } from './page';
+import { discoveryAnalysisDispatchSeed, discoveryAnalysisDone, discoveryPlanDispatchSeed, submitDiscoveryAnalysis, submitDiscoveryPlan } from './discoveryCrew';
+import { readPageFeatures } from './features';
 import { analysisDispatchSeed, planningDispatchSeed, submitAnalysis, submitPlan } from './submit';
 import { bookPaths, GenerationError } from './paths';
 import { runAssetStep, runNarrationStep, runSoundStep } from './steps';
@@ -25,6 +27,10 @@ const fail = (e: unknown) => {
   const g = e instanceof GenerationError ? e : new GenerationError('INTERNAL', String((e as Error)?.message ?? e).slice(0, 300));
   return { isError: true, content: [{ type: 'text' as const, text: JSON.stringify({ ok: false, code: g.code, message: g.message, details: g.details }) }] };
 };
+/** The Plan_Phase never dispatches generation workers: the paid queue and packaging tools refuse during a plan run. */
+function assertNotPlanPhase(paths: ReturnType<typeof bookPaths>, pageId: string): void {
+  if (readRunPhase(paths, pageId) === 'plan') throw new GenerationError('PLAN_PHASE', 'This is the plan phase: no generation requirement is dispatched and nothing is packaged. Finish the plan rounds and stop.');
+}
 const ids = { bookId: z.string().describe('Book id (kebab-case).'), pageId: z.string().describe('Page id (kebab-case).') };
 
 export async function startMcpServer(root: string, role: Role): Promise<void> {
@@ -51,8 +57,14 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
         const reqs = existsSync(f.plan) ? requirementSummaries(paths, pageId, ledger) : [];
         const eligible = existsSync(f.analysis) ? eligibleSlugs(readAnalysis(paths, pageId)) : [];
         const personas = existsSync(personasFile(paths, pageId));
-        const personasWanted = eligible.length > 0 && !personas && readConversationConfig(paths, bookId).approved;
-        return text({ ok: true, story: existsSync(f.story), analysis: existsSync(f.analysis), analysisPath: f.analysis, plan: existsSync(f.plan), planPath: f.plan, personas, personasWanted, eligibleCharacters: eligible, requirements: reqs });
+        // The page's parent toggles (features.json) gate the optional rounds; without the file nothing new is wanted.
+        const features = readPageFeatures(paths, pageId);
+        const personasWanted = eligible.length > 0 && !personas && (readConversationConfig(paths, bookId).approved || features?.conversations === true);
+        const planned = existsSync(f.plan);
+        const discoveriesInPlan = planned && (readPlan(paths, pageId).discoveries?.length ?? 0) > 0;
+        const discoveriesAnalysed = discoveryAnalysisDone(paths, pageId);
+        const discoveriesWanted = features?.discoveries === true && existsSync(f.analysis) && planned && !discoveriesInPlan && !discoveriesAnalysed;
+        return text({ ok: true, story: existsSync(f.story), analysis: existsSync(f.analysis), analysisPath: f.analysis, plan: planned, planPath: f.plan, personas, personasWanted, eligibleCharacters: eligible, discoveriesWanted, discoveriesAnalysed, discoveries: discoveriesInPlan, phase: readRunPhase(paths, pageId) ?? null, requirements: reqs });
       } catch (e) {
         return fail(e);
       }
@@ -93,6 +105,40 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
         return fail(e);
       }
     });
+    server.registerTool('discovery_analysis_seed', { description: 'The exact seed to dispatch to the storybook-analyst worker for the Word Discovery round (discovery mode), budget line included. Pass it unchanged: submit_discovery_analysis rejects any other input.', inputSchema: ids }, async ({ bookId, pageId }) => {
+      try {
+        const { paths } = ledgerFor(bookId);
+        return text({ ok: true, seed: discoveryAnalysisDispatchSeed(paths, pageId), acceptancePath: pageFiles(paths, pageId).dir + '/discoveries.analysis.json' });
+      } catch (e) {
+        return fail(e);
+      }
+    });
+    server.registerTool('submit_discovery_analysis', { description: "Validate the storybook-analyst worker's discovery reply (read from its Crew session) and record it. The analysis itself is not changed until the discovery plan is submitted.", inputSchema: { ...ids, workerSession: z.string() } }, async ({ bookId, pageId, workerSession }) => {
+      try {
+        const { paths } = ledgerFor(bookId);
+        const { discoveries, seedSha256 } = submitDiscoveryAnalysis(paths, pageId, workerSession);
+        return text({ ok: true, seedSha256, discoveries: discoveries.length, words: discoveries.map((d) => d.word) });
+      } catch (e) {
+        return fail(e);
+      }
+    });
+    server.registerTool('discovery_plan_seed', { description: 'The exact seed to dispatch to the scene-architect worker for the Word Discovery round (discovery mode), budget line included. Fails with NO_DISCOVERIES when the analyst found none (skip the round).', inputSchema: ids }, async ({ bookId, pageId }) => {
+      try {
+        const { paths } = ledgerFor(bookId);
+        return text({ ok: true, seed: discoveryPlanDispatchSeed(paths, pageId), acceptancePath: pageFiles(paths, pageId).plan });
+      } catch (e) {
+        return fail(e);
+      }
+    });
+    server.registerTool('submit_discovery_plan', { description: "Validate and compile the scene-architect worker's discovery reply, merge it into the plan (story part must stay identical) and register the new requirements as pending. Nothing paid runs.", inputSchema: { ...ids, workerSession: z.string() } }, async ({ bookId, pageId, workerSession }) => {
+      try {
+        const { paths, ledger } = ledgerFor(bookId);
+        const { report, seedSha256 } = submitDiscoveryPlan(paths, pageId, ledger, workerSession);
+        return text({ ok: true, seedSha256, counts: report.counts, estimate: report.estimate });
+      } catch (e) {
+        return fail(e);
+      }
+    });
     server.registerTool(
       'persona_seed',
       { description: 'The exact seed to dispatch to the character-persona-designer worker, budget line included (it embeds the account voice list). Pass it unchanged: submit_personas rejects any other input. Fails with NO_ELIGIBLE_CHARACTERS when the analysis has no eligible character.', inputSchema: { ...ids, only: z.string().optional().describe('Optional entity slug to plan a single character.') } },
@@ -124,6 +170,7 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
       async ({ bookId, pageId }) => {
         try {
           const { paths, ledger } = ledgerFor(bookId);
+          assertNotPlanPhase(paths, pageId);
           const q = requirementQueue(paths, pageId, ledger, runStart(paths, pageId));
           return text({ ok: true, total: q.items.length, pendingCount: q.pending.length, complete: q.complete, requirements: q.items });
         } catch (e) {
@@ -134,6 +181,7 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
     server.registerTool('package_page', { description: 'Assemble the experience package from the ledger. Refused with REQUIREMENTS_PENDING until every requirement has a terminal result from this run.', inputSchema: ids }, async ({ bookId, pageId }) => {
       try {
         const { paths, ledger } = ledgerFor(bookId);
+        assertNotPlanPhase(paths, pageId);
         const since = runStart(paths, pageId);
         assertQueueComplete(requirementQueue(paths, pageId, ledger, since));
         const r = buildPackage(paths, pageId, ledger, { mode: 'crew', startedAt: new Date(since).toISOString() });

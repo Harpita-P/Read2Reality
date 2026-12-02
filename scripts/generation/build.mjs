@@ -19,6 +19,8 @@ export async function buildGeneration() {
     format: 'esm',
     target: 'node20',
     logLevel: 'warning',
+    // sharp is native (prebuilt platform binaries); it must load from node_modules, not the bundle.
+    external: ['sharp'],
     // Some bundled dependencies still call require().
     banner: { js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);" },
     tsconfig: join(root, 'tsconfig.json'),

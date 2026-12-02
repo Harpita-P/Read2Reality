@@ -13,9 +13,14 @@ import { formatNarrationReport, planNarrationForPage } from './narrationPage';
 import { listVoices } from './elevenLabs';
 import { rankVoices } from './voiceRanking';
 import { formatPersonaReport, personaReportFile, planPersonasForPage } from './personas';
-import { readConversationConfig, readRunConfig, setConversationApproval, setConversationEnabled, writeRunConfig } from './runConfig';
+import { readConversationConfig, readRunConfig, revokeAllApprovals, setConversationApproval, setConversationEnabled, writeRunConfig } from './runConfig';
+import { buildCostReport, writeCostReport } from './costReport';
+import { assertGenerateApprovals } from './resume';
+import { planPageDirect } from './planPhase';
+import { Ledger } from './ledger';
 import { DEFAULT_CONVERSATION_RUN_CONFIG } from '@wonderpages/shared';
 import { reconcile } from './steps';
+import { packageOnly, recoverPage } from './recover';
 import { totals } from './ledger';
 import { existsSync } from 'node:fs';
 
@@ -64,6 +69,7 @@ const USAGE = `usage: generation <command> [flags]
   budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N] [--narration-characters N]
          [--conversation-characters N] [--conversation-turns-session N] [--conversation-turns-character N]
   approve --book <id> [--meshy] [--elevenlabs] [--narration] [--conversation] [--revoke]
+         (--conversation approves only generation-time greeting and fallback speech; runtime talking needs 'conversation --enable', not this approval)
   recompile-plan --book <id> --page <id> (--intent <file> | --plan <file>) [--allow-new]
                                                     replace the page plan; fails if a requirement key is not succeeded
   plan-discoveries --book <id> --page <id> [--analysis <file>] [--dry-run]
@@ -74,7 +80,7 @@ const USAGE = `usage: generation <command> [flags]
                                                     must be in the account list and differ from the narrator)
                                                     plan character personas, greetings and fallbacks (Kiro inference and the
                                                     free voice list, no paid step); prints and saves the persona cost report
-  conversation --book <id> --page <id> (--enable | --disable)
+  conversation --book <id> --page <id> (--enable | --disable)   (runtime on/off switch for a page; survives approval revocation)
                                                     parent switch for Talk to the Story on one page (writes run.json)
   plan-narration --book <id> --page <id> [--voice <id>] [--model <id>] [--speed 0.7-1.2]
                                                     add Read Aloud narration to a planned page (free dry report: cost in
@@ -83,8 +89,18 @@ const USAGE = `usage: generation <command> [flags]
                                                     narrator = warm, expressive, clear, gentle female storybook voice;
                                                     character = playful, expressive, cartoon-like animated voice
                                                     (a narrator voice must differ from every character voice)
-  direct --book <id> --page <id>                    run the pipeline in Direct_Mode
-  crew --book <id> --page <id> [--timeout S] [--idle-grace S] [--kiro-budget N]
+  plan --book <id> --page <id>                      Direct-mode Plan_Phase: analysis, planning, discoveries, personas, narration plan and
+                                                    the cost report (Kiro inference only, no paid step; needs every approval off)
+  cost-report --book <id> --page <id>               recompute and save the cost report of a planned page (free)
+  direct --book <id> --page <id> [--revoke-approvals-after]
+                                                    run the pipeline in Direct_Mode
+  crew --book <id> --page <id> [--phase plan|generate] [--timeout S] [--idle-grace S] [--kiro-budget N] [--revoke-approvals-after]
+                                                    --phase plan: no-spend Plan_Phase, ends with the cost report;
+                                                    --phase generate: requirements and packaging after approval
+  recover --book <id> --page <id>                   re-download finished Meshy tasks whose GLB was rejected (free; never submits,
+                                                    needs no approval), optimize oversize files locally, then rebuild the package
+  package --book <id> --page <id>                   rebuild the experience package from the ledger (no Crew, no Kiro, no provider
+                                                    spend; also re-downloads recoverable assets)
   status --book <id> [--page <id>]
   reconcile --book <id> --key <key> (--adopt-preview <id> | --adopt-refine <id> | --mark-failed)
 common: --root <dir> (default: current directory)`;
@@ -222,8 +238,21 @@ export async function main(argv: string[]): Promise<number> {
       out({ ok: true, ...(role ? { rankedFor: role } : {}), voices: role ? rankVoices(all, role) : all });
       return 0;
     }
+    case 'plan': {
+      const r = await planPageDirect(root, book(), page());
+      out({ ok: true, mode: 'direct', phase: 'plan', costReport: r.file, totals: r.report.totals, estimatedMinutes: r.report.estimatedMinutes, kiroCredits: r.kiroCredits });
+      return 0;
+    }
+    case 'cost-report': {
+      const paths = bookPaths(root, book());
+      const report = buildCostReport(paths, page(), new Ledger(paths.ledger, paths.lock, book()));
+      out({ ok: true, costReport: writeCostReport(paths, page(), report), totals: report.totals, suggestedCaps: report.suggestedCaps });
+      return 0;
+    }
     case 'direct': {
+      if (flags['revoke-approvals-after'] === true) guardGenerate(root, book(), page()); // job-driven run: approvals must cover the pending work
       const r = await generateExperience({ mode: 'direct', root, bookId: book(), pageId: page() });
+      if (flags['revoke-approvals-after'] === true) revokeAllApprovals(bookPaths(root, book()), book());
       out({ ok: true, complete: r.package?.complete, dir: r.package?.dir, kiroCredits: r.kiroCredits, steps: r.steps?.map(({ key, kind, id, status, code, message }) => ({ key, kind, id, status, code, message })) });
       return r.package?.complete ? 0 : 2;
     }
@@ -231,15 +260,35 @@ export async function main(argv: string[]): Promise<number> {
       const timeout = num(flags, 'timeout');
       const grace = num(flags, 'idle-grace');
       const kiro = num(flags, 'kiro-budget');
+      const phase = flags.phase;
+      if (phase !== undefined && phase !== 'plan' && phase !== 'generate') throw new GenerationError('USAGE', '--phase must be plan or generate.');
+      if (phase === 'generate') guardGenerate(root, book(), page());
       const r = await generateExperience({
         mode: 'crew',
         root,
         bookId: book(),
         pageId: page(),
-        crew: { ...(timeout !== undefined ? { timeoutSeconds: timeout } : {}), ...(grace !== undefined ? { idleGraceSeconds: grace } : {}), ...(kiro !== undefined ? { kiroBudget: kiro } : {}) },
+        crew: { ...(phase ? { phase } : {}), ...(flags['revoke-approvals-after'] === true ? { revokeApprovalsAfter: true } : {}), ...(timeout !== undefined ? { timeoutSeconds: timeout } : {}), ...(grace !== undefined ? { idleGraceSeconds: grace } : {}), ...(kiro !== undefined ? { kiroBudget: kiro } : {}) },
       });
-      out({ ...r.crew, ...(r.package ? { complete: r.package.complete, dir: r.package.dir } : {}) });
-      return r.crew?.ok ? 0 : 1;
+      out({ ...r.crew, ...(phase ? { phase } : {}), ...(r.package ? { complete: r.package.complete, dir: r.package.dir } : {}), ...(r.costReportFile ? { costReport: r.costReportFile, totals: r.costReport?.totals } : {}) });
+      return r.crew?.ok && (phase !== 'plan' || r.costReport) ? 0 : 1;
+    }
+    case 'recover':
+    case 'package': {
+      const ctx = createContext(root, book());
+      try {
+        const r = await recoverPage(ctx, page());
+        const summary = (x: { key: string; id: string; status: string; message: string; code?: string; optimization?: unknown }) => ({ key: x.key, id: x.id, status: x.status, message: x.message, ...(x.code ? { code: x.code } : {}), ...(x.optimization ? { optimization: x.optimization } : {}) });
+        if (command === 'recover' && r.failed.length > 0) {
+          out({ ok: false, recovered: r.recovered.map(summary), failed: r.failed.map(summary), message: 'Not recovered; the package was not rebuilt.' });
+          return 1;
+        }
+        const pkg = packageOnly(ctx, page());
+        out({ ok: true, recovered: r.recovered.map(summary), failed: r.failed.map(summary), ...(command === 'recover' && r.recovered.length === 0 ? { message: 'Nothing to recover.' } : {}), complete: pkg.complete, dir: pkg.dir });
+        return pkg.complete ? 0 : 2;
+      } finally {
+        await ctx.close();
+      }
     }
     case 'status': {
       const ctx = createContext(root, book());
@@ -264,6 +313,13 @@ export async function main(argv: string[]): Promise<number> {
       process.stderr.write(USAGE + '\n');
       return command === undefined || command === 'help' || flags.help === true ? 0 : 2;
   }
+}
+
+/** Refuses to start a generate run whose workers could only skip (no Kiro credits are spent on it). */
+function guardGenerate(root: string, bookId: string, pageId: string): void {
+  const paths = bookPaths(root, bookId);
+  if (!existsSync(pageFiles(paths, pageId).plan)) return; // the pipeline reports the missing plan itself
+  assertGenerateApprovals(paths, bookId, pageId, new Ledger(paths.ledger, paths.lock, bookId));
 }
 
 function readRunConfigCheck(c: { budget: { maxConcurrency: number; maxAttemptsPerRequirement: number } }): void {

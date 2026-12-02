@@ -2,7 +2,7 @@ export { analyzeStory, emptyAnalysis, EMPTY_INPUT_WARNING } from './service';
 export type { AnalyzeOptions, AnalyzeResult } from './service';
 export { assembleAnalysis } from './assemble';
 export { segmentStory, normalizeWhitespace } from './segmenter';
-export { buildPrompt } from './prompt';
+export { buildPrompt, illustrationContextBlock } from './prompt';
 export { validateAgentOutput } from './validator';
 export { parseFinalText } from './finalText';
 export { parseStream, extractRunFinished, sumCredits, JsonlStreamParser } from './jsonl';

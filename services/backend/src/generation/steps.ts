@@ -4,12 +4,13 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_CONVERSATION_RUN_CONFIG, type GenerationRunConfig, type LedgerEntry, type RequirementInputs } from '@wonderpages/shared';
+import { DEFAULT_CONVERSATION_RUN_CONFIG, type GenerationRunConfig, type GlbOptimization, type LedgerEntry, type RequirementInputs } from '@wonderpages/shared';
 import { conversationAllowance, runtimeAnswerCharacters } from './conversationBudget';
 import { decide, type Ledger, totals } from './ledger';
 import { GenerationError, type Paths } from './paths';
 import { narrationDuration, narrationWords } from './narration';
 import { type MeshyProvider, type NarrationProvider, ProviderError, type SoundProvider } from './providers';
+import { optimizeGlb, type OptimizeOptions } from './optimizeGlb';
 import { validateAudio, validateGlb } from './validateArtifact';
 
 export const SUBMIT_STALE_MS = 10 * 60_000;
@@ -23,6 +24,8 @@ export interface StepContext {
   sound?: () => SoundProvider;
   narration?: () => NarrationProvider;
   now?: () => number;
+  /** Downloaded GLB limits; tests lower them. Defaults are MAX_GLB_BYTES and the optimizer's defaults. */
+  glb?: { maxBytes?: number; optimize?: OptimizeOptions };
 }
 
 export type StepStatus = 'succeeded' | 'in_progress' | 'busy' | 'failed' | 'ambiguous' | 'skipped';
@@ -39,6 +42,8 @@ export interface StepResult {
   code?: string;
   message: string;
   resultPath: string;
+  /** Set when the cached GLB is an optimized version of an oversize download. */
+  optimization?: GlbOptimization;
 }
 
 const iso = () => new Date().toISOString();
@@ -61,13 +66,13 @@ function idOf(inputs: RequirementInputs): string {
 /** Writes the worker artifact (a result file) and returns the step result. */
 function finish(ctx: StepContext, e: LedgerEntry, status: StepStatus, done: boolean, reused: boolean, message: string, code?: string): StepResult {
   const resultPath = resultPathFor(ctx.paths, e.key);
-  const r: StepResult = { key: e.key, kind: e.kind, id: idOf(e.inputs), status, done, reused, message, resultPath, ...(code ? { code } : {}), ...(e.file ? { file: e.file.path } : {}) };
+  const r: StepResult = { key: e.key, kind: e.kind, id: idOf(e.inputs), status, done, reused, message, resultPath, ...(code ? { code } : {}), ...(e.file ? { file: e.file.path } : {}), ...(e.optimization ? { optimization: e.optimization } : {}) };
   mkdirSync(ctx.paths.results, { recursive: true });
   writeFileSync(resultPath, JSON.stringify({ ...r, ledgerStatus: e.status, updatedAt: iso() }, null, 2) + '\n');
   return r;
 }
 
-type Claim = { kind: 'reuse' } | { kind: 'busy' } | { kind: 'blocked'; code: string; message: string; status: StepStatus } | { kind: 'go' };
+type Claim = { kind: 'reuse' } | { kind: 'recover' } | { kind: 'busy' } | { kind: 'blocked'; code: string; message: string; status: StepStatus } | { kind: 'go' };
 
 /** Common first claim: reuse, block, mark stale submissions ambiguous, or reserve budget. */
 function firstClaim(ctx: StepContext, key: string, reserve: (e: LedgerEntry, l: Parameters<Parameters<Ledger['update']>[0]>[0]) => { code: string; message: string } | null): { claim: Claim; entry: LedgerEntry } {
@@ -87,6 +92,7 @@ function firstClaim(ctx: StepContext, key: string, reserve: (e: LedgerEntry, l: 
     }
     const d = decide(e, ctx.config.budget, cachedFileOk);
     if (d.action === 'reuse') return { claim: { kind: 'reuse' }, entry: snapshot() };
+    if (d.action === 'recover') return { claim: { kind: 'recover' }, entry: snapshot() };
     if (d.action === 'blocked') return { claim: { kind: 'blocked', code: d.code, message: d.message, status: d.code === 'AMBIGUOUS' ? 'ambiguous' : 'skipped' }, entry: snapshot() };
     if (d.action === 'resume') return { claim: { kind: 'go' }, entry: snapshot() };
     const refusal = reserve(e, l);
@@ -160,6 +166,12 @@ export async function runAssetStep(ctx: StepContext, key: string, sliceSeconds =
   if (claim.kind === 'busy') return finish(ctx, entry, 'busy', false, false, 'Another worker is submitting this requirement; call again shortly.');
   if (claim.kind === 'blocked') return finish(ctx, entry, claim.status, true, false, claim.message, claim.code);
   if (!ctx.meshy) throw new GenerationError('NO_PROVIDER', 'No Meshy provider configured.');
+  // Recover: the refine task finished and was paid; only its download was rejected. Download it again (free), no
+  // submission, no reservation, no attempt and no cost change. Never needs the Meshy approval.
+  if (claim.kind === 'recover') {
+    const meshy = await ctx.meshy();
+    return downloadAndStore(ctx, key, entry, meshy, undefined);
+  }
   const inputs = entry.inputs as Extract<RequirementInputs, { kind: 'asset' }>;
   const meshy = await ctx.meshy();
   const deadline = (ctx.now?.() ?? Date.now()) + sliceSeconds * 1000;
@@ -226,32 +238,7 @@ export async function runAssetStep(ctx: StepContext, key: string, sliceSeconds =
       const preview = e.cost.providerReported?.previewCredits ?? cfg.meshy.estimatedPreviewCredits;
       if (s.status === 'SUCCEEDED') {
         const credits = preview + (s.consumedCredits ?? cfg.meshy.estimatedRefineCredits);
-        mkdirSync(ctx.paths.assetCache, { recursive: true });
-        const tmp = join(ctx.paths.assetCache, `${keyHash(key)}.download.glb`);
-        const final = join(ctx.paths.assetCache, `${keyHash(key)}.glb`);
-        rmSync(tmp, { force: true });
-        await meshy.downloadGlb(e.providerTaskIds.refine!, tmp);
-        const buf = existsSync(tmp) ? readFileSync(tmp) : new Uint8Array();
-        const check = validateGlb(buf);
-        if (!check.ok) {
-          rmSync(tmp, { force: true });
-          e = patch(ctx, key, (x) => {
-            x.status = 'failed';
-            delete x.reservation;
-            x.cost.meshyCredits = credits;
-            x.lastError = { code: 'INVALID_GLB', message: check.reason };
-          });
-          return finish(ctx, e, 'failed', false, false, `Downloaded GLB rejected: ${check.reason}`, 'INVALID_GLB');
-        }
-        renameSync(tmp, final);
-        e = patch(ctx, key, (x) => {
-          x.status = 'succeeded';
-          x.phase = 'download';
-          delete x.reservation;
-          x.cost.meshyCredits = credits;
-          x.file = { path: final, sha256: sha256(buf), bytes: buf.length };
-        });
-        return finish(ctx, e, 'succeeded', true, false, `Generated and validated (${buf.length} bytes, ${credits} Meshy credits).`);
+        return downloadAndStore(ctx, key, e, meshy, credits);
       }
       if (['FAILED', 'CANCELED', 'EXPIRED'].includes(s.status)) {
         e = patch(ctx, key, (x) => {
@@ -268,6 +255,73 @@ export async function runAssetStep(ctx: StepContext, key: string, sliceSeconds =
     // Anything else changed under us (another worker); report and let the caller call again.
     return finish(ctx, e, 'busy', false, false, `Entry is ${e.status}; call again.`);
   }
+}
+
+const SIZE_REJECTION = /^file larger than /;
+
+/**
+ * Downloads a finished refine task, validates it (optimizing an oversize file locally), caches it and marks the entry
+ * succeeded. `credits` is the Meshy cost to record for a normal run; undefined for a recovery, which leaves cost,
+ * attempts and reservations untouched and keeps a failed entry recoverable.
+ */
+async function downloadAndStore(ctx: StepContext, key: string, entry: LedgerEntry, meshy: MeshyProvider, credits: number | undefined): Promise<StepResult> {
+  const recovering = credits === undefined;
+  mkdirSync(ctx.paths.assetCache, { recursive: true });
+  const tmp = join(ctx.paths.assetCache, `${keyHash(key)}.download.glb`);
+  const final = join(ctx.paths.assetCache, `${keyHash(key)}.glb`);
+  const optTmp = `${final}.optimizing.tmp`;
+  rmSync(tmp, { force: true });
+  rmSync(optTmp, { force: true });
+  try {
+    await meshy.downloadGlb(entry.providerTaskIds.refine!, tmp);
+  } catch (err) {
+    rmSync(tmp, { force: true });
+    if (!recovering) throw err;
+    return finish(ctx, entry, 'failed', false, false, `Recovery download failed: ${String((err as Error)?.message ?? err).slice(0, 200)}`, 'RECOVER_DOWNLOAD_FAILED');
+  }
+  let buf: Uint8Array = existsSync(tmp) ? readFileSync(tmp) : new Uint8Array();
+  const maxBytes = ctx.glb?.maxBytes;
+  let check = validateGlb(buf, maxBytes);
+  let optimization: GlbOptimization | undefined;
+  // Only an otherwise valid GLB that is too big is worth reducing; every other failure rejects immediately.
+  const structural = !check.ok && SIZE_REJECTION.test(check.reason) ? validateGlb(buf, Number.POSITIVE_INFINITY) : undefined;
+  if (structural && !structural.ok) check = structural; // too big and also broken: report the real problem
+  else if (structural) {
+    const r = await optimizeGlb(buf, { ...ctx.glb?.optimize, ...(maxBytes !== undefined ? { maxBytes } : {}) });
+    if (r.ok) {
+      buf = r.glb;
+      optimization = r.optimization;
+      check = validateGlb(buf, maxBytes);
+    } else check = { ok: false, reason: r.reason };
+  }
+  if (!check.ok) {
+    rmSync(tmp, { force: true });
+    const e = patch(ctx, key, (x) => {
+      x.status = 'failed';
+      delete x.reservation;
+      if (credits !== undefined) x.cost.meshyCredits = credits;
+      x.lastError = { code: 'INVALID_GLB', message: check.reason };
+    });
+    return finish(ctx, e, 'failed', false, false, `Downloaded GLB rejected: ${check.reason}`, 'INVALID_GLB');
+  }
+  if (optimization) {
+    writeFileSync(optTmp, buf);
+    renameSync(optTmp, final);
+    rmSync(tmp, { force: true });
+  } else renameSync(tmp, final);
+  const e = patch(ctx, key, (x) => {
+    x.status = 'succeeded';
+    x.phase = 'download';
+    delete x.reservation;
+    delete x.lastError;
+    if (credits !== undefined) x.cost.meshyCredits = credits;
+    x.file = { path: final, sha256: sha256(buf), bytes: buf.length };
+    if (optimization) x.optimization = optimization;
+    else delete x.optimization;
+  });
+  const spent = e.cost.meshyCredits ?? 0;
+  const note = optimization ? ` Optimized locally from ${optimization.originalBytes} to ${optimization.optimizedBytes} bytes.` : '';
+  return finish(ctx, e, 'succeeded', true, false, recovering ? `Recovered by downloading the existing task again (${buf.length} bytes, no new Meshy credits).${note}` : `Generated and validated (${buf.length} bytes, ${spent} Meshy credits).${note}`);
 }
 
 // ----------------------------------------------------------------------------------------- sounds

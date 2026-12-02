@@ -1,6 +1,7 @@
 // Storybook analysis contracts. Types and plain constants only; no runtime dependencies.
 import type { CharacterEligibility, ConversationIssueCode } from './conversation';
 import type { AnalysisDiscovery, DiscoveryIssueCode } from './discovery';
+import type { Appearance } from './page-reader';
 
 export const STORYBOOK_ANALYSIS_SCHEMA_VERSION = 'storybook-analysis.v1' as const;
 export const AGENT_OUTPUT_SCHEMA_VERSION = 'storybook-analysis.agent.v1' as const;
@@ -53,6 +54,8 @@ export interface AnalysisEntity {
   sentenceIds: string[];
   /** Optional semantic flag: may this entity talk? Old analyses omit it. */
   characterEligibility?: CharacterEligibility;
+  /** Optional illustration/parent-supplied look, only for entities the text names. Old analyses omit it. */
+  appearance?: Appearance;
 }
 
 export interface AnalysisVocabularyEntry {

@@ -19,6 +19,7 @@ export function buildScenePlanPrompt(analysis: StorybookAnalysis): string {
       kind: e.kind,
       visualDescription: e.visualDescription,
       sentenceIds: e.sentenceIds,
+      ...(e.appearance ? { appearance: e.appearance } : {}),
     })),
     vocabulary: analysis.vocabulary,
   };

@@ -1,0 +1,405 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Create `services/backend/src/server/` (route table from design.md), esbuild bundle to `.generation/bin/server.mjs`, `npm run api` script; mount existing `experiences`, `speech-token` and `conversation` handlers unchanged": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224740209
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224753814
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225738313
+      }
+    ],
+    "1.2 Add Pairing_Token generation and printing (LAN URL + QR code), Bearer auth middleware, Origin/Host allowlist, body-size and rate limits, and per-job Approval_Nonce checks on `/approve`": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224740284
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225738357
+      }
+    ],
+    "1.3 Add signed short-lived preview URLs for `<img>`, `<audio>`, `<model-viewer>` asset references": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224740693
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225738398
+      }
+    ],
+    "1.4 Add Vite proxy config for `apps/companion` (new, HTTPS, host 0.0.0.0, port 5174) and `apps/xr-runtime`; remove the three `ssrLoadModule` middleware plugins from `apps/xr-runtime/vite.config.ts`": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224740874
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225738455
+      }
+    ],
+    "1.5 Implement the Job state file, lifecycle (`created…ready|failed|cancelled`), detached child process runner, restart reattachment, cancel, retry, reconcile and direct-fallback endpoints": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741080
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225738498
+      }
+    ],
+    "2.1 Define `PageReader` interface and `GeminiPageReader` adapter (`services/backend/src/pagereader/`) per design.md; confirm the exact `generateContent` request/response shape against current Gemini docs before writing the adapter": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741128
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224753873
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225739813
+      }
+    ],
+    "2.2 Add the deterministic PageReader output validator (sentence count cap, length caps, banned-content screen) and `GET /api/page-reader/status`": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741442
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225740919
+      }
+    ],
+    "2.3 Add `POST/DELETE /api/stories/:book/:page/image` (magic-byte check, size cap, EXIF strip, store under `.generation/<book>/pages/<page>/source.*`, delete control) and `POST /api/stories/:book/:page/text`": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741570
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225741765
+      }
+    ],
+    "2.4 Add `VisualContext`/`Appearance` shared types, `PUT /api/stories/:book/:page/context`, and extend the analyst's `<illustration_context>` input, the analysis validator, the prompt validator and the Color & Paint grounding check per design.md": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741604
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225742775
+      }
+    ],
+    "3.1 Add the `phase: 'plan' | 'generate'` parameter to `conductorSeed`, split Plan_Phase (analysis, planning, discovery and persona rounds, narration plan, no spend) from Generate_Phase (assets, sounds, narration/greeting audio, packaging) and compute the `CostReport`": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741688
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225748960
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227093781
+      }
+    ],
+    "3.2 Add discovery-round conductor seed/submit tools in `mcpServer.ts` following the `persona_seed`/`submit_personas` pattern, with exact-seed transcript verification": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741715
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227093826
+      }
+    ],
+    "3.3 Wire the Job runner to Plan_Phase/Generate_Phase, the approval endpoint writing run.json budgets only after a valid Approval_Nonce, and the mode label (crew/direct) on job snapshots": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741746
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227093864
+      }
+    ],
+    "3.4 Implement the `EventNormalizer` (goal matching, ledger/transcript/job-state tailing, event schema in `packages/shared`) and `GET /api/jobs/:id/events` SSE with `Last-Event-ID` resume, `GET /api/jobs/:id` snapshot": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741773
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227093935
+      }
+    ],
+    "4.1 Scaffold `apps/companion` (Vite + React + TypeScript), routing, `JobContext`, Read2Reality design-system tokens and base layout": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741803
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225749591
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227094374
+      }
+    ],
+    "4.2 Build the Input screen (Scan a Page, Upload an Image, Enter Text) with image preview/retake/replace, client-side downsize-to-1600px and metadata strip, and the pre-upload disclosure text": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741829
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227095173
+      }
+    ],
+    "4.3 Build the Review and Customize screens: source image beside editable sentences (edit/add/delete/reorder), editable visual descriptions with confirmed toggle, feature toggles (narration, word discovery/fun facts, activities, conversations default off), voice shortlist with `preview_url` playback, live estimate updates": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741855
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227096317
+      }
+    ],
+    "4.4 Build the Cost_Report and approval UI (editable Meshy/ElevenLabs caps, Approve/Cancel, retry and reconcile actions, mode label)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741880
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227099989
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227641076
+      }
+    ],
+    "5.1 Implement the `SseClient` hook and the SVG agent-constellation visualization (Conductor centre; analyst/architect/asset/sound/persona nodes; delegation-edge animation on real events; stage-order labels; per-agent status, task counts, artifact callouts; cost/cache/progress; Direct-mode badge)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741912
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227641222
+      }
+    ],
+    "5.2 Build the Ready screen (summary counts, model/audio/persona previews via signed URLs, book/page id, Lobby URL, QR code, adb reverse instruction, Make another)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224741940
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227100965
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227641259
+      }
+    ],
+    "5.3 Implement the xr-runtime Lobby route (`/?lobby=1` and bare `/`) polling `GET /api/experiences`, newest-ready highlight, \"Open your story\" to the existing `?book=&page=` flow, manual Enter XR unchanged": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224742347
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227642213
+      }
+    ],
+    "6.1 Checkpoint — run typecheck and build across `apps/companion`, `apps/xr-runtime` and `services/backend`; ensure all unit/property tests pass; ask the user if questions arise": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224742389
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227643014
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227987586
+      }
+    ],
+    "6.2 STOP and ask the user to run the end-to-end workflow with a real page on their device (`GEMINI_API_KEY` needed in `.env`; the user approves paid Crew generation inside the app). Do not proceed to 6.3 without that confirmation.": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224742429
+      },
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227987650
+      },
+      {
+        "executionId": "8087b4bf-f45d-4d67-a102-c75580d3f80f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796236641183
+      }
+    ],
+    "6.3 After confirmation: update README (external processing disclosure, parental review note, Spec 8 section), update the Kiro usage log, write a spec8-style validation doc, run the full regression suite once, commit and push": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796224742473
+      },
+      {
+        "executionId": "8087b4bf-f45d-4d67-a102-c75580d3f80f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796236641260
+      }
+    ],
+    "1. API server, security, Vite wiring and job/approval endpoints": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225738521
+      }
+    ],
+    "1.6 Write unit tests for the auth middleware (token required/rejected, Origin/Host allowlist, Approval_Nonce) and the Job lifecycle (cancel leaves cache untouched; direct-fallback skips completed requirement keys)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225739020
+      }
+    ],
+    "2. PageReader, visual context grounding and story/upload endpoints": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225742803
+      }
+    ],
+    "2.5 Write the farm-fixture regression test (requirement keys and cache entries unchanged with no `visualContext.json`)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225743574
+      }
+    ],
+    "2.6 Write property tests for prompt-word validation and Color & Paint grounding": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225744460
+      }
+    ],
+    "2.7 Write unit tests for upload validation and the PageReader output validator (mocked provider response, no real API call)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796225745146
+      }
+    ],
+    "3. Crew phases, job runner integration and live events": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227093957
+      }
+    ],
+    "3.5 Write unit tests for the EventNormalizer against fixed sample ledger/transcript fixtures (expected event sequence)": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227094000
+      }
+    ],
+    "4. Companion app, part A: shell, Input, Review, Customize, cost and approval": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227641171
+      }
+    ],
+    "5. Companion app, part B: live visualization, Ready screen, headset lobby": [
+      {
+        "executionId": "d7bc4fab-c1d4-4cd4-9346-ca41b203fe2c",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796227642275
+      }
+    ],
+    "6.3 After the confirmation (received): update README (external processing disclosure, parental review note, Spec 8 section), update the Kiro usage log, write a spec8-style validation doc, run the full regression suite once, commit and push": [
+      {
+        "executionId": "8087b4bf-f45d-4d67-a102-c75580d3f80f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796236989684
+      }
+    ],
+    "6. Checkpoint, validation and release": [
+      {
+        "executionId": "8087b4bf-f45d-4d67-a102-c75580d3f80f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796236989718
+      }
+    ]
+  }
+}

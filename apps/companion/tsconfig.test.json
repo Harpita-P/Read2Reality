@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "composite": false,
+    "declaration": false,
+    "declarationMap": false,
+    "noEmit": true,
+    "incremental": false,
+    "types": ["vite/client", "node"],
+    "rootDir": "../.."
+  },
+  "include": ["src/**/*"],
+  "exclude": []
+}

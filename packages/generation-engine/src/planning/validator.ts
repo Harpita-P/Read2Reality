@@ -32,6 +32,8 @@ import {
 import { matchesSpokenAnswer, normalizeSpoken } from '@wonderpages/xr-behaviors';
 import {
   PROMPT_BOUNDS,
+  illustrationColorGrounding,
+  ungroundedPromptWords,
   validateGenerationPrompt,
   type GenerationPromptKind,
 } from './generationPrompt';
@@ -242,6 +244,7 @@ export function validateScenePlanIntent(
   // ---- Analysis indexes ----
   const entityBySlug = new Map(analysis.entities.map((e) => [e.slug, e]));
   const sentenceById = new Map(analysis.sentences.map((s) => [s.id, s]));
+  const storyText = analysis.sentences.map((s) => s.text).join(' ');
   const vocabByWord = new Map(analysis.vocabulary.map((v) => [v.word.toLowerCase(), v]));
   /**
    * A vocabulary entry for `word`, or for its regular plural when `word` is the singular
@@ -362,6 +365,19 @@ export function validateScenePlanIntent(
             assetPromptsBySlug.set(a.entitySlug, [...(assetPromptsBySlug.get(a.entitySlug) ?? []), src.prompt]);
           }
           if ('prompt' in src) checkGenerationPrompt(out, `${sp}.prompt`, src.prompt, 'asset');
+          // With an appearance the prompt may use words from the story text or that appearance only
+          // (plus the fixed frame). Entities without an appearance keep the previous behavior.
+          const appearance = typeof a.entitySlug === 'string' ? entityBySlug.get(a.entitySlug)?.appearance : undefined;
+          if (appearance && typeof src.prompt === 'string') {
+            const unknown = ungroundedPromptWords(src.prompt, storyText, appearance.text);
+            if (unknown.length > 0) {
+              out.add(
+                `${sp}.prompt`,
+                'INVALID_ENUM',
+                `Generation prompt uses words that come from neither the story text nor the entity's appearance: ${unknown.slice(0, 5).map(show).join(', ')}.`,
+              );
+            }
+          }
         } else if (src.kind === 'procedural') {
           checkKeys(out, sp, src, ['kind', 'shape', 'color']);
           for (const key of ['shape', 'color'] as const) {
@@ -1047,8 +1063,15 @@ export function validateScenePlanIntent(
         );
       }
     } else if (a.grounding === 'illustration') {
-      // The analysis does not carry per-entity color data yet, so this grounding can never be proven.
-      out.add(gp, 'ACTIVITY_GROUNDING_INVALID', 'Illustration grounding is not available: the analysis carries no color data.');
+      // Provable only from a parent-confirmed appearance whose text names the color.
+      const verdict = illustrationColorGrounding(entityBySlug.get(entity)?.appearance, correct);
+      if (verdict === 'no-appearance') {
+        out.add(gp, 'ACTIVITY_GROUNDING_INVALID', 'Illustration grounding is not available: the entity has no appearance in the analysis.');
+      } else if (verdict === 'unconfirmed') {
+        out.add(gp, 'ACTIVITY_GROUNDING_INVALID', 'Illustration grounding needs a confirmed appearance: the parent has not confirmed this entity\'s appearance.');
+      } else if (verdict === 'color-missing') {
+        out.add(gp, 'ACTIVITY_GROUNDING_INVALID', `Color "${correct}" does not appear in the confirmed appearance of "${entity}".`);
+      }
     } else {
       if (template !== 'recall-color') {
         out.add(`${path}.questionTemplate`, 'ACTIVITY_GROUNDING_INVALID', 'appearance-recall must use the "recall-color" question template.');

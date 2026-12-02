@@ -4,6 +4,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CONVERSATION_CONFIG, NARRATION_DEFAULTS, type CharacterPersona, type NarrationVoiceSettings, type RequirementInputs } from '@wonderpages/shared';
+import { planFeatures } from './features';
 import type { Paths } from './paths';
 import { narrationHash, type PlannedRequirement } from './requirements';
 import { readConversationConfig } from './runConfig';
@@ -78,12 +79,16 @@ export function conversationPlanned(bookId: string, personas: readonly Character
 }
 
 /**
- * The requirements the run must generate: greetings and fallbacks, only after a parent approved
- * conversation spend. Before approval they are planned and reported but not part of the queue.
+ * The greeting and fallback requirements of the page, by what was PLANNED, not by what is approved right now:
+ * the page has personas, the page feature `conversations` is on and run.json enables conversations for the page.
+ * (`approved` alone also counts, as before.) Approval only gates execution: the narration step skips these lines
+ * with APPROVAL_REQUIRED, so they stay in the queue and the reports after approvals are revoked at the end of a run.
  */
 export function pageConversationRequirements(paths: Paths, bookId: string, pageId: string): PlannedRequirement[] {
   const stored = readPersonas(paths, pageId);
   if (!stored || stored.personas.length === 0) return [];
-  if (!readConversationConfig(paths, bookId).approved) return [];
+  const cv = readConversationConfig(paths, bookId);
+  const planned = planFeatures(paths, pageId).conversations && cv.enabled && cv.enabledPages.includes(pageId);
+  if (!cv.approved && !planned) return [];
   return conversationPlanned(bookId, stored.personas);
 }

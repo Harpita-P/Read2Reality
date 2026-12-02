@@ -10,10 +10,16 @@
     "./serving": "./src/serving/index.ts"
   },
   "dependencies": {
-    "@wonderpages/shared": "*",
-    "@wonderpages/generation-engine": "*",
-    "@wonderpages/xr-behaviors": "*",
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
     "@modelcontextprotocol/sdk": "1.32.2",
+    "@wonderpages/generation-engine": "*",
+    "@wonderpages/shared": "*",
+    "@wonderpages/xr-behaviors": "*",
+    "meshoptimizer": "^1.1.1",
+    "qrcode-terminal": "^0.12.0",
+    "sharp": "^0.35.6",
     "zod": "4.6.7"
   },
   "scripts": {

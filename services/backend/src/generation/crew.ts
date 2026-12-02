@@ -6,14 +6,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { GenerationError, type Paths } from './paths';
+import { planFeatures } from './features';
 import { pageFiles, readPlan } from './page';
 import { pageRequirements } from './narration';
 import { requirementId } from './requirements';
+import { effectiveConcurrency } from './runConfig';
 
 export const CONDUCTOR = 'wonderpages-conductor';
 export const ASSET_AGENT = 'asset-generator';
 export const SOUND_AGENT = 'sound-designer';
-/** Crew runs at most this many agents at once (Requirement 7.3). */
+/** Crew runs at most this many agents at once (Requirement 7.3); run.json budget.maxConcurrency can lower it. */
 export const CREW_MAX_CONCURRENCY = 2;
 export const generationBin = (root: string) => join(root, '.generation', 'bin', 'generation.mjs');
 export const PERSONA_AGENT = 'character-persona-designer';
@@ -79,18 +81,51 @@ export function installAgents(info: InstallInfo): string[] {
   return out;
 }
 
-/** The conductor's goal, built from the page state: nothing about a specific story is hardcoded. */
-export function conductorSeed(paths: Paths, bookId: string, pageId: string): string {
+export type CrewPhase = 'plan' | 'generate';
+
+/** The "requirements already in the plan" tail shared by the default and generate seeds. */
+function knownRequirements(paths: Paths, bookId: string, pageId: string): string {
   const f = pageFiles(paths, pageId);
   // When a plan already exists, list its requirements so the run is anchored to them; the tool
   // results (page_overview / submit_plan) remain authoritative for cached state.
-  let known = '';
-  if (existsSync(f.plan)) {
-    const reqs = pageRequirements(paths, bookId, pageId, readPlan(paths, pageId));
-    known = `\n\nRequirements already in this page's plan (${reqs.length}; one work item each, whether or not it is cached):\n${reqs
-      .map((r) => `- ${r.key} (${r.inputs.kind} ${requirementId(r.inputs)}${r.role ? `, ${r.role}` : ''}) -> ${r.inputs.kind === 'asset' ? ASSET_AGENT : SOUND_AGENT}`)
-      .join('\n')}`;
-  }
+  if (!existsSync(f.plan)) return '';
+  const reqs = pageRequirements(paths, bookId, pageId, readPlan(paths, pageId));
+  return `\n\nRequirements already in this page's plan (${reqs.length}; one work item each, whether or not it is cached):\n${reqs
+    .map((r) => `- ${r.key} (${r.inputs.kind} ${requirementId(r.inputs)}${r.role ? `, ${r.role}` : ''}) -> ${r.inputs.kind === 'asset' ? ASSET_AGENT : SOUND_AGENT}`)
+    .join('\n')}`;
+}
+
+/** The concurrency sentence of every seed; cap 1 means strictly sequential dispatch. */
+export const capRule = (cap: number): string =>
+  cap === 1 ? 'Dispatch items strictly one at a time: finish and close each item before dispatching the next. Never have more than 1 item open.' : `Never run more than ${cap} items at once.`;
+const WAIT_LOOP = 'wait, session_status, repeat';
+const roundAnalysis = (f: ReturnType<typeof pageFiles>, skipTo: string): string =>
+  `Round 1 (analysis), only if page_overview says analysis is false: call analysis_seed. Dispatch title "analysis", agent "storybook-analyst", acceptance {"kind":"file","path":"${f.analysis}","min_bytes":50}, seed = the returned seed. storybook-analyst, scene-architect and character-persona-designer never call work_report, so no wake will arrive for them and a quiet turn ends the run. After dispatching one, keep your turn going: call kirocrew-core wait for about 15 seconds, then session_status on the worker's session slot (the chat-... id in the work_dispatch result), and repeat (at most 12 times) until the worker is idle with a reply. Then call submit_analysis with the worker's session slot (the chat-... id). If submit_analysis is ok, accept_eval and close the item done. If not, close it failed, skip Rounds 2-3, and go to ${skipTo}.`;
+const roundPlanning = (f: ReturnType<typeof pageFiles>, skipTo: string): string =>
+  `Round 2 (planning), only if page_overview says plan is false: call planning_seed and dispatch title "planning", agent "scene-architect", acceptance {"kind":"file","path":"${f.plan}","min_bytes":50}, seed = the returned seed. Wait for it the same way (${WAIT_LOOP}), then call submit_plan with its session slot. submit_plan (or page_overview when the plan already exists) leads to the requirements. If submit_plan fails and its details say retryAllowed true, close that item failed, call planning_seed again (it now returns the same seed with the validation issues appended; pass it unchanged), dispatch exactly one more "planning" item, wait and submit_plan again. If retryAllowed is false, or submit_plan fails for another reason, close the item failed and go to ${skipTo}. Never dispatch the planner a third time.`;
+const roundPersonas = (label: string, next: string): string =>
+  `${label} (personas, Talk to the Story), only if page_overview says personasWanted is true (the page has eligible characters, no personas yet, and a person turned conversations on or approved them): call persona_seed. If it fails with NO_ELIGIBLE_CHARACTERS, skip this round. Otherwise dispatch title "personas", agent "character-persona-designer", acceptance {"kind":"file","path":"<personasPath from persona_seed>","min_bytes":50}, seed = the returned seed. Wait for it the same way (${WAIT_LOOP}), then call submit_personas with its session slot. If submit_personas fails, close the item failed and continue to ${next}; never dispatch the persona designer twice.`;
+const roundGeneration = (label: string, bookId: string, cap: number): string =>
+  `${label} (generation): call requirement_queue. It is the authoritative list of every requirement with its agent, title and resultPath. Dispatch exactly one item for every entry whose terminal is false, including entries whose asset or sound is already cached (their worker reuses the cached file and reports reused). Use the entry's title, its agent ("asset-generator" for assets, "sound-designer" for sounds and narration; never another agent), acceptance {"kind":"file","path":"<its resultPath>","min_bytes":20,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, and seed = "budget: 20m." on its own line, then "bookId: ${bookId}" and "key: <its key>" lines. ${cap === 1 ? 'Run strictly one item at a time: dispatch the next only after the previous item is closed.' : `The ledger's concurrency cap keeps at most ${cap} running; dispatch the next one when a seat frees.`} When every item you dispatched is closed, call requirement_queue again: if any entry is still not terminal and you have not dispatched it, dispatch it now. This round ends only when requirement_queue reports complete true, or every remaining entry has had its one dispatch. Entries of kind "narration" (Read Aloud, one per sentence) are ordinary requirements too: dispatch them to "sound-designer" exactly like sounds. Entries with role "discovery" (Word Discovery visuals) are ordinary requirements: handle them exactly like the others, with the same agents, acceptance and budget rules. Entries with role "greeting" or "fallback" (a character's spoken lines, kind narration) are also ordinary requirements for "sound-designer"; they run under a separate conversation approval, so a skipped result (APPROVAL_REQUIRED or BUDGET_EXCEEDED) is a terminal outcome like any other.`;
+
+const COMMON_RULES = (specialistSeeds: string) => `Rules for every item:
+- Use work_dispatch with the item's title, agent, agent_kind "template", acceptance and seed.
+- ${specialistSeeds}
+- Use the acceptance object given below exactly. Accept an item only when accept_eval passes, then close it done.
+- If a tool returns ok:false or a worker reports failed, skipped or ambiguous, close that item failed (or blocked) with the reason and continue with the other items. Never re-dispatch an item more than once, and only when its worker reported in_progress or busy (the planner retry is the one exception).
+- Do not ask a person and do not change any file yourself.`;
+
+/**
+ * The conductor's goal, built from the page state: nothing about a specific story is hardcoded.
+ * `phase` absent keeps the classic single run (analysis, planning, personas, generation, packaging).
+ * `plan` is the no-spend Plan_Phase; `generate` is the Generate_Phase that runs after parent approval.
+ */
+export function conductorSeed(paths: Paths, bookId: string, pageId: string, phase?: CrewPhase): string {
+  const f = pageFiles(paths, pageId);
+  const cap = effectiveConcurrency(paths, bookId, CREW_MAX_CONCURRENCY);
+  if (phase === 'plan') return planPhaseSeed(paths, bookId, pageId);
+  if (phase === 'generate') return generatePhaseSeed(paths, bookId, pageId);
+  const known = knownRequirements(paths, bookId, pageId);
   return `WonderPages generation run. Book "${bookId}", page "${pageId}". You orchestrate with the work ledger; you never analyze, plan or generate anything yourself.
 
 Your page tools (server wonderpages-generation): page_overview, analysis_seed, submit_analysis, planning_seed, submit_plan, persona_seed, submit_personas, requirement_queue, package_page. Always pass bookId "${bookId}" and pageId "${pageId}".
@@ -103,17 +138,68 @@ Rules for every item:
 - A worker result of skipped (for example APPROVAL_REQUIRED or BUDGET_EXCEEDED), failed or ambiguous is a terminal outcome for that requirement, not a reason to stop. Close that item with the reason and go on to the next requirement.
 - Do not ask a person and do not change any file yourself.
 
-Round 0: call page_overview. Record the goal "Generate the WonderPages experience for ${bookId}/${pageId}" with work_ledger_record action=goal and concurrency_cap=${CREW_MAX_CONCURRENCY}. Never run more than ${CREW_MAX_CONCURRENCY} items at once. The work ledger has no dependency field, so you enforce the order yourself: finish a round completely before starting the next.
+Round 0: call page_overview. Record the goal "Generate the WonderPages experience for ${bookId}/${pageId}" with work_ledger_record action=goal and concurrency_cap=${cap}. ${capRule(cap)} The work ledger has no dependency field, so you enforce the order yourself: finish a round completely before starting the next.
 
-Round 1 (analysis), only if page_overview says analysis is false: call analysis_seed. Dispatch title "analysis", agent "storybook-analyst", acceptance {"kind":"file","path":"${f.analysis}","min_bytes":50}, seed = the returned seed. storybook-analyst, scene-architect and character-persona-designer never call work_report, so no wake will arrive for them and a quiet turn ends the run. After dispatching one, keep your turn going: call kirocrew-core wait for about 15 seconds, then session_status on the worker's session slot (the chat-... id in the work_dispatch result), and repeat (at most 12 times) until the worker is idle with a reply. Then call submit_analysis with the worker's session slot (the chat-... id). If submit_analysis is ok, accept_eval and close the item done. If not, close it failed, skip Rounds 2-3, and go to Round 4.
+${roundAnalysis(f, 'Round 4')}
 
-Round 2 (planning), only if page_overview says plan is false: call planning_seed and dispatch title "planning", agent "scene-architect", acceptance {"kind":"file","path":"${f.plan}","min_bytes":50}, seed = the returned seed. Wait for it the same way (wait, session_status, repeat), then call submit_plan with its session slot. submit_plan (or page_overview when the plan already exists) leads to the requirements. If submit_plan fails and its details say retryAllowed true, close that item failed, call planning_seed again (it now returns the same seed with the validation issues appended; pass it unchanged), dispatch exactly one more "planning" item, wait and submit_plan again. If retryAllowed is false, or submit_plan fails for another reason, close the item failed and go to Round 4. Never dispatch the planner a third time.
+${roundPlanning(f, 'Round 4')}
 
-Round 2b (personas, Talk to the Story), only if page_overview says personasWanted is true (the page has eligible characters, no personas yet, and a person approved conversations): call persona_seed. If it fails with NO_ELIGIBLE_CHARACTERS, skip this round. Otherwise dispatch title "personas", agent "character-persona-designer", acceptance {"kind":"file","path":"<personasPath from persona_seed>","min_bytes":50}, seed = the returned seed. Wait for it the same way (wait, session_status, repeat), then call submit_personas with its session slot. If submit_personas fails, close the item failed and continue to Round 3; never dispatch the persona designer twice.
+${roundPersonas('Round 2b', 'Round 3')}
 
-Round 3 (generation): call requirement_queue. It is the authoritative list of every requirement with its agent, title and resultPath. Dispatch exactly one item for every entry whose terminal is false, including entries whose asset or sound is already cached (their worker reuses the cached file and reports reused). Use the entry's title, its agent ("asset-generator" for assets, "sound-designer" for sounds and narration; never another agent), acceptance {"kind":"file","path":"<its resultPath>","min_bytes":20,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, and seed = "budget: 20m." on its own line, then "bookId: ${bookId}" and "key: <its key>" lines. The ledger's concurrency cap keeps at most two running; dispatch the next one when a seat frees. When every item you dispatched is closed, call requirement_queue again: if any entry is still not terminal and you have not dispatched it, dispatch it now. Round 3 ends only when requirement_queue reports complete true, or every remaining entry has had its one dispatch. Entries of kind "narration" (Read Aloud, one per sentence) are ordinary requirements too: dispatch them to "sound-designer" exactly like sounds. Entries with role "discovery" (Word Discovery visuals) are ordinary requirements: handle them exactly like the others, with the same agents, acceptance and budget rules. Entries with role "greeting" or "fallback" (a character's spoken lines, kind narration) are also ordinary requirements for "sound-designer"; they run under a separate conversation approval, so a skipped result (APPROVAL_REQUIRED or BUDGET_EXCEEDED) is a terminal outcome like any other.
+${roundGeneration('Round 3', bookId, cap)}
 
 Round 4: call package_page. If it returns REQUIREMENTS_PENDING, dispatch the entries it lists that you have not yet dispatched, wait for them, and call package_page again. Finish with one line: PACKAGE <complete true|false> followed by the item outcomes (requirement id and reused, succeeded, skipped, failed).${known}`;
+}
+
+/**
+ * Plan_Phase seed: analysis, planning, discovery rounds and the persona round. No generation, no packaging, no
+ * asset/sound/narration worker, and no spend (run.json approvals are false). The deterministic narration plan and
+ * the CostReport are written by the CLI after this run ends, not by the conductor.
+ */
+function planPhaseSeed(paths: Paths, bookId: string, pageId: string): string {
+  const f = pageFiles(paths, pageId);
+  const cap = effectiveConcurrency(paths, bookId, CREW_MAX_CONCURRENCY);
+  const features = planFeatures(paths, pageId);
+  const discoveries = features.discoveries
+    ? `Round 3 (discoveries, Word Discovery and fun facts), only if page_overview says discoveriesWanted is true (the page has a plan and no discoveries yet): call discovery_analysis_seed and dispatch title "discovery-analysis", agent "storybook-analyst", acceptance {"kind":"file","path":"${f.dir}/discoveries.analysis.json","min_bytes":20,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, seed = the returned seed. Wait for it the same way (${WAIT_LOOP}), then call submit_discovery_analysis with its session slot. If it is ok and reports discoveries greater than 0, call discovery_plan_seed and dispatch title "discovery-plan", agent "scene-architect", acceptance {"kind":"file","path":"${f.plan}","min_bytes":50,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, seed = the returned seed; wait the same way, then call submit_discovery_plan with its session slot. If any step fails or finds no discoveries, close that item failed (or skip) and continue to Round 4. Never dispatch a discovery worker twice.`
+    : 'Word discoveries are switched off for this page: do not call any discovery tool.';
+  const personas = features.conversations
+    ? roundPersonas('Round 4', 'the end')
+    : 'Character conversations are switched off for this page: do not call persona_seed.';
+  return `WonderPages PLAN phase. Book "${bookId}", page "${pageId}". You orchestrate with the work ledger; you never analyze or plan anything yourself. This phase spends no provider credits: do not dispatch any asset, sound or narration worker, and do not call requirement_queue or package_page (they refuse during this phase).
+
+Your page tools (server wonderpages-generation): page_overview, analysis_seed, submit_analysis, planning_seed, submit_plan, discovery_analysis_seed, submit_discovery_analysis, discovery_plan_seed, submit_discovery_plan, persona_seed, submit_personas. Always pass bookId "${bookId}" and pageId "${pageId}".
+
+${COMMON_RULES('The seed of every item is the exact text returned by the matching seed tool (analysis_seed, planning_seed, discovery_analysis_seed, discovery_plan_seed, persona_seed), passed as the seed argument character for character. Do not edit, shorten, reformat or add to it; the submit tools read back what the worker received and reject any difference.')}
+
+Round 0: call page_overview. Record the goal "Plan the WonderPages experience for ${bookId}/${pageId}" with work_ledger_record action=goal and concurrency_cap=${cap}. ${capRule(cap)} The work ledger has no dependency field, so you enforce the order yourself: finish a round completely before starting the next.
+
+${roundAnalysis(f, 'the end')}
+
+${roundPlanning(f, 'the end')}
+
+${discoveries}
+
+${personas}
+
+When the rounds are done, finish with one line: PLAN done, followed by the item outcomes. Stop there; the narration plan and the cost report are produced outside this run.`;
+}
+
+/** Generate_Phase seed: the page is already planned; run every requirement, then package. No analysis or planning round. */
+function generatePhaseSeed(paths: Paths, bookId: string, pageId: string): string {
+  const cap = effectiveConcurrency(paths, bookId, CREW_MAX_CONCURRENCY);
+  const known = knownRequirements(paths, bookId, pageId);
+  return `WonderPages GENERATE phase. Book "${bookId}", page "${pageId}". The page is already planned and a person approved the spend in run.json. You orchestrate with the work ledger; you never generate anything yourself.
+
+Your page tools (server wonderpages-generation): page_overview, requirement_queue, package_page. Always pass bookId "${bookId}" and pageId "${pageId}".
+
+${COMMON_RULES('Requirement items get the seed given in Round 1. A worker result of skipped (for example APPROVAL_REQUIRED or BUDGET_EXCEEDED), failed or ambiguous is a terminal outcome for that requirement, not a reason to stop: close that item with the reason and go on to the next requirement.')}
+
+Round 0: call page_overview. Record the goal "Generate the WonderPages experience for ${bookId}/${pageId}" with work_ledger_record action=goal and concurrency_cap=${cap}. ${capRule(cap)} Finish a round completely before starting the next.
+
+${roundGeneration('Round 1', bookId, cap)}
+
+Round 2: call package_page. If it returns REQUIREMENTS_PENDING, dispatch the entries it lists that you have not yet dispatched, wait for them, and call package_page again. Finish with one line: PACKAGE <complete true|false> followed by the item outcomes (requirement id and reused, succeeded, skipped, failed).${known}`;
 }
 
 export const MAX_CREW_STDOUT_BYTES = 4 * 1024 * 1024;

@@ -16,7 +16,7 @@ import {
   validateAgentOutput,
   type AgentRunOptions,
 } from '@wonderpages/generation-engine';
-import type { ScenePlan, StorybookAnalysis } from '@wonderpages/shared';
+import type { ScenePlan, StorybookAnalysis, VisualContext } from '@wonderpages/shared';
 import { type Ledger, registerRequirement, totals } from './ledger';
 import { GenerationError, type Paths } from './paths';
 import { pageRequirements } from './narration';
@@ -34,7 +34,15 @@ const readJson = <T>(file: string, what: string): T => {
 
 export const pageFiles = (paths: Paths, pageId: string) => {
   const dir = paths.page(pageId);
-  return { dir, story: join(dir, 'story.txt'), analysis: join(dir, 'analysis.json'), intent: join(dir, 'intent.json'), plan: join(dir, 'plan.json') };
+  return {
+    dir,
+    story: join(dir, 'story.txt'),
+    analysis: join(dir, 'analysis.json'),
+    intent: join(dir, 'intent.json'),
+    plan: join(dir, 'plan.json'),
+    visualContext: join(dir, 'visualContext.json'),
+    pageDraft: join(dir, 'pagedraft.json'),
+  };
 };
 
 /**
@@ -43,8 +51,18 @@ export const pageFiles = (paths: Paths, pageId: string) => {
  */
 export const runMarkerFile = (paths: Paths, pageId: string): string => join(paths.book, `run-${pageId}.json`);
 
-export function writeRunMarker(paths: Paths, pageId: string, startedAt: string): void {
-  write(runMarkerFile(paths, pageId), { pageId, startedAt });
+export function writeRunMarker(paths: Paths, pageId: string, startedAt: string, phase?: 'plan' | 'generate'): void {
+  write(runMarkerFile(paths, pageId), { pageId, startedAt, ...(phase ? { phase } : {}) });
+}
+
+/** The phase recorded in the run marker (`plan` blocks the paid-queue conductor tools), or undefined for a classic run. */
+export function readRunPhase(paths: Paths, pageId: string): 'plan' | 'generate' | undefined {
+  try {
+    const p = (JSON.parse(readFileSync(runMarkerFile(paths, pageId), 'utf8')) as { phase?: string }).phase;
+    return p === 'plan' || p === 'generate' ? p : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Run start in ms: the marker when present and valid, else `fallbackMs`. */
@@ -68,9 +86,22 @@ export function readStory(paths: Paths, pageId: string): string {
   return readFileSync(f, 'utf8');
 }
 
+/** The page's parent-approved illustration notes; undefined when none were recorded (the previous behavior). */
+export function readVisualContext(paths: Paths, pageId: string): VisualContext | undefined {
+  const f = pageFiles(paths, pageId).visualContext;
+  if (!existsSync(f)) return undefined;
+  try {
+    const c = JSON.parse(readFileSync(f, 'utf8')) as VisualContext;
+    return Array.isArray(c.entries) && c.entries.length > 0 ? c : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The exact storybook-analyst input, built by the existing deterministic segmenter. */
 export function analysisSeed(paths: Paths, pageId: string): string {
-  return buildPrompt(segmentStory(readStory(paths, pageId)));
+  const illustrationContext = readVisualContext(paths, pageId);
+  return buildPrompt(segmentStory(readStory(paths, pageId)), illustrationContext ? { illustrationContext } : {});
 }
 
 /** Validates the analyst's raw reply against the deterministic segmentation and stores it. */
@@ -78,7 +109,7 @@ export function acceptAnalysisReply(paths: Paths, pageId: string, reply: string)
   const sentences = segmentStory(readStory(paths, pageId));
   const text = parseFinalText(reply);
   if (!text.ok) throw new GenerationError(text.error.code, text.error.message, { ...text.error.details });
-  const v = validateAgentOutput(text.value, sentences);
+  const v = validateAgentOutput(text.value, sentences, { illustrationContext: readVisualContext(paths, pageId) });
   if (!v.ok) {
     const err = issuesToError(v.issues);
     throw new GenerationError(err.code, err.message, { ...err.details });
@@ -377,7 +408,6 @@ export interface PlanDiscoveriesPageOptions extends DiscoveryAgents {
  * (or write a sidecar for a dry run). Uses Kiro inference through the agents; calls no paid provider.
  */
 export async function planDiscoveriesForPage(paths: Paths, pageId: string, ledger: Ledger, o: PlanDiscoveriesPageOptions = {}): Promise<DiscoveryReport> {
-  const f = pageFiles(paths, pageId);
   const story = readStory(paths, pageId);
   const analysis: StorybookAnalysis = o.analysisFile ? (JSON.parse(readFileSync(o.analysisFile, 'utf8')) as StorybookAnalysis) : readAnalysis(paths, pageId);
   const plan = readPlan(paths, pageId);
@@ -390,20 +420,28 @@ export async function planDiscoveriesForPage(paths: Paths, pageId: string, ledge
   const base = stripDiscoveries(plan);
   const p = await (o.planDiscoveries ?? planDiscoveries)(base, enriched, agentOptions);
   if (!p.ok) throw new GenerationError(p.error.code, p.error.message, { ...p.error.details, step: 'plan-discoveries' });
-  assertStoryUnchanged(ledger.bookId, plan, p.plan);
+  return recordDiscoveries(paths, pageId, ledger, plan, enriched, p.plan, o.dryRun === true);
+}
 
-  const dry = o.dryRun === true;
+/**
+ * Asserts the story part is byte-identical, then records the merged plan and the enriched analysis with the
+ * recompile mechanism (or writes sidecars for a dry run) and returns the cost report. Shared by Direct mode
+ * (`plan-discoveries`) and the Crew `submit_discovery_plan` tool.
+ */
+export function recordDiscoveries(paths: Paths, pageId: string, ledger: Ledger, plan: ScenePlan, enriched: StorybookAnalysis, merged: ScenePlan, dry: boolean): DiscoveryReport {
+  const f = pageFiles(paths, pageId);
+  assertStoryUnchanged(ledger.bookId, plan, merged);
   if (dry) {
-    write(join(f.dir, 'plan.discoveries.dry-run.json'), p.plan);
+    write(join(f.dir, 'plan.discoveries.dry-run.json'), merged);
     write(join(f.dir, 'analysis.discoveries.dry-run.json'), enriched);
   } else {
     const sidecar = join(f.dir, 'plan.discoveries.json');
-    write(sidecar, p.plan);
+    write(sidecar, merged);
     recordAnalysis(paths, pageId, enriched);
     // Same mechanism as `recompile-plan`; new requirement keys are registered as pending (no paid call).
     recompilePlan(paths, pageId, ledger, { planFile: sidecar }, true);
   }
-  const report = buildDiscoveryReport(paths, ledger.bookId, pageId, p.plan, ledger, dry);
+  const report = buildDiscoveryReport(paths, ledger.bookId, pageId, merged, ledger, dry);
   write(discoveryReportFile(paths, pageId), report);
   return report;
 }

@@ -204,7 +204,10 @@ export function createTurnService(opts: TurnServiceOptions): TurnService {
       if (question.length === 0) throw new TurnError('EMPTY_QUESTION', 400, 'Please ask a question.');
 
       const conv = readConversation(paths, req.bookId);
-      if (!conv || !conv.enabled || !conv.approved || !conv.enabledPages.includes(req.pageId)) {
+      // Runtime access is the parent's enable flag plus the page list. `approved` only covers generation-time spend
+      // (greetings, fallbacks) and is revoked after every generate run, so it is not checked here. The remaining
+      // TTS allowance is enforced below (LIMIT response).
+      if (!conv || !conv.enabled || !conv.enabledPages.includes(req.pageId)) {
         throw new TurnError('CONVERSATION_DISABLED', 403, 'Conversations are not enabled for this page.');
       }
       const loaded = loadCharacter(paths, req.pageId, req.characterId);

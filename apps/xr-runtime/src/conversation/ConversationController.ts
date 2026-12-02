@@ -455,6 +455,10 @@ export function createConversationController(options: ConversationControllerOpti
     if (status < 200 || status >= 300 || !body) {
       const code = (body?.error as { code?: unknown } | undefined)?.code;
       if (code === 'RATE_LIMITED' || code === 'TURN_IN_PROGRESS') return fail(myEpoch, 'error', FRIENDLY.busy);
+      if (code === 'CONVERSATION_DISABLED') return fail(myEpoch, 'error', FRIENDLY.disabled);
+      if (code === 'UNKNOWN_CHARACTER') return fail(myEpoch, 'error', FRIENDLY.unknownCharacter);
+      if (code === 'EMPTY_QUESTION') return fail(myEpoch, 'error', FRIENDLY.emptyQuestion);
+      console.info(`[WonderPages] conversation refused status=${status} code=${typeof code === 'string' ? code : 'none'}`);
       return fail(myEpoch, 'error');
     }
     const answer = typeof body.answer === 'string' ? body.answer.trim() : '';

@@ -120,8 +120,15 @@ export function totals(ledger: GenerationLedger) {
 export type StepAction =
   | { action: 'reuse' }
   | { action: 'resume' }
+  /** Failed only at the download check of a finished refine task: download it again (free); never submit. */
+  | { action: 'recover' }
   | { action: 'start' }
   | { action: 'blocked'; code: string; message: string };
+
+/** A paid asset whose refine task finished but whose GLB was rejected on download (e.g. too large). */
+export function isRecoverable(e: LedgerEntry): boolean {
+  return e.kind === 'asset' && e.status === 'failed' && e.lastError?.code === 'INVALID_GLB' && !!e.providerTaskIds.refine && e.phase === 'refine';
+}
 
 /** What the next step for an entry may do. Pure; the caller holds the lock. */
 export function decide(e: LedgerEntry, budget: GenerationBudget, fileOk: (e: LedgerEntry) => boolean): StepAction {
@@ -139,6 +146,7 @@ export function decide(e: LedgerEntry, budget: GenerationBudget, fileOk: (e: Led
       return { action: 'blocked', code: 'AMBIGUOUS', message: 'Submission outcome is unknown; reconcile it before any retry.' };
     case 'failed':
     case 'skipped':
+      if (isRecoverable(e)) return { action: 'recover' };
       return e.attempts >= budget.maxAttemptsPerRequirement
         ? { action: 'blocked', code: 'ATTEMPTS_EXHAUSTED', message: `Reached ${budget.maxAttemptsPerRequirement} attempts.` }
         : { action: 'start' };

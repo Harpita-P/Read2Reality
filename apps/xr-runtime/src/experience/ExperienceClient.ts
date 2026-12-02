@@ -15,6 +15,8 @@ export type LoadResult = { ok: true; pkg: ExperiencePackage } | { ok: false; err
 export interface ExperienceListEntry {
   bookId: string;
   pageId: string;
+  /** ISO 8601 time of the package file; absent from older servers. */
+  generatedAt?: string;
 }
 
 export interface ExperienceClient {

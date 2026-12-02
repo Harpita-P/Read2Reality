@@ -4,6 +4,7 @@ import {
   type AnalysisError,
   type AnalysisMetrics,
   type StorybookAnalysis,
+  type VisualContext,
 } from '@wonderpages/shared';
 import { assembleAnalysis } from './assemble';
 import { invokeAgent, INVOKER_DEFAULTS, type InvokerOptions } from './cli/invoker';
@@ -27,6 +28,8 @@ export interface AnalyzeOptions extends InvokerOptions {
    * optional `discoveries` (validated deterministically). Use `analyzeDiscoveries` to enrich a stored analysis.
    */
   includeDiscoveries?: boolean;
+  /** Optional illustration notes; sent only inside `<illustration_context>` and validated against the story text. */
+  illustrationContext?: VisualContext;
 }
 
 export type AnalyzeResult =
@@ -86,7 +89,10 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
     return { ok: true, analysis: emptyAnalysis(), metrics: { ...base, durationMs: duration() } };
   }
   const known = { sentenceCount: sentences.length };
-  const prompt = buildPrompt(sentences, { discoveries: options.includeDiscoveries === true });
+  const prompt = buildPrompt(sentences, {
+    discoveries: options.includeDiscoveries === true,
+    ...(options.illustrationContext ? { illustrationContext: options.illustrationContext } : {}),
+  });
 
   const inner = options.runner ?? new NodeProcessRunner();
   let attempts = 0;
@@ -98,7 +104,7 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
   };
   const maxStdout = options.maxStdoutBytes ?? INVOKER_DEFAULTS.maxStdoutBytes;
   const maxLineBytes = options.maxLineBytes ?? maxStdout;
-  const { retryOnTimeout: _r, runner: _n, maxLineBytes: _m, includeDiscoveries: _d, ...invokerOptions } = options;
+  const { retryOnTimeout: _r, runner: _n, maxLineBytes: _m, includeDiscoveries: _d, illustrationContext: _c, ...invokerOptions } = options;
 
   let stream: RunFinishedInfo | undefined;
   let streamMetrics: Partial<AnalysisMetrics> = {};
@@ -180,7 +186,7 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
   const text = parseFinalText(stream.finalText);
   if (!text.ok) return fail(text.error, withAttempts());
 
-  const validated = validateAgentOutput(text.value, sentences);
+  const validated = validateAgentOutput(text.value, sentences, { illustrationContext: options.illustrationContext });
   if (!validated.ok) return fail(issuesToError(validated.issues), withAttempts());
 
   const analysis = assembleAnalysis(sentences, validated.output);

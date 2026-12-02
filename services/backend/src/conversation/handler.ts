@@ -95,7 +95,14 @@ export function createConversationHandler(opts: ConversationHandlerOptions): Con
         }
         const parsed = parseBody(raw);
         if (!parsed.ok) return fail(res, 400, 'INVALID_REQUEST', 'The request is not valid.');
-        return send(res, 200, await service.turn(parsed.value));
+        try {
+          return send(res, 200, await service.turn(parsed.value));
+        } catch (e) {
+          // One line per refused turn: code and status only, never the question or the answer.
+          if (e instanceof TurnError) console.log(`[conversation] refused code=${e.code} status=${e.status} character=${parsed.value.characterId.replace(/[^\w-]/g, '_').slice(0, 64)}`);
+          else console.log(`[conversation] failed code=INTERNAL_ERROR status=500 character=${parsed.value.characterId.replace(/[^\w-]/g, '_').slice(0, 64)}`);
+          throw e;
+        }
       }
       const m = /^\/api\/conversation\/audio\/([^/]+)\/([^/]+)\.mp3$/.exec(path);
       if (m) {

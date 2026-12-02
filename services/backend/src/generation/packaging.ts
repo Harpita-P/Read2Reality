@@ -8,6 +8,7 @@ import {
   type CharacterPackageEntry,
   type ExperiencePackage,
   type GeneratedAssetManifest,
+  type GlbOptimization,
   type RequirementReport,
   type NarrationManifest,
   type RunReport,
@@ -28,6 +29,9 @@ export interface PackageResult {
   pkg: ExperiencePackage;
   sceneGraphWarnings: string[];
 }
+
+const mb = (n: number) => `${Math.round(n / 1024 / 1024)} MB`;
+const optimizedWarning = (id: string, o: GlbOptimization) => `Optimized ${id} from ${mb(o.originalBytes)} to ${mb(o.optimizedBytes)} (${o.steps.join('; ')}).`;
 
 export function buildPackage(
   paths: Paths,
@@ -66,6 +70,7 @@ export function buildPackage(
       const name = `${a.assetId}.glb`;
       copyFileSync(e.file!.path, join(dir, 'assets', name));
       assets[a.assetId] = { url: `assets/${name}`, sha256: e.file!.sha256, bytes: e.file!.bytes, providerTaskIds: Object.values(e.providerTaskIds).filter((x): x is string => !!x) };
+      if (e.optimization) warnings.push(optimizedWarning(a.assetId, e.optimization));
     } else {
       warnings.push(`Asset ${a.assetId} is missing (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}).`);
     }
@@ -99,6 +104,7 @@ export function buildPackage(
       const name = `${d.assetId}.glb`;
       copyFileSync(e.file!.path, join(dir, 'assets', name));
       discAssets[d.assetId] = { url: `assets/${name}`, sha256: e.file!.sha256, bytes: e.file!.bytes, providerTaskIds: Object.values(e.providerTaskIds).filter((x): x is string => !!x) };
+      if (e.optimization) warnings.push(optimizedWarning(d.assetId, e.optimization));
     } else {
       warnings.push(`Discovery asset ${d.assetId} is unavailable (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}); its fact is shown without a model.`);
     }

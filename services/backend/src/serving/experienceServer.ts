@@ -145,8 +145,16 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
     }
   }
 
-  async function listPackages(): Promise<{ bookId: string; pageId: string }[]> {
-    const out: { bookId: string; pageId: string }[] = [];
+  /** Newest-first ordering key: experience.json modification time (ISO 8601), '' when unreadable. */
+  async function packageTime(bookId: string, pageId: string): Promise<string> {
+    try {
+      return (await stat(`${bookPaths(options.root, bookId).experience(pageId)}${sep}experience.json`)).mtime.toISOString();
+    } catch {
+      return '';
+    }
+  }
+  async function listPackages(): Promise<{ bookId: string; pageId: string; generatedAt?: string }[]> {
+    const out: { bookId: string; pageId: string; generatedAt?: string }[] = [];
     const subdirs = async (dir: string): Promise<string[]> => {
       try {
         const entries = await readdir(dir, { withFileTypes: true });
@@ -161,7 +169,10 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
     const experiencesDir = join(resolve(options.root), 'experiences');
     for (const bookId of await subdirs(experiencesDir)) {
       for (const pageId of await subdirs(`${experiencesDir}${sep}${bookId}`)) {
-        if (await loadPackage(bookId, pageId)) out.push({ bookId, pageId });
+        if (await loadPackage(bookId, pageId)) {
+          const generatedAt = await packageTime(bookId, pageId);
+          out.push(generatedAt ? { bookId, pageId, generatedAt } : { bookId, pageId });
+        }
       }
     }
     return out;

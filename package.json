@@ -13,8 +13,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --build --noEmit",
-    "typecheck:tests": "npm --workspace=apps/xr-runtime run typecheck:test && npm --workspace=packages/generation-engine run typecheck:test && npm --workspace=packages/xr-behaviors run typecheck:test && npm --workspace=services/backend run typecheck:test",
-    "generation": "node scripts/generation/run.mjs"
+    "typecheck:tests": "npm --workspace=apps/xr-runtime run typecheck:test && npm --workspace=apps/companion run typecheck:test && npm --workspace=packages/generation-engine run typecheck:test && npm --workspace=packages/xr-behaviors run typecheck:test && npm --workspace=services/backend run typecheck:test",
+    "generation": "node scripts/generation/run.mjs",
+    "api": "node scripts/api/run.mjs",
+    "stack": "node scripts/dev/stack.mjs"
   },
   "devDependencies": {
     "@meshy-ai/meshy-mcp-server": "0.6.13",

@@ -5,7 +5,10 @@ import {
   type SegmentedSentence,
   type ValidationIssue,
   type ValidationIssueCode,
+  type VisualContext,
+  VISUAL_CONTEXT_LIMITS,
 } from '@wonderpages/shared';
+import { validateAppearanceText } from '../planning/generationPrompt';
 import { validateDiscoveries } from './discoveryValidator';
 
 type Obj = Record<string, unknown>;
@@ -28,7 +31,8 @@ const ENTITY_KEYS = [
   'sentenceIds',
 ] as const;
 /** Optional semantic flag; absent in old analyses. */
-const ENTITY_OPTIONAL_KEYS = ['characterEligibility'] as const;
+const ENTITY_OPTIONAL_KEYS = ['characterEligibility', 'appearance'] as const;
+const APPEARANCE_KEYS = ['text', 'source', 'confirmed'] as const;
 const ELIGIBILITY_KEYS = ['eligible', 'reason'] as const;
 const MAX_ELIGIBILITY_REASON_WORDS = 15;
 const VOCAB_KEYS = ['word', 'sentenceIds', 'entitySlugs'] as const;
@@ -119,12 +123,63 @@ function checkEligibility(out: Issues, path: string, v: unknown): void {
   }
 }
 
+const NAME_STOP_WORDS = new Set(['the', 'and', 'little', 'big', 'small', 'old', 'new']);
+const nameTokens = (s: string): string[] =>
+  [...new Set(s.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3 && !NAME_STOP_WORDS.has(w)))];
+/** The token and its simple singular/plural forms. */
+const tokenForms = (w: string): string[] => [w, `${w}s`, `${w}es`, ...(w.endsWith('s') ? [w.slice(0, -1)] : [])];
+const mentions = (text: string, tokens: readonly string[]): boolean =>
+  tokens.some((t) => tokenForms(t).some((f) => containsWholeWord(text, f)));
+/** True when the context subject and the entity share a name token (plural-tolerant). */
+const subjectMatchesEntity = (subject: string, entityTokens: readonly string[]): boolean =>
+  nameTokens(subject).some((t) => tokenForms(t).some((f) => entityTokens.includes(f)));
+
+export interface AnalysisValidationOptions {
+  /** The illustration notes the analyst saw. Without them no entity may carry an `appearance`. */
+  illustrationContext?: VisualContext | undefined;
+}
+
 function checkSlugFormat(out: Issues, path: string, s: string): boolean {
   if (s.length > ANALYSIS_LIMITS.maxSlugChars || !SLUG_RE.test(s)) {
     out.add(path, 'INVALID_SLUG', `Invalid slug "${show(s)}".`);
     return false;
   }
   return true;
+}
+
+/**
+ * An entity `appearance` is supplemental: bounded safe text, a known source, and `confirmed` only
+ * when a parent-confirmed illustration entry for this entity exists. It needs an illustration context.
+ */
+function checkAppearance(out: Issues, path: string, e: Obj, context: VisualContext | undefined): void {
+  const a = e.appearance;
+  if (!isObj(a)) {
+    out.add(path, 'INVALID_TYPE', 'Expected an object.');
+    return;
+  }
+  checkKeys(out, path, a, APPEARANCE_KEYS);
+  if (!context) {
+    out.add(path, 'UNKNOWN_FIELD', 'An appearance is only allowed when illustration context was provided.');
+    return;
+  }
+  if ('text' in a) {
+    const r = validateAppearanceText(a.text, VISUAL_CONTEXT_LIMITS.maxAppearanceChars);
+    if (!r.ok) {
+      out.add(`${path}.text`, r.reasons.includes('type') ? 'INVALID_TYPE' : r.reasons.includes('length') ? 'LIMIT_EXCEEDED' : 'INVALID_ENUM', `Appearance text is not acceptable (${r.reasons.join(', ')}).`);
+    }
+  }
+  if ('source' in a && a.source !== 'illustration' && a.source !== 'parent') {
+    out.add(`${path}.source`, 'INVALID_ENUM', `Invalid appearance source ${show(a.source)}.`);
+  }
+  if ('confirmed' in a && typeof a.confirmed !== 'boolean') out.add(`${path}.confirmed`, 'INVALID_TYPE', 'Expected a boolean.');
+  const tokens = nameTokens(`${typeof e.label === 'string' ? e.label : ''} ${typeof e.slug === 'string' ? e.slug.replace(/-/g, ' ') : ''}`);
+  const matches = context.entries.filter((c) => subjectMatchesEntity(c.subject, tokens));
+  if (a.confirmed === true && !matches.some((c) => c.confirmed)) {
+    out.add(`${path}.confirmed`, 'INVALID_ENUM', 'An appearance is confirmed only when the parent confirmed a matching illustration entry.');
+  }
+  if (matches.length === 0) {
+    out.add(path, 'DANGLING_REFERENCE', 'No illustration entry describes this entity.');
+  }
 }
 
 /**
@@ -135,6 +190,7 @@ function checkSlugFormat(out: Issues, path: string, s: string): boolean {
 export function validateAgentOutput(
   raw: unknown,
   sentences: readonly SegmentedSentence[],
+  options: AnalysisValidationOptions = {},
 ): { ok: true; output: AgentOutput } | { ok: false; issues: ValidationIssue[] } {
   const out = new Issues();
   const L = ANALYSIS_LIMITS;
@@ -154,6 +210,8 @@ export function validateAgentOutput(
   }
 
   const authoritativeText = new Map<string, string>(sentences.map((s) => [s.id, s.text]));
+  const context = options.illustrationContext && options.illustrationContext.entries.length > 0 ? options.illustrationContext : undefined;
+  const fullText = sentences.map((s) => s.text).join(' ');
 
   // ---- Entities (first, so references can be resolved) ----
   const entitySlugs = new Set<string>();
@@ -172,6 +230,7 @@ export function validateAgentOutput(
       }
       checkKeys(out, p, e, ENTITY_KEYS, ENTITY_OPTIONAL_KEYS);
       if ('characterEligibility' in e) checkEligibility(out, `${p}.characterEligibility`, e.characterEligibility);
+      if ('appearance' in e) checkAppearance(out, `${p}.appearance`, e, context);
       if ('slug' in e && expectString(out, `${p}.slug`, e.slug)) {
         checkSlugFormat(out, `${p}.slug`, e.slug);
         if (seen.has(e.slug)) {
@@ -304,6 +363,14 @@ export function validateAgentOutput(
 
   // ---- Entity cross-references (need sentence listing) ----
   for (const { path: p, slug, obj: e } of entityList) {
+    if (context || 'appearance' in e) {
+      const tokens = nameTokens(`${typeof e.label === 'string' ? e.label : ''} ${slug.replace(/-/g, ' ')}`);
+      const named = Array.isArray(e.sentenceIds) && e.sentenceIds.length > 0 && mentions(fullText, tokens);
+      const inContext = context?.entries.some((c) => subjectMatchesEntity(c.subject, tokens)) ?? false;
+      if (!named && (inContext || 'appearance' in e)) {
+        out.add(p, 'ENTITY_SENTENCE_INCONSISTENT', 'This entity is not named in the story text; illustration context cannot introduce entities.');
+      }
+    }
     let sentenceIds: string[] | undefined;
     if ('sentenceIds' in e && expectArray(out, `${p}.sentenceIds`, e.sentenceIds)) {
       const ids: string[] = [];

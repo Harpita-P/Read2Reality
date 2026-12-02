@@ -22,11 +22,12 @@ Requires Node.js 22.12 or later (developed on Node 24).
 npm install
 npx vitest run                                # unit, integration and property-based tests
 npx tsc --build                               # TypeScript build
-npm --workspace=apps/xr-runtime run dev       # XR dev server on https://localhost:5173
+npm run stack                                 # API + companion (5174) + XR runtime (5173), see Parent Companion
+npm --workspace=apps/xr-runtime run dev       # XR dev server only, on https://localhost:5173 (needs the API running: npm run api)
 npm --workspace=apps/xr-runtime run build     # production build
 ```
 
-To open the dev server on a Quest 3S over USB, run `adb reverse tcp:5173 tcp:5173`, then browse to `https://localhost:5173/` in Quest Browser and accept the self-signed certificate warning.
+To open the dev server on a Quest 3S over USB, run `adb reverse tcp:5173 tcp:5173`, then browse to `https://localhost:5173/` in Quest Browser and accept the self-signed certificate warning. The bare URL opens the Lobby, which lists generated stories (newest highlighted); the original test scene is at `https://localhost:5173/?testscene=1`. The `/api/*` routes are proxied to the separate API process (`npm run api`, or `npm run stack`).
 
 ## Scene & Interaction Planner
 
@@ -146,7 +147,7 @@ The runtime loads a generated experience package (Spec 4 output) and lets a chil
 ### Launch steps
 
 ```bash
-npm --workspace=apps/xr-runtime run dev       # dev server
+npm run stack                                 # API + companion + runtime (or `npm run api` plus the runtime dev server)
 adb reverse tcp:5173 tcp:5173                 # Quest connected over USB
 # then open https://localhost:5173/?book=<bookId>&page=<pageId> in Quest Browser
 ```
@@ -155,7 +156,7 @@ A stale Vite process from another project on port 5173 can intercept `https://lo
 
 ### Serving: `/api/experiences`
 
-`services/backend/src/serving/experienceServer.ts` is mounted as dev-only Vite middleware, so packages are served same-origin over HTTPS (no CORS, no mixed content). It reads from the gitignored `experiences/` folder. A request is checked in this order: method, id format, name decoding, manifest allowlist (only files named in the package's asset and sound manifests; `experience.json` is not served as a file), then realpath containment. `experience.json` is read server-side, validated, and returned with resolved URLs only through the package route `GET /api/experiences/<book>/<page>`; the list route is `GET /api/experiences/`. It is not part of the production build.
+`services/backend/src/serving/experienceServer.ts` is mounted in the loopback API process, and the Vite dev servers proxy `/api` to it, so packages are served same-origin over HTTPS (no CORS, no mixed content). The old in-Vite middleware was removed in Spec 8. It reads from the gitignored `experiences/` folder. A request is checked in this order: method, id format, name decoding, manifest allowlist (only files named in the package's asset and sound manifests; `experience.json` is not served as a file), then realpath containment. `experience.json` is read server-side, validated, and returned with resolved URLs only through the package route `GET /api/experiences/<book>/<page>`; the list route is `GET /api/experiences/`. It is not part of the production build.
 
 ### SceneDirector API (for Spec 6)
 
@@ -205,7 +206,7 @@ Entities with both poke and grab interaction could stay attached to the hand aft
 
 Press the mic button and read the sentence aloud. Each spoken word is checked against the current sentence.
 
-- **Token route:** `POST /api/speech/token` (dev server) mints a single-use ElevenLabs realtime Scribe token with the key from `.env`. The browser only ever sees the token; the permanent key never leaves the backend and is scrubbed from errors.
+- **Token route:** `POST /api/speech/token` (API process) mints a single-use ElevenLabs realtime Scribe token with the key from `.env`. The browser only ever sees the token; the permanent key never leaves the backend and is scrubbed from errors.
 - **Model:** `scribe_v3_live` through `@elevenlabs/client`, with a 1.2 s VAD commit. No keyterm or prompt biasing is sent.
 - **Word matching:** exact after normalization (lowercase, punctuation stripped, apostrophes removed). Only the stable part of a partial transcript is judged (all but the last word); a commit judges everything. A wrong word turns red and can still be corrected by a later correct word.
 - **Progression:** when the last word is read, the next sentence opens after 1.2 s and the mic stays on. On the last sentence a completion message is shown. An epoch counter, bumped on every sentence change, drops late transcripts from the previous sentence. Transcripts during or just after a Listen sound are ignored.
@@ -320,13 +321,59 @@ Children can talk to eligible story characters in Word Discovery on the Quest 3S
 - **Plan personas:** `npm run generation -- plan-personas --book <id> --page <id> [--only <slug>] [--voice-for <slug>=<voiceId>] [--dry-run]` prints characters, greeting characters and an estimated cost with no paid call. `--voice-for` swaps a planned persona's voice without inference.
 - **Conversation controls:**
   - Budget: `budget --book <id> --conversation-characters N --conversation-turns-session N --conversation-turns-character N`
-  - Approve: `approve --book <id> --conversation`
-  - Revoke approval: `approve --book <id> --conversation --revoke`
-  - Enable a page: `conversation --book <id> --page <id> --enable`; disable with `--disable`
-- **Turn endpoint:** `POST /api/conversation/turn` (dev server). It re-checks `run.json` enablement, budgets, validates the answer, falls back to a pregenerated answer on any failure, and caches answer audio by answer hash.
+  - Approve generation spend: `approve --book <id> --conversation` (only pregenerating greetings and fallbacks; revoked automatically after each generate run)
+  - Revoke it: `approve --book <id> --conversation --revoke` (does not stop runtime talking)
+  - Runtime switch: `conversation --book <id> --page <id> --enable`; the parent's off switch is `--disable`
+  - Runtime access = `conversation.enabled` + the page in `enabledPages` + remaining `maxConversationTtsCharacters` (combined with greeting and fallback characters) and the turn caps. All of these survive approval revocation.
+- **Turn endpoint:** `POST /api/conversation/turn` (API process). It re-checks `run.json` enablement (not the generation approval), budgets, validates the answer, falls back to a pregenerated answer on any failure, and caches answer audio by answer hash.
 - **Runtime flow:** Talk to Me, greeting (first time only), listening, Ask, question panel, "Thinking…", spoken answer with speech bubble and bobbing, follow-ups, Back to Story. A star toggle below Back to Story shows or hides the fun facts (headset validation pending).
 - **Future voice preferences:** new character voices prefer playful, cartoon or animation voices at speed 0.75; new narration defaults to speed 0.70 with a warm, expressive female storybook voice; narrator and character voices differ. Existing books keep their recorded configs.
 - **Privacy and safety:** questions are processed by external AI services (Kiro inference for the answer, ElevenLabs for speech-to-text and text-to-speech). The child's voice and questions are not persisted; only the character's answer text and audio are cached. A parent must enable conversations per page. Persona and fact content is AI-generated and should be reviewed by a parent. Safety checks are heuristics.
-- **Limitations:** latency is about 5 to 6 s per turn; Crew integration is unit-tested only; the speech bubble may cover the active card; the existing bat greeting is plural; the Fun Facts toggle is not yet headset-validated.
+- **Limitations:** latency is about 5 to 6 s per turn; Crew integration was unit-tested only in 7C (paid Crew generation was later live-validated in Spec 8); the speech bubble may cover the active card; the existing bat greeting is plural; the Fun Facts toggle is not yet headset-validated.
 
 Live validation: `docs/hackathon/spec7c-live-validation.md`.
+
+## Parent Companion (Spec 8)
+A phone web app (`apps/companion`) lets a parent turn one page into a Quest 3S experience: scan or upload a page photo (or type the text), review and edit the extracted sentences and illustration notes, choose features, approve the cost, watch Kiro Crew generate it, then open it from the headset lobby.
+### Start
+```bash
+npm run stack      # API (127.0.0.1:8787), companion (https://<LAN-IP>:5174) and XR runtime (https://localhost:5173)
+```
+The stack prints the companion LAN URL, a pairing QR code and the pairing token. Scan the QR on the phone (or open the URL and paste the token) and accept the self-signed certificate once. The pairing is kept in the browser's `localStorage`. Put `GEMINI_API_KEY` in the gitignored `.env` for page photos; text input works without it. `GET /api/page-reader/status` reports whether it is configured.
+Quest steps: connect the Quest by USB, run `adb reverse tcp:5173 tcp:5173`, open `https://localhost:5173/` in Quest Browser (the Lobby), tap "Open your story", then Enter XR. There is no wireless launch.
+### Architecture
+- **API process** (`services/backend/src/server/`, bundled to `.generation/bin/server.mjs`, `npm run api`): binds to loopback only, with a random pairing token (Bearer auth on every write, every job route and previews), an Origin/Host allowlist, body-size and rate limits, and a per-job approval nonce. The token is printed in the terminal; treat it as a password.
+- **Proxies:** both Vite dev servers (companion 5174, runtime 5173) proxy `/api` to the API process.
+- **Previews:** models, audio and images reach the browser through short-lived signed URLs.
+- **Jobs:** each phase runs as a detached child process with a state file, so a job survives an API restart and a closed tab. The home screen's "Resume your experience" card and `/generate?job=<id>` restore a job.
+- **Events:** the event normalizer turns real Crew work-ledger, generation ledger and job-state data into typed events, served as SSE at `GET /api/jobs/:id/events` (with `Last-Event-ID` resume). The visualization shows only what actually happened.
+### Two-phase Crew workflow and Direct fallback
+Plan phase (Kiro Crew, no provider spend): analysis, scene planning, discovery rounds, personas and the narration plan, ending in a cost report. Generate phase (after approval): Meshy models, sound, narration, greetings and fallbacks, packaging. `run.json` `budget.maxConcurrency` is honoured; with 1 the conductor dispatches one item at a time. "Continue in Direct mode" reuses the same ledger and never pays twice for finished requirements.
+### PageReader and visual context
+`GeminiPageReader` (default model `gemini-3.8-flash`, override with `PAGE_READER_MODEL`) makes one request per page photo and returns sentences plus factual illustration notes. A deterministic validator caps sentence count and lengths. The parent edits the result; confirmed illustration notes (`visualContext.json`) may inform model prompts and colours, never the story content itself. Without a `visualContext.json`, requirement keys are unchanged.
+### Cost report, caps and approval
+The plan phase ends with a cost report: new Meshy models (30 credits each), cache hits, sounds, narration, greeting and conversation characters, estimated time. The parent can lower the Meshy and ElevenLabs caps (budgets are cumulative per book; an approval writes already-spent plus the cap) and must approve or cancel. Agents never write `run.json`.
+### Retry and resume
+Retry or Resume of a generate job after approvals were revoked re-prices only what is left and returns to the approval screen; it does not silently restart Crew. Cancelled generate jobs can be resumed. Uncertain (`ambiguous`) ledger entries are never retried automatically; the companion offers "mark as not made".
+### GLB optimization, `recover` and `package`
+A downloaded GLB over 50 MB is optimized locally (dedup/prune, 2048 px JPEG textures, meshopt simplification, 30 MB target) before it is rejected. 
+```bash
+npm run generation -- recover --book <id> --page <id>   # re-download and optimize finished Meshy tasks whose GLB was rejected (no new submission, no credits)
+npm run generation -- package --book <id> --page <id>   # deterministic packaging only; no Crew, no spend
+```
+### Runtime conversation flags
+`npm run generation -- conversation --book <id> --page <id> --enable` (or `--disable`) is the runtime switch. Runtime answers need `conversation.enabled`, the page in `enabledPages` and remaining TTS allowance; they survive revoking approvals. `approve --conversation` only allows pregenerating greetings and fallbacks. Conversations are off by default.
+### External processing and parental review
+Page photos go to the vision provider (Google Gemini). Story text, page context and children's questions go to Kiro inference. Speech is produced and recognized by ElevenLabs (text-to-speech and speech-to-text). 3D models come from Meshy. Generated content (sentences read from a photo, descriptions, facts, character answers) is model output and can be wrong: review it before a child uses it. Safety checks are heuristics.
+### Privacy
+Uploads are stored only under the gitignored `.generation/<book>/pages/<page>/` (metadata stripped, 8 MB limit); the companion has a delete control that removes the stored image. Keys are read from `.env` on the server and never sent to the browser. Nothing is persisted by the companion beyond the pairing token, job ids and choices in `localStorage`.
+### Limitations
+- The Customize activities toggle has no effect yet.
+- Reconcile offers only "mark as not made".
+- The Review screen does not show the source image after a refresh.
+- Meshy takes about 3 minutes per model; a page with several new models takes a while.
+- Crew goal matching in the event normalizer was validated only by the live run.
+- Large models may be simplified (the live chick kept about a quarter of its triangles).
+- Conversation answers can mention details that are not in the story (prompt grounding is a follow-up).
+- No wireless launch; the pairing token appears in the terminal.
+Live validation, with real spend numbers: `docs/hackathon/spec8-live-validation.md`.

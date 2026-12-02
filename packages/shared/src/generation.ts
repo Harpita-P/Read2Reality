@@ -29,6 +29,14 @@ export type RequirementInputs =
   /** Read Aloud narration of one sentence; `text` is exactly the plan sentence text. */
   | ({ kind: 'narration'; sentenceId: string; text: string; /** Talk to the Story: a character's greeting or fallback line (absent for Read Aloud). */ role?: 'greeting' | 'fallback'; characterId?: string } & NarrationConfig);
 
+/** A downloaded GLB that was too large and was reduced locally (textures resized, geometry simplified). */
+export interface GlbOptimization {
+  originalBytes: number;
+  optimizedBytes: number;
+  /** Human-readable stages that ran, e.g. "textures to 2048 px: 62.0 MB to 31.0 MB". */
+  steps: string[];
+}
+
 export interface LedgerEntry {
   /** `<bookId>:<kind>:<hash of inputs>`; identical inputs share one entry across pages. */
   key: string;
@@ -43,6 +51,8 @@ export interface LedgerEntry {
   reservation?: { meshyCredits?: number; sounds?: number; narrationCharacters?: number };
   cost: { meshyCredits?: number; sounds?: number; narrationCharacters?: number; providerReported?: Record<string, number> };
   file?: { path: string; sha256: string; bytes: number };
+  /** Assets only: set when the cached file is a locally optimized version of an oversize download. */
+  optimization?: GlbOptimization;
   /** Narration only: audio length and word timings, stored with the cached file. */
   narration?: { durationSeconds: number; words: NarrationWord[] };
   lastError?: { code: string; message: string };

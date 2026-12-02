@@ -5,12 +5,14 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProcessRunner } from '@wonderpages/generation-engine';
 import { createContext } from './context';
-import { conductorSeed, crewOutcome, type CrewOutcome, runConductor } from './crew';
+import type { CostReport } from '@wonderpages/shared';
+import { conductorSeed, type CrewPhase, crewOutcome, type CrewOutcome, runConductor } from './crew';
+import { assertNoSpendApprovals, finalizePlan } from './planPhase';
 import { generateDirect, type DirectOptions, type DirectResult } from './direct';
 import { buildPackage, type PackageResult } from './packaging';
 import { pageFiles, recordStory, writeRunMarker } from './page';
 import { bookPaths, GenerationError } from './paths';
-import { readRunConfig } from './runConfig';
+import { readRunConfig, revokeAllApprovals } from './runConfig';
 export interface CrewModeOptions {
   /** Kiro credit limit; defaults to run.json's maxKiroCredits. One of them is required. */
   kiroBudget?: number;
@@ -18,6 +20,13 @@ export interface CrewModeOptions {
   idleGraceSeconds?: number;
   runner?: ProcessRunner;
   executable?: string;
+  /**
+   * `plan`: no-spend Plan_Phase (needs every approval off), ends with the CostReport and builds no package.
+   * `generate`: the page is already planned; runs the requirement and packaging rounds. Absent: the classic single run.
+   */
+  phase?: CrewPhase;
+  /** Generate phase: turn every approval off when the run ends (the approval belongs to this run only). */
+  revokeApprovalsAfter?: boolean;
 }
 export type GenerateExperienceOptions = Omit<DirectOptions, 'context'> & {
   mode: 'direct' | 'crew';
@@ -31,6 +40,9 @@ export interface ExperienceResult extends Partial<Pick<DirectResult, 'steps'>> {
   kiroCredits: number;
   /** Crew_Mode only. */
   crew?: CrewOutcome & { exitCode: number };
+  /** Plan phase only. */
+  costReport?: CostReport;
+  costReportFile?: string;
 }
 export async function generateExperience(o: GenerateExperienceOptions): Promise<ExperienceResult> {
   if (o.mode === 'direct') {
@@ -45,15 +57,30 @@ export async function generateExperience(o: GenerateExperienceOptions): Promise<
   if (kiroBudget === undefined) throw new GenerationError('USAGE', 'Set a Kiro credit budget first: `budget --kiro-credits N` or pass --kiro-budget N.');
   mkdirSync(paths.book, { recursive: true });
   const seedFile = join(paths.book, `seed-${o.pageId}.txt`);
-  writeFileSync(seedFile, conductorSeed(paths, o.bookId, o.pageId));
-  writeRunMarker(paths, o.pageId, startedAt); // the conductor's tools count only results newer than this
+  if (c.phase === 'plan') assertNoSpendApprovals(paths, o.bookId);
+  if (c.phase === 'generate' && !existsSync(pageFiles(paths, o.pageId).plan)) throw new GenerationError('MISSING_PLAN', 'The generate phase needs a planned page; run the plan phase first.');
+  writeFileSync(seedFile, conductorSeed(paths, o.bookId, o.pageId, c.phase));
+  writeRunMarker(paths, o.pageId, startedAt, c.phase); // the conductor's tools count only results newer than this
   const run = await runConductor(
     { root: paths.root, seedFile, timeoutSeconds: c.timeoutSeconds ?? 1800, idleGraceSeconds: c.idleGraceSeconds ?? 60, kiroBudget, ...(c.executable ? { executable: c.executable } : {}) },
     c.runner,
   );
   const outcome = { ...crewOutcome(run), exitCode: run.exitCode };
   const kiroCredits = outcome.credits ?? 0;
-  if (!existsSync(pageFiles(paths, o.pageId).plan)) return { mode: 'crew', kiroCredits, crew: outcome };
+  if (c.phase === 'plan') {
+    // Only a clean run with a plan is priced; otherwise the job reports the failure and can retry.
+    if (!outcome.ok || !existsSync(pageFiles(paths, o.pageId).plan)) return { mode: 'crew', kiroCredits, crew: outcome };
+    const ledger = createContext(paths.root, o.bookId).ledger;
+    const done = await finalizePlan(paths, o.pageId, ledger);
+    return { mode: 'crew', kiroCredits, crew: outcome, costReport: done.report, costReportFile: done.file };
+  }
+  const finish = () => {
+    if (c.phase === 'generate' && c.revokeApprovalsAfter) revokeAllApprovals(paths, o.bookId);
+  };
+  if (!existsSync(pageFiles(paths, o.pageId).plan)) {
+    finish();
+    return { mode: 'crew', kiroCredits, crew: outcome };
+  }
   const ctx = createContext(paths.root, o.bookId);
   const warnings = outcome.ok ? [] : [`Crew run ended with ${outcome.code}: ${outcome.message}`];
   const pkg = buildPackage(paths, o.pageId, ctx.ledger, {
@@ -64,5 +91,6 @@ export async function generateExperience(o: GenerateExperienceOptions): Promise<
     crew: { status: outcome.code, exitCode: run.exitCode, ...(outcome.slot ? { runId: outcome.slot } : {}), ...(outcome.items ? { items: outcome.items } : {}) },
   });
   await ctx.close();
+  finish();
   return { mode: 'crew', package: pkg, kiroCredits, crew: outcome };
 }

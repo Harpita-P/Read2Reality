@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NARRATION_DEFAULTS, NARRATION_SPEED_MAX, NARRATION_SPEED_MIN, type NarrationConfig, type NarrationWord, type RequirementInputs, type ScenePlan } from '@wonderpages/shared';
 import { pageConversationRequirements } from './conversationRequirements';
+import { planFeatures } from './features';
 import type { Paths } from './paths';
 import type { CharacterAlignment } from './providers';
 import { narrationHash, requirementsFromPlan, type PlannedRequirement } from './requirements';
@@ -175,9 +176,13 @@ export function narrationWords(text: string, a: CharacterAlignment | undefined, 
   const mapped = alignmentToWords(text, a, durationSeconds);
   return mapped ? { words: mapped, estimated: false } : { words: estimateWordTimings(text, durationSeconds), estimated: true };
 }
-/** Story, discovery and sound requirements, plus the page's narration and (once approved) character lines. */
+/**
+ * Story, discovery and sound requirements, plus what was planned for the page: its Read Aloud lines
+ * (narration.json and the narration feature) and the character greetings and fallbacks. Membership never depends on
+ * the current approvals; the steps skip unapproved kinds with APPROVAL_REQUIRED.
+ */
 export function pageRequirements(paths: Paths, bookId: string, pageId: string, plan: ScenePlan): PlannedRequirement[] {
   const base = requirementsFromPlan(bookId, plan).generated;
-  const n = pageNarration(paths, bookId, pageId, plan);
+  const n = planFeatures(paths, pageId).narration ? pageNarration(paths, bookId, pageId, plan) : undefined;
   return [...base, ...(n ? n.generated : []), ...pageConversationRequirements(paths, bookId, pageId)];
 }

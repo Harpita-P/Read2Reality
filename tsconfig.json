@@ -23,7 +23,8 @@
     { "path": "./packages/generation-engine" },
     { "path": "./packages/xr-behaviors" },
     { "path": "./services/backend" },
-    { "path": "./apps/xr-runtime" }
+    { "path": "./apps/xr-runtime" },
+    { "path": "./apps/companion" }
   ],
   "files": []
 }
