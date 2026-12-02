@@ -1,7 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { iwsdkDev } from '@iwsdk/vite-plugin-dev';
-import type { ExperienceHandler, SpeechTokenHandler } from '@wonderpages/backend/serving';
+import type { ConversationHandler, ExperienceHandler, SpeechTokenHandler } from '@wonderpages/backend/serving';
 
 // Repository root (this file lives in apps/xr-runtime); generated packages are in <root>/experiences.
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -61,10 +61,35 @@ function speechTokenServing(): Plugin {
   };
 }
 
+/** Talk to the Story: POST /api/conversation/turn and GET /api/conversation/audio/... (dev server only). */
+const CONVERSATION_BASE = '/api/conversation';
+
+function conversationServing(): Plugin {
+  return {
+    name: 'wonderpages-conversation',
+    apply: 'serve',
+    configureServer(server) {
+      let handler: Promise<ConversationHandler> | undefined;
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? '').split(/[?#]/, 1)[0] ?? '';
+        if (path !== CONVERSATION_BASE && !path.startsWith(`${CONVERSATION_BASE}/`)) return next();
+        handler ??= server
+          .ssrLoadModule('@wonderpages/backend/serving')
+          .then((m) => (m as typeof import('@wonderpages/backend/serving')).createConversationHandler({ root: repoRoot }));
+        handler.then((h) => h(req, res, next)).catch((err: unknown) => {
+          handler = undefined;
+          next(err);
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
   plugins: [
     experienceServing(),
     speechTokenServing(),
+    conversationServing(),
     iwsdkDev({
       emulator: {
         device: 'metaQuest3',

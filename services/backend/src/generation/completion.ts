@@ -19,8 +19,8 @@ export interface QueueItem {
   /** Title for the work item, e.g. "asset hen". */
   title: string;
   resultPath: string;
-  /** `discovery` for Word Discovery requirements; absent for story requirements. */
-  role?: 'discovery';
+  /** `discovery` for Word Discovery requirements, `greeting` or `fallback` for character lines; absent for story requirements. */
+  role?: 'discovery' | 'greeting' | 'fallback';
   outcome: QueueOutcome;
   /** A step result written during this run says the work is finished (success, reuse, or a skip with its reason). */
   terminal: boolean;

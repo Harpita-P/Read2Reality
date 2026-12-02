@@ -11,7 +11,10 @@ import { discoveryReportFile, formatDiscoveryReport, pageFiles, planDiscoveriesF
 import { assertId, bookPaths, GenerationError } from './paths';
 import { formatNarrationReport, planNarrationForPage } from './narrationPage';
 import { listVoices } from './elevenLabs';
-import { readRunConfig, writeRunConfig } from './runConfig';
+import { rankVoices } from './voiceRanking';
+import { formatPersonaReport, personaReportFile, planPersonasForPage } from './personas';
+import { readConversationConfig, readRunConfig, setConversationApproval, setConversationEnabled, writeRunConfig } from './runConfig';
+import { DEFAULT_CONVERSATION_RUN_CONFIG } from '@wonderpages/shared';
 import { reconcile } from './steps';
 import { totals } from './ledger';
 import { existsSync } from 'node:fs';
@@ -47,6 +50,11 @@ const num = (f: Flags, name: string): number | undefined => {
   if (!Number.isFinite(n) || n < 0) throw new GenerationError('USAGE', `--${name} must be a non-negative number.`);
   return n;
 };
+const parseVoiceFor = (v: string): Record<string, string> => {
+  const i = v.indexOf('=');
+  if (i < 1 || i === v.length - 1) throw new GenerationError('USAGE', '--voice-for must look like <slug>=<voiceId>.');
+  return { [assertId('entity', v.slice(0, i))]: v.slice(i + 1) };
+};
 const out = (data: unknown) => process.stdout.write(JSON.stringify(data, null, 2) + '\n');
 
 const USAGE = `usage: generation <command> [flags]
@@ -54,16 +62,27 @@ const USAGE = `usage: generation <command> [flags]
   install-agents [--dir <agents dir>]               write the user-level agent specs
   story --book <id> --page <id> --file <path>       record the page's story text
   budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N] [--narration-characters N]
-  approve --book <id> [--meshy] [--elevenlabs] [--narration] [--revoke]
+         [--conversation-characters N] [--conversation-turns-session N] [--conversation-turns-character N]
+  approve --book <id> [--meshy] [--elevenlabs] [--narration] [--conversation] [--revoke]
   recompile-plan --book <id> --page <id> (--intent <file> | --plan <file>) [--allow-new]
                                                     replace the page plan; fails if a requirement key is not succeeded
   plan-discoveries --book <id> --page <id> [--analysis <file>] [--dry-run]
                                                     add Word Discovery facts and visuals to a planned page (Kiro inference,
                                                     no paid step); prints the cost report
+  plan-personas --book <id> --page <id> [--only <slug>] [--voice-for <slug>=<voiceId>] [--dry-run]
+                                                    --voice-for swaps the voice of an already planned persona (no inference;
+                                                    must be in the account list and differ from the narrator)
+                                                    plan character personas, greetings and fallbacks (Kiro inference and the
+                                                    free voice list, no paid step); prints and saves the persona cost report
+  conversation --book <id> --page <id> (--enable | --disable)
+                                                    parent switch for Talk to the Story on one page (writes run.json)
   plan-narration --book <id> --page <id> [--voice <id>] [--model <id>] [--speed 0.7-1.2]
                                                     add Read Aloud narration to a planned page (free dry report: cost in
                                                     characters and credits; nothing is generated)
-  voices                                            list the ElevenLabs voices of this account (free)
+  voices [--for narrator|character]                 list the ElevenLabs voices of this account (free); --for ranks them:
+                                                    narrator = warm, expressive, clear, gentle female storybook voice;
+                                                    character = playful, expressive, cartoon-like animated voice
+                                                    (a narrator voice must differ from every character voice)
   direct --book <id> --page <id>                    run the pipeline in Direct_Mode
   crew --book <id> --page <id> [--timeout S] [--idle-grace S] [--kiro-budget N]
   status --book <id> [--page <id>]
@@ -106,6 +125,15 @@ export async function main(argv: string[]): Promise<number> {
         const kc = num(flags, 'kiro-credits');
         const nc = num(flags, 'narration-characters');
         if (nc !== undefined) c.budget.maxNarrationCharacters = nc;
+        const cc = num(flags, 'conversation-characters');
+        const cs = num(flags, 'conversation-turns-session');
+        const ct = num(flags, 'conversation-turns-character');
+        if (cc !== undefined || cs !== undefined || ct !== undefined) {
+          c.conversation = { ...DEFAULT_CONVERSATION_RUN_CONFIG, ...(c.conversation ?? {}) };
+          if (cc !== undefined) c.conversation.maxConversationTtsCharacters = cc;
+          if (cs !== undefined) c.conversation.maxConversationTurnsPerSession = cs;
+          if (ct !== undefined) c.conversation.maxConversationTurnsPerCharacter = ct;
+        }
         if (kc !== undefined) c.budget.maxKiroCredits = kc;
         if (m !== undefined) c.budget.maxMeshyCredits = m;
         if (s !== undefined) c.budget.maxSounds = s;
@@ -116,10 +144,11 @@ export async function main(argv: string[]): Promise<number> {
         if (flags.meshy === true) c.approvals.meshy = on;
         if (flags.elevenlabs === true) c.approvals.elevenlabs = on;
         if (flags.narration === true) c.approvals.narration = on;
+        if (flags.conversation === true) setConversationApproval(c, on);
       }
       readRunConfigCheck(c);
       writeRunConfig(paths, c);
-      out({ ok: true, runConfig: paths.runConfig, budget: c.budget, approvals: c.approvals });
+      out({ ok: true, runConfig: paths.runConfig, budget: c.budget, approvals: c.approvals, ...(c.conversation ? { conversation: readConversationConfig(paths, book()) } : {}) });
       return 0;
     }
     case 'recompile-plan': {
@@ -149,6 +178,28 @@ export async function main(argv: string[]): Promise<number> {
       }
       return 0;
     }
+    case 'plan-personas': {
+      const ctx = createContext(root, book());
+      try {
+        const report = await planPersonasForPage(ctx.paths, page(), ctx.ledger, {
+          ...(typeof flags.only === 'string' ? { only: [assertId('entity', flags.only)] } : {}),
+          ...(typeof flags['voice-for'] === 'string' ? { voiceFor: parseVoiceFor(flags['voice-for']) } : {}),
+          dryRun: flags['dry-run'] === true,
+        });
+        process.stderr.write(formatPersonaReport(report) + '\n');
+        out({ ok: true, dryRun: report.dryRun, report: personaReportFile(ctx.paths, page()), characters: report.characters.length, charactersToGenerate: report.charactersToGenerate, estimatedCredits: report.estimatedCredits, proposedBudget: report.proposedBudget, nextCommands: report.nextCommands });
+      } finally {
+        await ctx.close();
+      }
+      return 0;
+    }
+    case 'conversation': {
+      if ((flags.enable === true) === (flags.disable === true)) throw new GenerationError('USAGE', 'Give exactly one of --enable or --disable.');
+      const paths = bookPaths(root, book());
+      const cv = setConversationEnabled(paths, book(), page(), flags.enable === true);
+      out({ ok: true, runConfig: paths.runConfig, page: page(), enabled: cv.enabledPages.includes(page()), conversation: cv });
+      return 0;
+    }
     case 'plan-narration': {
       const ctx = createContext(root, book());
       try {
@@ -165,7 +216,10 @@ export async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'voices': {
-      out({ ok: true, voices: (await listVoices(root)).map(({ voiceId, name, category, description, labels }) => ({ voiceId, name, category, description, labels })) });
+      const all = (await listVoices(root)).map(({ voiceId, name, category, description, labels }) => ({ voiceId, name, category, description, labels }));
+      const role = flags.for === 'narrator' || flags.for === 'character' ? flags.for : undefined;
+      if (flags.for !== undefined && !role) throw new GenerationError('USAGE', '--for must be narrator or character.');
+      out({ ok: true, ...(role ? { rankedFor: role } : {}), voices: role ? rankVoices(all, role) : all });
       return 0;
     }
     case 'direct': {

@@ -159,8 +159,8 @@ export interface RequirementSummary {
   status: string;
   cached: boolean;
   resultPath: string;
-  /** `discovery` for Word Discovery requirements; absent for story requirements. */
-  role?: 'discovery';
+  /** `discovery` for Word Discovery requirements, `greeting` or `fallback` for character lines; absent for story requirements. */
+  role?: 'discovery' | 'greeting' | 'fallback';
 }
 
 /** Stores the plan and registers every generated requirement in the ledger (idempotent). */

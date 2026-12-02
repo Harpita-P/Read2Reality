@@ -78,6 +78,20 @@ function normalizeUrls(
     return result;
   };
   Object.assign(copy, normalizeManifests(raw, ''));
+  // Optional character audio: each audioPath must be a same-origin experience file in `characters/`.
+  if (Array.isArray(raw.characters)) {
+    copy.characters = raw.characters.map((c: unknown, i: number) => {
+      if (!isRec(c)) return c;
+      const next: Rec = { ...c };
+      for (const role of ['greeting', 'fallback'] as const) {
+        const a = c[role];
+        if (!isRec(a) || typeof a.audioPath !== 'string') continue;
+        if (a.audioPath.startsWith(prefix) && isSafeFileRef(a.audioPath.slice(prefix.length), 'characters')) next[role] = { ...a, audioPath: a.audioPath.slice(prefix.length) };
+        else problem ??= `characters[${i}].${role}.audioPath is not a same-origin experience file URL.`;
+      }
+      return next;
+    });
+  }
   // Optional Word Discovery manifests are re-checked the same way.
   if (isRec(raw.discoveries)) copy.discoveries = normalizeManifests(raw.discoveries, 'discoveries.');
   return { copy, problem };

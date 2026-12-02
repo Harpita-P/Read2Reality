@@ -28,6 +28,8 @@ export interface SpeechRecognizer {
   start(): Promise<void>;
   /** Releases the microphone and the socket. Idempotent. */
   stop(): void;
+  /** Asks the provider to finalize the utterance now (conversation Ask). Optional; a no-op when unsupported. */
+  commit?(): void;
   on<E extends keyof SpeechEventMap>(event: E, listener: (payload: SpeechEventMap[E]) => void): () => void;
 }
 

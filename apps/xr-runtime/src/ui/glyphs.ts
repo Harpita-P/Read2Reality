@@ -1,7 +1,7 @@
 // Canvas-drawn icons and pill buttons. Icons are shapes, not font glyphs, so they render the
 // same on every device font. `size` is the icon's bounding box edge in canvas pixels.
 
-export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic' | 'star' | 'book' | 'stop' | 'none';
+export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic' | 'star' | 'star-outline' | 'book' | 'stop' | 'chat' | 'close' | 'none';
 
 export function drawGlyph(
   ctx: CanvasRenderingContext2D,
@@ -81,6 +81,21 @@ export function drawGlyph(
       ctx.stroke();
       break;
     }
+    case 'star-outline': {
+      // The same star, outline only (Fun Facts hidden).
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? r : r * 0.45;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const x = cx + rad * Math.cos(a);
+        const y = cy + rad * Math.sin(a);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.lineWidth = size * 0.12;
+      ctx.stroke();
+      break;
+    }
     case 'book': {
       // Open book: two pages meeting at the spine.
       ctx.moveTo(cx, cy - r * 0.55);
@@ -101,6 +116,24 @@ export function drawGlyph(
       const s = r * 1.3;
       ctx.roundRect(cx - s / 2, cy - s / 2, s, s, s * 0.22);
       ctx.fill();
+      break;
+    }
+    case 'chat': {
+      // Speech bubble with a tail at the lower left.
+      ctx.roundRect(cx - r, cy - r * 0.8, r * 2, r * 1.3, r * 0.4);
+      ctx.moveTo(cx - r * 0.45, cy + r * 0.45);
+      ctx.lineTo(cx - r * 0.7, cy + r * 0.95);
+      ctx.lineTo(cx + r * 0.05, cy + r * 0.45);
+      ctx.closePath();
+      ctx.fill();
+      break;
+    }
+    case 'close': {
+      ctx.moveTo(cx - r * 0.7, cy - r * 0.7);
+      ctx.lineTo(cx + r * 0.7, cy + r * 0.7);
+      ctx.moveTo(cx + r * 0.7, cy - r * 0.7);
+      ctx.lineTo(cx - r * 0.7, cy + r * 0.7);
+      ctx.stroke();
       break;
     }
     case 'mic': {
@@ -149,7 +182,7 @@ export function drawPill(ctx: CanvasRenderingContext2D, w: number, h: number, o:
   ctx.textAlign = 'left';
   const hasGlyph = o.glyph !== 'none';
   const iconSize = hasGlyph ? fontSize * 0.95 : 0;
-  const gap = hasGlyph ? fontSize * 0.4 : 0;
+  const gap = hasGlyph && o.text !== '' ? fontSize * 0.4 : 0;
   const textWidth = ctx.measureText(o.text).width;
   const total = iconSize + gap + textWidth;
   const x0 = (w - total) / 2;

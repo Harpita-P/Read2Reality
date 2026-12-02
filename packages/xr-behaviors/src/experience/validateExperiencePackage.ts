@@ -21,7 +21,7 @@ export function isSafeId(s: unknown): s is string {
 }
 
 /** `<dir>/<name>` with a plain file name: no separators, no `..`, no NUL, no absolute or drive paths. */
-export function isSafeFileRef(ref: unknown, dir: 'assets' | 'sounds' | 'narration'): ref is string {
+export function isSafeFileRef(ref: unknown, dir: 'assets' | 'sounds' | 'narration' | 'characters'): ref is string {
   if (typeof ref !== 'string') return false;
   const prefix = `${dir}/`;
   if (!ref.startsWith(prefix)) return false;
@@ -42,6 +42,7 @@ export type PackageIssueCode =
   | 'MISSING_MANIFEST_ENTRY'
   | 'INVALID_DISCOVERY'
   | 'INVALID_NARRATION'
+  | 'INVALID_CHARACTER'
   | 'TOO_MANY_ISSUES';
 
 export interface PackageIssue {
@@ -90,7 +91,7 @@ function checkId(out: Issues, path: string, v: unknown): boolean {
   return false;
 }
 
-function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'sounds' | 'narration'): void {
+function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'sounds' | 'narration' | 'characters'): void {
   if (typeof url !== 'string') {
     out.add('MISSING_FIELD', path, 'url must be a string.');
   } else {
@@ -137,6 +138,59 @@ function checkNarration(out: Issues, input: Rec, plan: Rec): void {
       prevStart = w.start;
     });
   }
+}
+const MAX_CHARACTERS = 12;
+const MAX_CHARACTER_TEXT = 300;
+const isStr = (v: unknown, max = MAX_CHARACTER_TEXT): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+function checkCharacterAudio(out: Issues, p: string, a: unknown): void {
+  if (!isRec(a)) return out.add('INVALID_CHARACTER', p, 'Must be an object.');
+  if (!isStr(a.text)) out.add('INVALID_CHARACTER', `${p}.text`, `text must be a string of 1 to ${MAX_CHARACTER_TEXT} characters.`);
+  if (typeof a.audioPath !== 'string' || !isSafeFileRef(a.audioPath, 'characters')) out.add('INVALID_FILE_REF', `${p}.audioPath`, 'Must be "characters/<name>".');
+  if (!isFiniteNum(a.durationSeconds) || a.durationSeconds < 0) out.add('INVALID_CHARACTER', `${p}.durationSeconds`, 'Must be a finite number of at least 0.');
+  if (!Array.isArray(a.words) || a.words.length > MAX_NARRATION_WORDS) return out.add('INVALID_CHARACTER', `${p}.words`, `words must be an array of at most ${MAX_NARRATION_WORDS} entries.`);
+  const length = typeof a.text === 'string' ? a.text.length : 0;
+  let prevStart = 0;
+  a.words.forEach((w: unknown, i: number) => {
+    const wp = `${p}.words[${i}]`;
+    if (!isRec(w) || typeof w.text !== 'string' || !isFiniteNum(w.start) || !isFiniteNum(w.end) || !isFiniteNum(w.charStart) || !isFiniteNum(w.charEnd)) {
+      return out.add('INVALID_CHARACTER', wp, 'Word needs text, start, end, charStart and charEnd.');
+    }
+    if (w.start < prevStart || w.end < w.start) out.add('INVALID_CHARACTER', wp, 'Word times must be ordered.');
+    if (!Number.isInteger(w.charStart) || !Number.isInteger(w.charEnd) || w.charStart < 0 || w.charEnd <= w.charStart || w.charEnd > length) {
+      out.add('INVALID_CHARACTER', wp, 'Word character span must lie inside the text.');
+    }
+    prevStart = w.start;
+  });
+}
+/** Optional Talk to the Story entries: a safe persona record plus greeting and fallback audio. */
+function checkCharacters(out: Issues, input: Rec): void {
+  if (input.characters === undefined) return;
+  const list = input.characters;
+  if (!Array.isArray(list) || list.length > MAX_CHARACTERS) return out.add('INVALID_CHARACTER', 'characters', `characters must be an array of at most ${MAX_CHARACTERS} entries.`);
+  const seen = new Set<string>();
+  list.forEach((c: unknown, i: number) => {
+    const p = `characters[${i}]`;
+    if (!isRec(c)) return out.add('INVALID_CHARACTER', p, 'Entry must be an object.');
+    if (typeof c.enabled !== 'boolean') out.add('INVALID_CHARACTER', `${p}.enabled`, 'enabled must be a boolean.');
+    const persona = c.persona;
+    if (!isRec(persona)) out.add('INVALID_CHARACTER', `${p}.persona`, 'persona must be an object.');
+    else {
+      if (checkId(out, `${p}.persona.entityRef`, persona.entityRef)) {
+        if (seen.has(persona.entityRef as string)) out.add('INVALID_CHARACTER', `${p}.persona.entityRef`, 'Character ids must be unique.');
+        seen.add(persona.entityRef as string);
+      }
+      if (persona.name !== undefined && !isStr(persona.name, 80)) out.add('INVALID_CHARACTER', `${p}.persona.name`, 'name must be a short string.');
+      for (const k of ['storyContext', 'personality', 'style', 'greeting'] as const) {
+        if (!isStr(persona[k], 600)) out.add('INVALID_CHARACTER', `${p}.persona.${k}`, 'Must be a non-empty string.');
+      }
+      const voice = persona.voice;
+      if (!isRec(voice) || !isStr(voice.voiceId, 64) || !isStr(voice.modelId, 64) || !isRec(voice.settings)) {
+        out.add('INVALID_CHARACTER', `${p}.persona.voice`, 'voice needs voiceId, modelId and settings.');
+      }
+    }
+    checkCharacterAudio(out, `${p}.greeting`, c.greeting);
+    checkCharacterAudio(out, `${p}.fallback`, c.fallback);
+  });
 }
 const MAX_DISCOVERY_FACT_CHARS = 300;
 
@@ -314,6 +368,7 @@ export function validateExperiencePackage(input: unknown): PackageValidationResu
   }
   checkDiscoveries(out, input, plan, storyAssetIds);
   checkNarration(out, input, plan);
+  checkCharacters(out, input);
   if (Array.isArray(plan.soundRequirements)) {
     plan.soundRequirements.forEach((req: unknown, i: number) => {
       if (isRec(req)) checkId(out, `plan.soundRequirements[${i}].soundId`, req.soundId);

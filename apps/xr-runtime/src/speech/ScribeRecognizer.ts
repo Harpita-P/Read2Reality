@@ -110,6 +110,14 @@ export function createScribeRecognizer(options: ScribeRecognizerOptions = {}): S
       }
     },
 
+    commit() {
+      try {
+        connection?.commit();
+      } catch {
+        // Not connected or throttled: the caller falls back to the last partial.
+      }
+    },
+
     stop() {
       run++;
       closeConnection();

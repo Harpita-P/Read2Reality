@@ -78,7 +78,9 @@ describe('narration requirements and keys', () => {
   });
   it('resolves defaults, then run.json, then overrides', () => {
     expect(resolveNarrationConfig()).toEqual(NARRATION_DEFAULTS);
-    expect(NARRATION_DEFAULTS.settings?.speed).toBe(0.75);
+    expect(NARRATION_DEFAULTS.settings?.speed).toBe(0.7);
+    // A recorded narrator (narration.json) is complete, so the new default never changes its speed.
+    expect(resolveNarrationConfig({ ...NARRATION_DEFAULTS, settings: { ...NARRATION_DEFAULTS.settings, speed: 0.75 } }).settings?.speed).toBe(0.75);
     expect(resolveNarrationConfig(undefined, { settings: { speed: 5 } }).settings).toMatchObject({ speed: 1.2, stability: 0.4 });
     expect(resolveNarrationConfig({ settings: { speed: 0.1 } }).settings?.speed).toBe(0.7);
     expect(resolveNarrationConfig({ voiceId: 'a' }, { modelId: 'm' })).toMatchObject({ voiceId: 'a', modelId: 'm', outputFormat: 'mp3_44100_128' });

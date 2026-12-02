@@ -4,6 +4,8 @@ import { extname, join } from 'node:path';
 import { toSceneGraph } from '@wonderpages/generation-engine';
 import {
   EXPERIENCE_PACKAGE_SCHEMA_VERSION,
+  type CharacterAudio,
+  type CharacterPackageEntry,
   type ExperiencePackage,
   type GeneratedAssetManifest,
   type RequirementReport,
@@ -15,6 +17,8 @@ import type { Ledger } from './ledger';
 import type { Paths } from './paths';
 import { readPlan } from './page';
 import { pageNarration } from './narration';
+import { characterRequirements, readPersonas } from './conversationRequirements';
+import { isConversationEnabled } from './runConfig';
 import { requirementsFromPlan } from './requirements';
 import { cachedFileOk } from './steps';
 
@@ -121,6 +125,34 @@ export function buildPackage(
     }
     for (const r of narrationPlan.generated) narrationCharacters += l.entries[r.key]?.cost.narrationCharacters ?? 0;
   }
+  // Talk to the Story (opt-in per page): persona plus greeting and fallback audio per character. A
+  // character whose audio is not generated yet is left out with a warning that does not contain
+  // "is missing", so the package stays complete and the runtime shows no Talk to Me for it.
+  const characters: CharacterPackageEntry[] = [];
+  let conversationCharacters = 0;
+  const stored = readPersonas(paths, pageId);
+  if (stored && stored.personas.length > 0) {
+    const enabled = isConversationEnabled(paths, pageId, ledger.bookId);
+    for (const c of characterRequirements(ledger.bookId, stored.personas)) {
+      const persona = stored.personas.find((p) => p.entityRef === c.entityRef)!;
+      const audio: Partial<Record<'greeting' | 'fallback', CharacterAudio>> = {};
+      for (const role of ['greeting', 'fallback'] as const) {
+        const r = c[role];
+        const e = l.entries[r.key];
+        conversationCharacters += e?.cost.narrationCharacters ?? 0;
+        if (e?.status === 'succeeded' && cachedFileOk(e) && e.narration) {
+          mkdirSync(join(dir, 'characters'), { recursive: true });
+          const name = `${c.entityRef}-${role}${extname(e.file!.path)}`;
+          copyFileSync(e.file!.path, join(dir, 'characters', name));
+          audio[role] = { text: (r.inputs as { text: string }).text, audioPath: `characters/${name}`, words: e.narration.words, durationSeconds: e.narration.durationSeconds };
+        } else {
+          warnings.push(`Character ${c.entityRef} ${role} audio is unavailable (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}).`);
+        }
+        requirements.push({ key: r.key, kind: 'narration', id: `${role}-${c.entityRef}`, status: e?.status ?? 'pending', reused: reusedFromCache(e), role, ...(e?.lastError ? { error: e.lastError } : {}) });
+      }
+      if (audio.greeting && audio.fallback) characters.push({ persona, greeting: audio.greeting, fallback: audio.fallback, enabled });
+    }
+  }
   const hasDiscoveries = (plan.discoveries?.length ?? 0) > 0;
   for (const r of reqs.generated) {
     const e = l.entries[r.key];
@@ -142,11 +174,12 @@ export function buildPackage(
     meshyCredits,
     sounds: soundCount,
     ...(narrationPlan ? { narrationCharacters } : {}),
+    ...(stored && stored.personas.length > 0 ? { conversationCharacters } : {}),
     requirements,
     warnings,
     ...(run.crew ? { crew: run.crew } : {}),
   };
-  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}) };
+  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}), ...(characters.length > 0 ? { characters } : {}) };
   writeFileSync(join(dir, 'scene-plan.json'), JSON.stringify(plan, null, 2) + '\n');
   writeFileSync(join(dir, 'asset-manifest.json'), JSON.stringify(assets, null, 2) + '\n');
   writeFileSync(join(dir, 'sound-manifest.json'), JSON.stringify(sounds, null, 2) + '\n');

@@ -135,3 +135,36 @@ describe('validateExperiencePackage: optional discoveries', () => {
     expect(codes(stray)).toContain('INVALID_DISCOVERY');
   });
 });
+describe('validateExperiencePackage characters', () => {
+  const audio = (name: string, text = 'Hello there') => ({
+    text,
+    audioPath: `characters/${name}.mp3`,
+    durationSeconds: 1,
+    words: [{ text: 'Hello', start: 0, end: 0.4, charStart: 0, charEnd: 5 }],
+  });
+  const entry = () => ({
+    persona: { entityRef: 'bat', storyContext: 'x', personality: 'y', style: 'z', greeting: 'Hello there', voice: { voiceId: 'v', modelId: 'm', settings: {} } },
+    greeting: audio('bat-greeting'),
+    fallback: audio('bat-fallback'),
+    enabled: false,
+  });
+  const codes = (p: unknown) => {
+    const r = validateExperiencePackage(p);
+    return r.ok ? [] : r.issues.map((i) => `${i.code}:${i.path}`);
+  };
+  it('accepts packages with and without characters', () => {
+    expect(codes(farmPackage())).toEqual([]);
+    expect(codes({ ...farmPackage(), characters: [entry()] })).toEqual([]);
+  });
+  it('rejects unsafe audio refs, bad word spans and duplicate characters', () => {
+    const bad = entry();
+    bad.greeting.audioPath = '../x.mp3';
+    expect(codes({ ...farmPackage(), characters: [bad] })).toContain('INVALID_FILE_REF:characters[0].greeting.audioPath');
+    const span = entry();
+    span.fallback.words[0]!.charEnd = 99;
+    expect(codes({ ...farmPackage(), characters: [span] })).toContain('INVALID_CHARACTER:characters[0].fallback.words[0]');
+    expect(codes({ ...farmPackage(), characters: [entry(), entry()] })).toContain('INVALID_CHARACTER:characters[1].persona.entityRef');
+    expect(codes({ ...farmPackage(), characters: 'x' })).toContain('INVALID_CHARACTER:characters');
+  });
+});
+

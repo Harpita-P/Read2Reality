@@ -1,4 +1,5 @@
 // Multimodal generation contracts (Spec 4). Types and plain constants only.
+import type { CharacterPackageEntry, ConversationRunConfig } from './conversation';
 import type { AssetManifest, ScenePlan } from './scene-plan';
 
 export const EXPERIENCE_PACKAGE_SCHEMA_VERSION = 'experience-package.v1' as const;
@@ -26,7 +27,7 @@ export type RequirementInputs =
   | { kind: 'asset'; assetId: string; prompt: string; heightMeters: number }
   | { kind: 'sound'; soundId: string; prompt: string; durationSeconds: number }
   /** Read Aloud narration of one sentence; `text` is exactly the plan sentence text. */
-  | ({ kind: 'narration'; sentenceId: string; text: string } & NarrationConfig);
+  | ({ kind: 'narration'; sentenceId: string; text: string; /** Talk to the Story: a character's greeting or fallback line (absent for Read Aloud). */ role?: 'greeting' | 'fallback'; characterId?: string } & NarrationConfig);
 
 export interface LedgerEntry {
   /** `<bookId>:<kind>:<hash of inputs>`; identical inputs share one entry across pages. */
@@ -72,10 +73,19 @@ export interface GenerationRunConfig {
   bookId: string;
   budget: GenerationBudget;
   /** Explicit approval to submit paid requests to each provider. */
-  approvals: { meshy: boolean; elevenlabs: boolean; /** Paid text-to-speech narration. Absent means false. */ narration?: boolean };
+  approvals: {
+    meshy: boolean;
+    elevenlabs: boolean;
+    /** Paid text-to-speech narration. Absent means false. */
+    narration?: boolean;
+    /** Paid text-to-speech for character greetings, fallbacks and answers. Separate from narration. Absent means false. */
+    conversation?: boolean;
+  };
   /** Narrator override for this book (defaults to NARRATION_DEFAULTS). */
   narration?: Partial<NarrationConfig>;
   meshy: { aiModel: string; estimatedPreviewCredits: number; estimatedRefineCredits: number };
+  /** Talk to the Story: off unless a parent enables and approves it. */
+  conversation?: ConversationRunConfig;
 }
 
 export interface NarrationVoiceSettings {
@@ -99,13 +109,16 @@ export const NARRATION_SPEED_MAX = 1.2;
 /**
  * The one place to change the default narrator. Voice: Jessica, a playful, bright, warm premade
  * female voice (premade voices are available to every account). Override per book in run.json
- * (`narration`) or with `plan-narration --voice <id> --model <id>`.
+ * (`narration`) or with `plan-narration --voice <id> --model <id>`. Changing these defaults affects
+ * only pages that have no recorded `pages/<page>/narration.json`; planned pages keep their record.
+ * Narrator guidance for new books: a warm, expressive, animated female children's storybook voice
+ * with clear pronunciation and gentle pacing, distinct from every character voice.
  */
 export const NARRATION_DEFAULTS: NarrationConfig = {
   voiceId: 'cgSgspJ2msm6clMCkdW9',
   modelId: 'eleven_multilingual_v2',
   outputFormat: 'mp3_44100_128',
-  settings: { stability: 0.4, similarity_boost: 0.75, style: 0.3, use_speaker_boost: true, speed: 0.75 },
+  settings: { stability: 0.4, similarity_boost: 0.75, style: 0.3, use_speaker_boost: true, speed: 0.7 },
 };
 /** ElevenLabs credits per character for the models used for narration (1 unless listed). */
 export const NARRATION_CREDITS_PER_CHARACTER: Record<string, number> = {
@@ -152,7 +165,7 @@ export interface RequirementReport {
   status: GenerationStatus | 'procedural';
   reused: boolean;
   /** `discovery` for Word Discovery requirements; absent for story requirements. */
-  role?: 'discovery';
+  role?: 'discovery' | 'greeting' | 'fallback';
   error?: { code: string; message: string };
 }
 
@@ -166,6 +179,8 @@ export interface RunReport {
   sounds: number;
   /** Characters narrated by this page's narration entries (cost accounting). */
   narrationCharacters?: number;
+  /** Characters spent on greeting and fallback lines of this page. */
+  conversationCharacters?: number;
   requirements: RequirementReport[];
   warnings: string[];
   crew?: { runId?: string; status?: string; exitCode?: number; items?: unknown };
@@ -186,4 +201,6 @@ export interface ExperiencePackage {
   discoveries?: { assets: GeneratedAssetManifest; sounds: SoundManifest };
   /** Read Aloud narration per sentence. Absent in packages without narration. */
   narration?: NarrationManifest;
+  /** Talk to the Story: personas with greeting and fallback audio. Absent without conversations. */
+  characters?: CharacterPackageEntry[];
 }

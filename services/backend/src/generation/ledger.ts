@@ -98,7 +98,15 @@ export function totals(ledger: GenerationLedger) {
   let soundsReserved = 0;
   let narrationSpent = 0;
   let narrationReserved = 0;
+  let conversationSpent = 0;
+  let conversationReserved = 0;
   for (const e of Object.values(ledger.entries)) {
+    // Greeting and fallback lines count against the separate conversation budget, not Read Aloud.
+    if (e.inputs.kind === 'narration' && e.inputs.role) {
+      conversationSpent += e.cost.narrationCharacters ?? 0;
+      conversationReserved += e.reservation?.narrationCharacters ?? 0;
+      continue;
+    }
     meshySpent += e.cost.meshyCredits ?? 0;
     meshyReserved += e.reservation?.meshyCredits ?? 0;
     soundsSpent += e.cost.sounds ?? 0;
@@ -106,7 +114,7 @@ export function totals(ledger: GenerationLedger) {
     narrationSpent += e.cost.narrationCharacters ?? 0;
     narrationReserved += e.reservation?.narrationCharacters ?? 0;
   }
-  return { meshySpent, meshyReserved, soundsSpent, soundsReserved, narrationSpent, narrationReserved };
+  return { meshySpent, meshyReserved, soundsSpent, soundsReserved, narrationSpent, narrationReserved, conversationSpent, conversationReserved };
 }
 
 export type StepAction =

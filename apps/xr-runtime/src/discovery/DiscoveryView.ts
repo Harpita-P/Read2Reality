@@ -14,12 +14,17 @@
 // swap never reloads. An object the child carries away glides back into its slot when the carousel
 // rotates, or a few seconds after it is released; the reference model glides home the same way.
 //
+// Fun Facts toggle: a star pill below Back to Story fades (300 ms) the cards, fact objects and arrows
+// out and in. A hide first removes grab/poke components and force-releases a held fact object (it glides
+// home), disables swipes, and once settled costs no per-frame work. The reference model, title, Back to
+// Story and Talk to Me are never touched, and a running conversation is not interrupted.
+//
 // Lifecycle: `prepareDiscoveryView` loads every model (through the shared loader, so the story model is
 // a cache hit) without touching the scene; `show()` puts it on the stage; `dispose()` releases every
 // loader reference, entity, texture and geometry. There is no scoring, no timer and no right or wrong.
 //
 // Everything animates from one clock (`update(dt)`), so a reduced-motion session simply skips it.
-import { OneHandGrabbable, PokeInteractable } from '@iwsdk/core';
+import { GrabSystem, OneHandGrabbable, PokeInteractable, type World } from '@iwsdk/core';
 import type { SceneEntity } from '@wonderpages/shared';
 import { Box3, Mesh, MeshBasicMaterial, PlaneGeometry, Quaternion, Vector3, type Object3D } from 'three';
 import type { SentenceStage, ShownInstance, ShownSentence } from '../stage/SentenceStage';
@@ -59,15 +64,24 @@ import {
   computeDiscoveryLayout,
   OBJECT_MAX_HEIGHT,
   OBJECT_MIN_HEIGHT,
+  TOGGLE_HEIGHT,
+  TOGGLE_WIDTH,
   type Layout,
   type LayoutZone,
 } from './layout';
 import { PLACEHOLDER_URLS, type FactVisualSpec } from './resolve';
 import { createSparkles, type Sparkles } from './sparkles';
+import type { ConversationController } from '../conversation/ConversationController';
+import { createCharacterMotion, type CharacterMotion } from '../conversation/characterMotion';
+import { computeTalkLayout } from '../conversation/talkLayout';
+import { createTalkUi, type TalkUi } from '../conversation/TalkUi';
 
 export const DISCOVERY_BACK_ID = 'wp-discovery-back';
 export const DISCOVERY_PREVIOUS_ID = 'wp-discovery-previous';
 export const DISCOVERY_NEXT_ID = 'wp-discovery-next';
+export const DISCOVERY_FACTS_ID = 'wp-discovery-facts';
+/** Milliseconds to fade the fact cards, objects and arrows out or in. */
+export const FACTS_FADE_MS = 300;
 const CENTRE_SLUG = 'discovery-centre';
 const factSlug = (i: number): string => `discovery-fact-${i}`;
 const MIN_SCALE = 1e-4;
@@ -102,6 +116,11 @@ export interface DiscoveryViewDeps {
   onInteract(target: DiscoveryTarget): void;
   /** Hand-swipe rotation (default true). */
   enableSwipe?: boolean;
+  /**
+   * Talk to Me: set only for an eligible character whose conversations the parent enabled. Absent
+   * means no Talk pill, no badge and no bobbing; the view is otherwise identical.
+   */
+  conversation?: { controller: ConversationController; characterId: string };
   subscribe?: (listener: (event: InteractionEvent) => void) => () => void;
   subscribeEnd?: (listener: (event: InteractionEvent) => void) => () => void;
   warn?: (message: string) => void;
@@ -128,6 +147,10 @@ export interface DiscoveryView {
   readonly activeFactIndex: number;
   /** Fact indices whose visual is a stand-in (missing from the manifest or failed to load). */
   readonly placeholders: readonly number[];
+  /** Fun Facts toggle: whether cards, fact objects and arrows are shown (or fading in). */
+  readonly factsVisible: boolean;
+  /** Shows or hides the fun facts (the same as pressing the star). Never touches the reference model or a conversation. */
+  setFactsVisible(visible: boolean): void;
 }
 
 interface CardPiece {
@@ -334,6 +357,9 @@ export async function prepareDiscoveryView(
     second,
     centreRoot,
     centreHeight: centreSize.height * layout.centre.scale,
+    centreWidth: centreSize.width * layout.centre.scale,
+    centreDepth: centreSize.depth * layout.centre.scale,
+    foregroundWidth: Math.max(0.1, ...sizes.map((sz) => sz.width)),
     usable,
     sizes,
     cards,
@@ -347,6 +373,9 @@ interface Prepared {
   second: Awaited<ReturnType<SentenceStage['prepare']>> | undefined;
   centreRoot: Object3D;
   centreHeight: number;
+  centreWidth: number;
+  centreDepth: number;
+  foregroundWidth: number;
   usable: Array<{ v: FactVisualSpec; root: Object3D }>;
   sizes: Array<{ width: number; depth: number; height: number }>;
   cards: CardLayout[];
@@ -479,6 +508,16 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
   let nextButton: PillButton | undefined;
   let arrowsDimmed = false;
   let swipe: HandSwipe | undefined;
+  // Fun Facts toggle. `factsLin` is the linear 0..1 fade position; `factsK` its eased value, which
+  // scales and fades cards, fact objects and arrows. `factsLive` is true while the facts can be
+  // touched (settled visible); components are removed as soon as a hide starts and restored on settle.
+  let factsOn = true;
+  let factsLin = 1;
+  let factsK = 1;
+  let factsLive = true;
+  let toggleButton: PillButton | undefined;
+  let talkUi: TalkUi | undefined;
+  let characterMotion: CharacterMotion | undefined;
   let offStart: (() => void) | undefined;
   let offEnd: (() => void) | undefined;
   /** instance id -> what it is. */
@@ -527,18 +566,18 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
     }
     const pulseK = pair.pulse >= 0 ? 1 + 0.07 * Math.sin((pair.pulse / 0.5) * Math.PI) : 1;
     // A held object's scale belongs to the grab handle (it rewrites it every frame).
-    if (!pair.held) root.scale.setScalar(Math.max(MIN_SCALE, w * enterOf(pair) * pulseK));
-    root.visible = w > 0.02;
+    if (!pair.held) root.scale.setScalar(Math.max(MIN_SCALE, w * enterOf(pair) * pulseK * factsK));
+    root.visible = w > 0.02 && factsK > 0.01;
 
     // Card: on the arc, its bottom above the reference model's top.
     const card = pair.card;
-    const cardScale = pose.scale * (0.88 + 0.12 * clamp01((age - pair.delay - 0.25) / 0.45));
+    const cardScale = pose.scale * (0.88 + 0.12 * clamp01((age - pair.delay - 0.25) / 0.45)) * (0.85 + 0.15 * factsK);
     const y = surface + layout.cardBase + (card.layout.heightMeters * cardScale) / 2 + card.lift;
     const cz = layout.cardZ + pose.z;
     card.mesh.position.set(pose.x, y, cz);
     card.mesh.rotation.set(tilt(y, cz), pose.yaw, 0);
     card.mesh.scale.setScalar(Math.max(MIN_SCALE, cardScale));
-    card.material.opacity = pose.opacity * clamp01((age - pair.delay - 0.25) / 0.45);
+    card.material.opacity = pose.opacity * clamp01((age - pair.delay - 0.25) / 0.45) * factsK;
     card.mesh.visible = card.material.opacity > 0.01;
   }
 
@@ -558,7 +597,7 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
   }
 
   function syncGrabbable(): void {
-    pairs.forEach((pair, i) => setInteractive(pair, i === active && pair.anim === undefined));
+    pairs.forEach((pair, i) => setInteractive(pair, factsLive && i === active && pair.anim === undefined));
   }
 
   const anyHeld = (): boolean => centre.held || pairs.some((pr) => pr.held);
@@ -577,7 +616,7 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
   }
 
   function rotate(direction: CarouselDirection): boolean {
-    if (!shown || disposed || count < 2 || anyAnim() || anyHeld()) return false;
+    if (!shown || disposed || count < 2 || !factsOn || anyAnim() || anyHeld()) return false;
     const next = stepActive(active, direction, count);
     pairs.forEach((pair, i) => beginAnim(pair, pair.offset, slotOffset(i, next, count)));
     active = next;
@@ -600,7 +639,7 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
       pair.anim = undefined;
       place(pair, 0, true);
       syncGrabbable();
-      if (pendingBurst === pair && index === active && !reduced) {
+      if (pendingBurst === pair && index === active && !reduced && factsOn) {
         sparkles.burst(pair.root.position.x, surface + pair.height * 0.55, pair.root.position.z, 8);
         pendingBurst = undefined;
       }
@@ -618,6 +657,7 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
   function onStart(e: InteractionEvent): void {
     if (e.type === 'poke') {
       if (e.entityId === DISCOVERY_BACK_ID) return deps.onBack();
+      if (e.entityId === DISCOVERY_FACTS_ID) return void setFactsVisible(!factsOn);
       if (e.entityId === DISCOVERY_PREVIOUS_ID) return void rotate('previous');
       if (e.entityId === DISCOVERY_NEXT_ID) return void rotate('next');
     }
@@ -683,10 +723,16 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
       const dy = pt.y - (r.position.y + centre.height / 2);
       if (dx * dx + dy * dy + dz * dz < reach * reach) return true;
     }
+    if (talkUi?.nearPokeable(pt)) return true;
     const buttonsNear: Array<[Layout['back'], number]> = [
       [layout.back, layout.backRange],
-      [layout.previous, layout.arrowRange],
-      [layout.next, layout.arrowRange],
+      [layout.toggle, layout.toggleRange],
+      ...(factsOn
+        ? ([
+            [layout.previous, layout.arrowRange],
+            [layout.next, layout.arrowRange],
+          ] as Array<[Layout['back'], number]>)
+        : []),
     ];
     for (const [b, range] of buttonsNear) {
       const dx = pt.x - b.x;
@@ -730,6 +776,94 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
     if (k >= 1) centre.glide = undefined;
   }
 
+  // --- Fun Facts toggle ---------------------------------------------------------------------------
+
+  const toggleFace = (on: boolean) => ({
+    text: '',
+    glyph: on ? ('star' as const) : ('star-outline' as const),
+    glyphSide: 'left' as const,
+    fill: on ? '#f2a81d' : '#8d96a8',
+    ink: '#ffffff',
+  });
+
+  const arrows = (): PillButton[] => [previousButton, nextButton].filter((b): b is PillButton => b !== undefined);
+
+  /** Adds or removes the arrows' poke component (the button mesh keeps its own visibility). */
+  function setArrowsPokeable(on: boolean): void {
+    for (const b of arrows()) {
+      try {
+        if (on) {
+          if (!b.entity.hasComponent(PokeInteractable)) b.entity.addComponent(PokeInteractable);
+        } else if (b.entity.hasComponent(PokeInteractable)) b.entity.removeComponent(PokeInteractable);
+      } catch (err) {
+        warn(`discovery: arrow toggle failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
+  }
+
+  /** Releases any fact object a hand holds (GrabSystem.forceRelease) and sends it home. */
+  function releaseHeldFacts(): void {
+    let grab: ReturnType<World['getSystem']> | undefined;
+    try {
+      grab = (deps.world as unknown as Pick<World, 'getSystem'>).getSystem?.(GrabSystem);
+    } catch {
+      grab = undefined;
+    }
+    for (const pair of pairs) {
+      try {
+        if (pair.entity && grab && (grab as InstanceType<typeof GrabSystem>).getHolderHand(pair.entity)) {
+          (grab as InstanceType<typeof GrabSystem>).forceRelease(pair.entity);
+        }
+      } catch (err) {
+        warn(`discovery: release failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      const wasHeld = pair.held;
+      pair.held = false;
+      pair.homeAt = undefined;
+      pair.card.holds.clear();
+      pair.card.releaseAt = undefined;
+      if (wasHeld || pair.card.highlighted) {
+        pair.card.highlighted = false;
+        refreshLook(pair, pairs[active] === pair);
+      }
+      // Tween a carried object home while it fades out.
+      if (wasHeld) beginAnim(pair, pair.offset, pair.offset);
+    }
+  }
+
+  function setFactsVisible(visible: boolean): void {
+    if (!shown || disposed || visible === factsOn) return;
+    factsOn = visible;
+    toggleButton?.setFace(toggleFace(visible));
+    if (!visible) {
+      // Untouchable from the first frame of the fade: no grab or poke components, no swipe.
+      factsLive = false;
+      releaseHeldFacts();
+      syncGrabbable();
+      setArrowsPokeable(false);
+      pendingBurst = undefined;
+    } else {
+      for (const b of arrows()) b.mesh.visible = true;
+    }
+  }
+
+  /** One step of the fade; the only per-frame work while the facts are hiding or showing. */
+  function stepFacts(step: number): void {
+    const target = factsOn ? 1 : 0;
+    const move = reduced ? 1 : (step * 1000) / FACTS_FADE_MS;
+    factsLin = factsLin < target ? Math.min(target, factsLin + move) : Math.max(target, factsLin - move);
+    factsK = easeInOutCubic(factsLin);
+    for (const b of arrows()) b.mesh.scale.setScalar(Math.max(MIN_SCALE, factsK));
+    if (factsLin === target) {
+      if (factsOn) {
+        factsLive = true;
+        syncGrabbable();
+        setArrowsPokeable(true);
+      } else for (const b of arrows()) b.mesh.visible = false;
+    }
+  }
+  const factsSettledHidden = (): boolean => !factsOn && factsLin === 0;
+
   // Initial placement (no scene side effects: nothing is on the stage yet).
   pairs.forEach((pair, i) => {
     pair.offset = slotOffset(i, 0, count);
@@ -746,6 +880,10 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
     },
     placeholders: p.placeholders,
     rotate,
+    get factsVisible() {
+      return factsOn;
+    },
+    setFactsVisible,
     show() {
       if (shown || disposed) return;
       shown = true;
@@ -788,6 +926,7 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
         return button;
       };
       make(DISCOVERY_BACK_ID, BACK_WIDTH, BACK_HEIGHT, { text: 'Back to Story', glyph: 'book', glyphSide: 'left', fill: '#5f86d9', ink: '#ffffff' }, layout.back);
+      toggleButton = make(DISCOVERY_FACTS_ID, TOGGLE_WIDTH, TOGGLE_HEIGHT, toggleFace(true), layout.toggle);
       if (count > 1) {
         previousButton = make(DISCOVERY_PREVIOUS_ID, ARROW_WIDTH, ARROW_HEIGHT, { text: '', glyph: 'arrow-left', glyphSide: 'left', fill: '#8a63d2', ink: '#ffffff' }, layout.previous);
         nextButton = make(DISCOVERY_NEXT_ID, ARROW_WIDTH, ARROW_HEIGHT, { text: '', glyph: 'arrow-right', glyphSide: 'left', fill: '#8a63d2', ink: '#ffffff' }, layout.next);
@@ -799,10 +938,37 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
           world: deps.world,
           stageGroup: stageRoot.group,
           zone: layout.swipeZone,
-          isBlocked: () => !shown || anyHeld() || anyAnim(),
+          isBlocked: () => !shown || !factsOn || anyHeld() || anyAnim(),
           nearPokeable,
           onSwipe: (dir) => void rotate(directionForSwipe(dir)),
         });
+      }
+      if (deps.conversation) {
+        try {
+          talkUi = createTalkUi({
+            world: deps.world,
+            stageRoot,
+            controller: deps.conversation.controller,
+            characterId: deps.conversation.characterId,
+            layout: computeTalkLayout({
+              layout,
+              zone: deps.zone,
+              surface,
+              centre: { width: p.centreWidth, depth: p.centreDepth, height: p.centreHeight },
+              foregroundWidth: p.foregroundWidth,
+              hasArrows: count > 1,
+            }),
+            eyeHeight: deps.eyeHeight,
+            reducedMotion: reduced,
+            createCanvas: deps.createCanvas,
+            subscribe,
+          });
+          characterMotion = createCharacterMotion(centre.root, reduced);
+        } catch (err) {
+          warn(`discovery: Talk to Me UI failed: ${err instanceof Error ? err.message : String(err)}`);
+          talkUi?.dispose();
+          talkUi = undefined;
+        }
       }
       this.update(0);
     },
@@ -814,6 +980,11 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
       titleMaterial.opacity = clamp01(age / 0.45);
       scaleCentre();
       stepCentreHome(step);
+      // Talk to Me: the model bobs while the character speaks. Never while held, gliding home or entering.
+      if (talkUi) {
+        talkUi.update(step);
+        characterMotion?.update(step, talkUi.speaking, centre.held || centre.glide !== undefined || !centre.entered);
+      }
       if (centre.pulse >= 0) {
         centre.pulse += step;
         if (centre.pulse >= 0.5) {
@@ -824,6 +995,13 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
         }
       }
 
+      const factsMoving = factsOn ? factsLin < 1 : factsLin > 0;
+      if (factsMoving) stepFacts(step);
+      // Hidden facts cost nothing per frame: no card, object, arrow or swipe work.
+      if (factsSettledHidden() && !factsMoving && !anyAnim()) {
+        sparkles.update(step);
+        return;
+      }
       pairs.forEach((pair, i) => {
         const card = pair.card;
         const wasPulsing = pair.pulse >= 0;
@@ -847,14 +1025,14 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
         }
 
         if (pair.anim) stepAnim(pair, i, step * 1000);
-        else if (!pair.entered || wasPulsing || liftMoving) {
+        else if (!pair.entered || wasPulsing || liftMoving || factsMoving) {
           place(pair, 0);
         }
         if (!pair.entered && age >= pair.delay + 0.7) {
           pair.entered = true;
           place(pair, 0);
         }
-        if (!pair.burst && age >= pair.delay && !reduced && i === active) {
+        if (!pair.burst && age >= pair.delay && !reduced && i === active && factsOn) {
           pair.burst = true;
           sparkles.burst(pair.root.position.x, surface + pair.height * 0.55, pair.root.position.z, 6);
         }
@@ -878,8 +1056,14 @@ function createView(deps: DiscoveryViewDeps, word: string, p: Prepared): Discove
       offEnd?.();
       swipe?.dispose();
       swipe = undefined;
+      // Leaving the view ends any conversation: recording, request and playback.
+      deps.conversation?.controller.cancel('exit');
+      characterMotion?.update(0, false, centre.held || centre.glide !== undefined);
+      characterMotion = undefined;
+      talkUi?.dispose();
+      talkUi = undefined;
       for (const b of buttons.splice(0)) b.dispose();
-      previousButton = nextButton = undefined;
+      previousButton = nextButton = toggleButton = undefined;
       // No animation: the hide completes synchronously, so ids and loader references are free at once.
       for (const s of shownSentences.splice(0)) void stage.hide(s, { animate: false });
       if (!shown) {

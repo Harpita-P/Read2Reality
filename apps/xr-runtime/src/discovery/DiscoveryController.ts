@@ -26,6 +26,7 @@ import { LISTEN_CLEARANCE } from '../ui/ListenButtons';
 import type { MicButton } from '../ui/MicButton';
 import type { NavControls } from '../ui/NavControls';
 import type { SentencePanel } from '../ui/SentencePanel';
+import type { ConversationController } from '../conversation/ConversationController';
 import type { DiscoveryBridge } from './discoveryBridge';
 import { createExploreLabel, EXPLORE_ID, type ExploreLabel } from './ExploreLabel';
 import type { LayoutZone } from './layout';
@@ -60,6 +61,8 @@ export interface DiscoveryControllerOptions {
   /** True while something else owns the stage (the vocabulary activities). */
   isBlocked(): boolean;
   bridge: DiscoveryBridge;
+  /** Talk to Me. Absent when the experience has no conversations. */
+  conversation?: ConversationController;
   reducedMotion?: boolean;
   createCanvas?: CanvasFactory;
   subscribe?: (listener: (event: InteractionEvent) => void) => () => void;
@@ -171,6 +174,10 @@ export function createDiscoveryController(options: DiscoveryControllerOptions): 
     const myToken = ++token;
     label.hide();
     let view: DiscoveryView | undefined;
+    // Eligible only when the package has an enabled character for exactly this entity.
+    const characterId = pkg.characters?.find((c) => c.enabled === true && c.persona.entityRef === discovery.entityRef)?.persona.entityRef;
+    const conversation =
+      characterId && options.conversation?.canTalk(characterId) ? { controller: options.conversation, characterId } : undefined;
     try {
       view = await prepareDiscoveryView(
         {
@@ -184,6 +191,7 @@ export function createDiscoveryController(options: DiscoveryControllerOptions): 
           createCanvas: options.createCanvas,
           onBack: () => void close(),
           onInteract: (target) => onViewInteract(target),
+          ...(conversation ? { conversation } : {}),
           subscribe: options.subscribe,
           subscribeEnd: options.subscribeEnd,
           warn,
@@ -243,6 +251,7 @@ export function createDiscoveryController(options: DiscoveryControllerOptions): 
     const c = current;
     current = undefined;
     token++;
+    options.conversation?.cancel('exit'); // Back to Story ends any conversation first
     record(c.discovery, c.sentenceId, 'exited');
     try {
       c.view.dispose();
@@ -295,6 +304,7 @@ export function createDiscoveryController(options: DiscoveryControllerOptions): 
       offWill();
       offSuspended();
       label.dispose();
+      options.conversation?.cancel('exit');
       current?.view.dispose();
       current = undefined;
     },

@@ -6,8 +6,8 @@ export interface PlannedRequirement {
   key: string;
   hash: string;
   inputs: RequirementInputs;
-  /** `discovery` when the requirement exists only because of a Word Discovery visual. */
-  role?: 'discovery';
+  /** `discovery` for a Word Discovery visual; `greeting` or `fallback` for a character line. */
+  role?: 'discovery' | 'greeting' | 'fallback';
 }
 
 export interface PlanRequirements {

@@ -56,11 +56,14 @@ export interface Layout {
   centre: { x: number; z: number; scale: number };
   title: Point3;
   back: Point3;
+  /** Fun Facts toggle: directly below Back to Story. */
+  toggle: Point3;
   previous: Point3;
   next: Point3;
   /** Pointer range (m) around Back to Story and an arrow, for the swipe exclusion. */
   backRange: number;
   arrowRange: number;
+  toggleRange: number;
   /** Box (stage-local) in which a swipe is recognised. */
   swipeZone: { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number };
 }
@@ -79,6 +82,9 @@ export const DEPTH_MARGIN_MIN = 0.04;
 export const CARD_MARGIN = 0.05;
 export const BACK_WIDTH = 0.3;
 export const BACK_HEIGHT = 0.075;
+export const TOGGLE_WIDTH = 0.12;
+export const TOGGLE_HEIGHT = 0.065;
+const TOGGLE_GAP = 0.012;
 export const ARROW_WIDTH = 0.11;
 export const ARROW_HEIGHT = 0.07;
 
@@ -130,7 +136,9 @@ export function computeDiscoveryLayout(input: LayoutInput): Layout {
 
   // Back to Story: lower left, beside the arc end, below the left arrow and out of the models' lane.
   const backX = clamp(-Math.max(arrowX, modelHalf + BACK_WIDTH / 2 + 0.08), zone.minX + BACK_WIDTH / 2, 0);
-  const backY = surface + BACK_HEIGHT / 2 + 0.03;
+  // The Fun Facts toggle takes the lowest slot (just above the table); Back to Story sits directly above it.
+  const toggleY = surface + TOGGLE_HEIGHT / 2 + 0.03;
+  const backY = surface + 0.03 + TOGGLE_HEIGHT + TOGGLE_GAP + BACK_HEIGHT / 2;
   const backZ = clamp(fgZ + fgD / 2 + 0.02, zone.minZ, zone.maxZ - 0.05);
 
   return {
@@ -141,10 +149,12 @@ export function computeDiscoveryLayout(input: LayoutInput): Layout {
     centre: { x: 0, z: centreZ, scale: centreScale },
     title: { x: 0, y: titleY, z: cardZ },
     back: { x: backX, y: backY, z: backZ },
+    toggle: { x: backX, y: toggleY, z: backZ },
     previous: { x: -arrowX, y: cardCentreY, z: arrowZ },
     next: { x: arrowX, y: cardCentreY, z: arrowZ },
     backRange: BACK_WIDTH / 2 + 0.06,
     arrowRange: 0.11,
+    toggleRange: TOGGLE_WIDTH / 2 + 0.06,
     swipeZone: {
       minX: -Math.min(zone.maxX, arrowX + 0.1),
       maxX: Math.min(zone.maxX, arrowX + 0.1),

@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { NARRATION_DEFAULTS, NARRATION_SPEED_MAX, NARRATION_SPEED_MIN, type NarrationConfig, type NarrationWord, type RequirementInputs, type ScenePlan } from '@wonderpages/shared';
+import { pageConversationRequirements } from './conversationRequirements';
 import type { Paths } from './paths';
 import type { CharacterAlignment } from './providers';
 import { narrationHash, requirementsFromPlan, type PlannedRequirement } from './requirements';
@@ -47,11 +48,20 @@ export function recordNarrationConfig(paths: Paths, pageId: string, config: Narr
   mkdirSync(paths.page(pageId), { recursive: true });
   writeFileSync(narrationConfigFile(paths, pageId), JSON.stringify(config, null, 2) + '\n');
 }
-/** The page's narration plan, or undefined when the page has no narration. */
-export function pageNarration(paths: Paths, bookId: string, pageId: string, plan: ScenePlan): NarrationPlan | undefined {
+/** The narrator recorded for a page by `plan-narration` (a complete config), or undefined. */
+export function readRecordedNarration(paths: Paths, pageId: string): Partial<NarrationConfig> | undefined {
   const f = narrationConfigFile(paths, pageId);
   if (!existsSync(f)) return undefined;
-  const raw = JSON.parse(readFileSync(f, 'utf8')) as Partial<NarrationConfig>;
+  return JSON.parse(readFileSync(f, 'utf8')) as Partial<NarrationConfig>;
+}
+/**
+ * The page's narration plan, or undefined when the page has no narration. The recorded config is
+ * used as written (it is complete), so changing NARRATION_DEFAULTS never changes the keys of a page
+ * that was already planned; defaults only fill fields an older record lacks.
+ */
+export function pageNarration(paths: Paths, bookId: string, pageId: string, plan: ScenePlan): NarrationPlan | undefined {
+  const raw = readRecordedNarration(paths, pageId);
+  if (!raw) return undefined;
   return narrationRequirements(bookId, plan, resolveNarrationConfig(raw));
 }
 // ------------------------------------------------------------------------------- word timings
@@ -165,9 +175,9 @@ export function narrationWords(text: string, a: CharacterAlignment | undefined, 
   const mapped = alignmentToWords(text, a, durationSeconds);
   return mapped ? { words: mapped, estimated: false } : { words: estimateWordTimings(text, durationSeconds), estimated: true };
 }
-/** Story, discovery and sound requirements, plus the page's narration when it has any. */
+/** Story, discovery and sound requirements, plus the page's narration and (once approved) character lines. */
 export function pageRequirements(paths: Paths, bookId: string, pageId: string, plan: ScenePlan): PlannedRequirement[] {
   const base = requirementsFromPlan(bookId, plan).generated;
   const n = pageNarration(paths, bookId, pageId, plan);
-  return n ? [...base, ...n.generated] : base;
+  return [...base, ...(n ? n.generated : []), ...pageConversationRequirements(paths, bookId, pageId)];
 }

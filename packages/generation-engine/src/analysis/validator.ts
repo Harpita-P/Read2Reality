@@ -27,6 +27,10 @@ const ENTITY_KEYS = [
   'firstSentenceId',
   'sentenceIds',
 ] as const;
+/** Optional semantic flag; absent in old analyses. */
+const ENTITY_OPTIONAL_KEYS = ['characterEligibility'] as const;
+const ELIGIBILITY_KEYS = ['eligible', 'reason'] as const;
+const MAX_ELIGIBILITY_REASON_WORDS = 15;
 const VOCAB_KEYS = ['word', 'sentenceIds', 'entitySlugs'] as const;
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -100,6 +104,21 @@ function checkMaxChars(out: Issues, path: string, s: string, max: number): void 
   }
 }
 
+function checkEligibility(out: Issues, path: string, v: unknown): void {
+  if (!isObj(v)) {
+    out.add(path, 'INVALID_TYPE', 'Expected an object.');
+    return;
+  }
+  checkKeys(out, path, v, ELIGIBILITY_KEYS);
+  if ('eligible' in v && typeof v.eligible !== 'boolean') out.add(`${path}.eligible`, 'INVALID_TYPE', 'Expected a boolean.');
+  if ('reason' in v && expectString(out, `${path}.reason`, v.reason)) {
+    const words = v.reason.trim().split(/\s+/).filter(Boolean).length;
+    if (words > MAX_ELIGIBILITY_REASON_WORDS) {
+      out.add(`${path}.reason`, 'LIMIT_EXCEEDED', `Reason has ${words} words; the limit is ${MAX_ELIGIBILITY_REASON_WORDS}.`);
+    }
+  }
+}
+
 function checkSlugFormat(out: Issues, path: string, s: string): boolean {
   if (s.length > ANALYSIS_LIMITS.maxSlugChars || !SLUG_RE.test(s)) {
     out.add(path, 'INVALID_SLUG', `Invalid slug "${show(s)}".`);
@@ -151,7 +170,8 @@ export function validateAgentOutput(
         out.add(p, 'INVALID_TYPE', 'Expected an object.');
         return;
       }
-      checkKeys(out, p, e, ENTITY_KEYS);
+      checkKeys(out, p, e, ENTITY_KEYS, ENTITY_OPTIONAL_KEYS);
+      if ('characterEligibility' in e) checkEligibility(out, `${p}.characterEligibility`, e.characterEligibility);
       if ('slug' in e && expectString(out, `${p}.slug`, e.slug)) {
         checkSlugFormat(out, `${p}.slug`, e.slug);
         if (seen.has(e.slug)) {

@@ -59,6 +59,13 @@ This log records meaningful uses of Kiro features during the development of Wond
 | 2026-12-01 | Spec 7B headset iterations | Quest 3S sessions drove three rounds: the Discovery layout moved from radial to a curved carousel with swipe and arrow controls; hand-interaction performance fixes (touch-pointer grab handles, single transform writes, highlight quads, no BVH for high-poly models, cached follow bounds, `?perf=1` logger); narration speed set to 0.75 after the first take at 1.0. Results: `docs/hackathon/spec7b-live-validation.md`. |
 Note on Spec 5 IDE credits: Kiro IDE session usage records exist locally, but they are not attributable to Spec 5. The main IDE session spans several specs and reports a single combined total, and sub-agent sessions carry no spec identifier. Spec 5 credits therefore stay "not measured".
 
+| 2026-12-01 | Spec 7C spec authoring | Authored `.kiro/specs/character-conversations/` (requirements, design, tasks) in the implementation-first style, with five grouped tasks and two stops for user approval. |
+| 2026-12-01 | Spec 7C new custom agents | Added `character-persona-designer` and `character-conversation` in `.kiro/agents/`, both with `tools: []`, no MCP and deny rules; extended `storybook-analyst` with `characterEligibility`. |
+| 2026-12-01 | Spec 7C grouped spec-task-execution | Tasks 1 to 4 ran as grouped implementation work (contracts and validators, generation integration, turn service, runtime Talk to Me). |
+| 2026-12-01 | Spec 7C selective property-based test | Property 1, accepted answers are safe and short (`validateAnswer`, fast-check); other checks are essential unit tests. |
+| 2026-12-01 | Spec 7C headset iterations | Quest 3S testing validated Talk to the Story end to end and drove refinements (singular greeting, grounding prompts, voice and pacing preferences, Fun Facts toggle). The Fun Facts toggle awaits headset validation. |
+| 2026-12-01 | Spec 7C live Kiro inference | 3 plan-personas runs (2 dry, 1 recorded), 1 direct latency probe (4545 ms), a smoke turn (about 5.5 s server latency) and the headset turns. Kiro credits were not reported by the runner and were not measured; IDE credits were not measured. |
+| 2026-12-01 | Spec 7C provider spend (not Kiro credits) | ElevenLabs about 672 credits: 161 characters for the bat greeting and fallback, 511 for runtime answers (includes the 88-character smoke turn). No Meshy spend, no new narration. STT usage was not measured. |
 ---
 
 ## CLI V3
@@ -95,6 +102,7 @@ Note on Spec 5 IDE credits: Kiro IDE session usage records exist locally, but th
 | 2026-12-02 | Spec 4 still unresolved after cleanup | (1) The planner retry, seed-mismatch rejection and Meshy client fixes are verified by unit tests only; no live planner reply was rejected. (2) No paid generation has run under a Crew worker; paid steps ran only in Direct_Mode. (3) The `package_page` refusal backstop was not exercised live. (4) Operational: `kirocrew` reuses MCP server processes between runs, so stop stale `generation.mjs mcp` processes after code changes. |
 | 2026-12-01 | Spec 7B Crew | No Crew runs. Crew-mode discovery and narration generation (`requirement_queue`, `generate_narration`, conductor seed) is unit-tested only, not live-tested. |
 
+| 2026-12-01 | Spec 7C Crew | Not live-tested. `persona_seed`, `submit_personas` and sound-designer greetings are implemented and unit-tested only; all live runs used Direct_Mode. |
 ---
 
 ## MCP

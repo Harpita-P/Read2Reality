@@ -2,7 +2,8 @@
 // story, discovery or sound requirements. Records the requirements as pending and reports the cost.
 import { creditsPerCharacter, type NarrationConfig } from '@wonderpages/shared';
 import { type Ledger, registerRequirement } from './ledger';
-import { narrationConfigFile, narrationRequirements, recordNarrationConfig, resolveNarrationConfig } from './narration';
+import { narrationConfigFile, narrationRequirements, readRecordedNarration, recordNarrationConfig, resolveNarrationConfig } from './narration';
+import { readPersonas } from './conversationRequirements';
 import { readPlan } from './page';
 import { GenerationError, type Paths } from './paths';
 import { readRunConfig } from './runConfig';
@@ -25,7 +26,16 @@ export interface NarrationReport {
 export function planNarrationForPage(paths: Paths, pageId: string, ledger: Ledger, overrides: Partial<NarrationConfig> = {}): NarrationReport {
   const plan = readPlan(paths, pageId);
   if (plan.sentences.length === 0) throw new GenerationError('EMPTY_PLAN', 'The page plan has no sentences.');
-  const config = resolveNarrationConfig(readRunConfig(paths, ledger.bookId).narration, overrides);
+  // Precedence: defaults < run.json narrator < the page's recorded narration.json < explicit overrides.
+  // A page that already has a recorded narrator keeps it when the defaults later change.
+  // Symmetric to the persona rule: a newly chosen narrator voice must not be a character voice of the page.
+  if (overrides.voiceId !== undefined && readPersonas(paths, pageId)?.personas.some((p) => p.voice.voiceId === overrides.voiceId)) {
+    throw new GenerationError('NARRATOR_VOICE_CHARACTER', 'The narrator voice must differ from every character voice of this page; pick another voice.');
+  }
+  const run = readRunConfig(paths, ledger.bookId).narration;
+  const recorded = readRecordedNarration(paths, pageId);
+  const base = recorded ? { ...run, ...recorded, settings: { ...run?.settings, ...recorded.settings } } : run;
+  const config = resolveNarrationConfig(base, overrides);
   const n = narrationRequirements(ledger.bookId, plan, config);
   const entries = ledger.update((l) => n.generated.map((r) => ({ key: r.key, e: registerRequirement(l, r.key, r.inputs, pageId) })));
   recordNarrationConfig(paths, pageId, config);

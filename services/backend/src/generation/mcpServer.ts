@@ -13,6 +13,10 @@ import { analysisDispatchSeed, planningDispatchSeed, submitAnalysis, submitPlan 
 import { bookPaths, GenerationError } from './paths';
 import { runAssetStep, runNarrationStep, runSoundStep } from './steps';
 import { existsSync } from 'node:fs';
+import { eligibleSlugs, personaDispatchSeed, submitPersonas } from './personas';
+import { personasFile } from './conversationRequirements';
+import { readConversationConfig } from './runConfig';
+import { readAnalysis } from './page';
 
 export type Role = 'conductor' | 'asset' | 'sound';
 
@@ -45,7 +49,10 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
         const { paths, ledger } = ledgerFor(bookId);
         const f = pageFiles(paths, pageId);
         const reqs = existsSync(f.plan) ? requirementSummaries(paths, pageId, ledger) : [];
-        return text({ ok: true, story: existsSync(f.story), analysis: existsSync(f.analysis), analysisPath: f.analysis, plan: existsSync(f.plan), planPath: f.plan, requirements: reqs });
+        const eligible = existsSync(f.analysis) ? eligibleSlugs(readAnalysis(paths, pageId)) : [];
+        const personas = existsSync(personasFile(paths, pageId));
+        const personasWanted = eligible.length > 0 && !personas && readConversationConfig(paths, bookId).approved;
+        return text({ ok: true, story: existsSync(f.story), analysis: existsSync(f.analysis), analysisPath: f.analysis, plan: existsSync(f.plan), planPath: f.plan, personas, personasWanted, eligibleCharacters: eligible, requirements: reqs });
       } catch (e) {
         return fail(e);
       }
@@ -87,8 +94,33 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
       }
     });
     server.registerTool(
+      'persona_seed',
+      { description: 'The exact seed to dispatch to the character-persona-designer worker, budget line included (it embeds the account voice list). Pass it unchanged: submit_personas rejects any other input. Fails with NO_ELIGIBLE_CHARACTERS when the analysis has no eligible character.', inputSchema: { ...ids, only: z.string().optional().describe('Optional entity slug to plan a single character.') } },
+      async ({ bookId, pageId, only }) => {
+        try {
+          const { paths } = ledgerFor(bookId);
+          return text({ ok: true, seed: await personaDispatchSeed(paths, pageId, only ? { only: [only] } : {}), acceptancePath: personasFile(paths, pageId) });
+        } catch (e) {
+          return fail(e);
+        }
+      },
+    );
+    server.registerTool(
+      'submit_personas',
+      { description: "Validate the character-persona-designer worker's reply (read from its Crew session), record the personas and return the cost report. Nothing paid runs.", inputSchema: { ...ids, workerSession: z.string() } },
+      async ({ bookId, pageId, workerSession }) => {
+        try {
+          const { paths, ledger } = ledgerFor(bookId);
+          const { report, seedSha256 } = submitPersonas(paths, pageId, ledger, workerSession);
+          return text({ ok: true, seedSha256, characters: report.characters.map((c) => c.entityRef), charactersToGenerate: report.charactersToGenerate, estimatedCredits: report.estimatedCredits, personasPath: personasFile(paths, pageId) });
+        } catch (e) {
+          return fail(e);
+        }
+      },
+    );
+    server.registerTool(
       'requirement_queue',
-      { description: 'Every generation requirement of the page plan with its agent (asset-generator, or sound-designer for sounds and narration), work item title, resultPath and whether it has a terminal result from this run (succeeded, reused, skipped, failed or ambiguous). Dispatch one item for each entry with terminal false.', inputSchema: ids },
+      { description: 'Every generation requirement of the page plan with its agent (asset-generator, or sound-designer for sounds, narration and character greetings and fallbacks), work item title, resultPath and whether it has a terminal result from this run (succeeded, reused, skipped, failed or ambiguous). Dispatch one item for each entry with terminal false.', inputSchema: ids },
       async ({ bookId, pageId }) => {
         try {
           const { paths, ledger } = ledgerFor(bookId);

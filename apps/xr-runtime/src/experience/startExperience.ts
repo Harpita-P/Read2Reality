@@ -37,6 +37,7 @@ import { createActivityBridge } from '../activities/activityBridge';
 import { createActivityRunner, type ActivityRunner } from '../activities/ActivityRunner';
 import { createActivityScene } from '../activities/ActivityScene';
 import { createDiscoveryBridge } from '../discovery/discoveryBridge';
+import { createConversationController } from '../conversation/ConversationController';
 import { createDiscoveryController } from '../discovery/DiscoveryController';
 import { createStatusPanel, NEUTRAL_CONTINUE_MESSAGE, NEUTRAL_READY_MESSAGE } from '../ui/StatusPanel';
 import { createListenButtons } from '../ui/ListenButtons';
@@ -316,6 +317,23 @@ export async function startExperience(
       motion,
       interactionMode: 'explore',
     });
+    // Talk to Me: its own speech session, separate from reading. It stops Read Aloud, Listen sounds and
+    // (as a guard) the reading mic when a conversation starts; Discovery restores the reading UI on exit.
+    const conversation = createConversationController({
+      bookId,
+      pageId,
+      getPackage: () => loadedPkg,
+      suspendOthers: () => {
+        narration.stop({ restoreMic: false });
+        soundPlayer.stop();
+        if (progression && (progression.state === 'listening' || progression.state === 'connecting')) progression.stop();
+      },
+      onSessionEnd: (listener) => {
+        world.renderer.xr.addEventListener('sessionend', listener);
+        return () => world.renderer.xr.removeEventListener('sessionend', listener);
+      },
+    });
+    cleanups.push(() => conversation.dispose());
     const discovery = createDiscoveryController({
       world,
       stageRoot,
@@ -347,6 +365,7 @@ export async function startExperience(
       getInstanceObject: (id) => sentenceStage.getInstanceObject(id),
       isBlocked: () => activityRunner.view !== 'idle',
       bridge: createDiscoveryBridge({ bookId, pageId }),
+      conversation,
       reducedMotion,
     });
     cleanups.push(() => discovery.dispose());
@@ -416,6 +435,15 @@ export async function startExperience(
         get state() {
           return discovery.state;
         },
+      },
+      conversation: {
+        get state() {
+          return conversation.state;
+        },
+        talk: (id) => conversation.talk(id),
+        ask: () => conversation.ask(),
+        cancel: () => conversation.cancel('user'),
+        events: () => conversation.events(),
       },
       narration: {
         play: () => narration.play(),

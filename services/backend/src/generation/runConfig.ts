@@ -1,7 +1,8 @@
 // The person-owned run configuration: budgets and explicit paid-call approvals.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { GenerationRunConfig } from '@wonderpages/shared';
+import { DEFAULT_CONVERSATION_RUN_CONFIG, type ConversationRunConfig, type GenerationRunConfig } from '@wonderpages/shared';
+import { basename } from 'node:path';
 import { GenerationError, type Paths } from './paths';
 
 export function defaultRunConfig(bookId: string): GenerationRunConfig {
@@ -28,10 +29,55 @@ export function readRunConfig(paths: Paths, bookId: string): GenerationRunConfig
   if (b.maxKiroCredits !== undefined && !(finite(b.maxKiroCredits) && b.maxKiroCredits > 0)) {
     throw new GenerationError('RUN_CONFIG_INVALID', 'run.json maxKiroCredits must be a positive number.');
   }
+  const cv = c.conversation;
+  if (cv !== undefined) {
+    const counts = [cv.maxConversationTurnsPerSession, cv.maxConversationTurnsPerCharacter, cv.maxConversationTtsCharacters];
+    if (counts.some((n) => n !== undefined && !finite(n)) || (cv.enabledPages !== undefined && !(Array.isArray(cv.enabledPages) && cv.enabledPages.every((x) => typeof x === 'string')))) {
+      throw new GenerationError('RUN_CONFIG_INVALID', 'run.json conversation section is invalid.');
+    }
+  }
   return c;
 }
 
 export function writeRunConfig(paths: Paths, config: GenerationRunConfig): void {
   mkdirSync(dirname(paths.runConfig), { recursive: true });
   writeFileSync(paths.runConfig, JSON.stringify(config, null, 2) + '\n');
+}
+
+/**
+ * The conversation section of run.json with defaults applied; always safe to call (a missing file
+ * means conversations are off). `approved` is true when the separate `approvals.conversation` or the
+ * section's own `approved` flag is set; `approve --conversation` writes both. The turn service reads
+ * this to enforce the enable flag and the budgets.
+ */
+export function readConversationConfig(paths: Paths, bookId: string = basename(paths.book)): ConversationRunConfig {
+  const cv = readRunConfig(paths, bookId);
+  const section = cv.conversation;
+  return {
+    ...DEFAULT_CONVERSATION_RUN_CONFIG,
+    ...(section ?? {}),
+    enabledPages: [...(section?.enabledPages ?? [])],
+    approved: cv.approvals.conversation === true || section?.approved === true,
+  };
+}
+/** True when a parent enabled conversations for this page (the server re-checks this per turn). */
+export function isConversationEnabled(paths: Paths, pageId: string, bookId: string = basename(paths.book)): boolean {
+  const cv = readConversationConfig(paths, bookId);
+  return cv.enabled && cv.enabledPages.includes(pageId);
+}
+/** Parent enable or disable of one page; writes run.json and returns the updated section. */
+export function setConversationEnabled(paths: Paths, bookId: string, pageId: string, on: boolean): ConversationRunConfig {
+  const c = readRunConfig(paths, bookId);
+  const cv = readConversationConfig(paths, bookId);
+  const pages = new Set(cv.enabledPages);
+  if (on) pages.add(pageId);
+  else pages.delete(pageId);
+  c.conversation = { ...cv, enabledPages: [...pages].sort(), enabled: pages.size > 0 };
+  writeRunConfig(paths, c);
+  return c.conversation;
+}
+/** Parent approval of conversation spend (greetings, fallbacks and answers), mirrored in both fields. */
+export function setConversationApproval(c: GenerationRunConfig, on: boolean): void {
+  c.approvals.conversation = on;
+  c.conversation = { ...DEFAULT_CONVERSATION_RUN_CONFIG, ...(c.conversation ?? {}), approved: on };
 }

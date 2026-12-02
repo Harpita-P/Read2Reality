@@ -1,4 +1,5 @@
 // Storybook analysis contracts. Types and plain constants only; no runtime dependencies.
+import type { CharacterEligibility, ConversationIssueCode } from './conversation';
 import type { AnalysisDiscovery, DiscoveryIssueCode } from './discovery';
 
 export const STORYBOOK_ANALYSIS_SCHEMA_VERSION = 'storybook-analysis.v1' as const;
@@ -50,6 +51,8 @@ export interface AnalysisEntity {
   descriptionSource: DescriptionSource;
   firstSentenceId: string;
   sentenceIds: string[];
+  /** Optional semantic flag: may this entity talk? Old analyses omit it. */
+  characterEligibility?: CharacterEligibility;
 }
 
 export interface AnalysisVocabularyEntry {
@@ -92,6 +95,7 @@ export interface StorybookAnalysis {
 
 export type ValidationIssueCode =
   | DiscoveryIssueCode
+  | ConversationIssueCode
   | 'SCHEMA_VERSION_MISMATCH'
   | 'MISSING_FIELD'
   | 'UNKNOWN_FIELD'

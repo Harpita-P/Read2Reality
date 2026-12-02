@@ -17,3 +17,5 @@ coverage/
 .generation/
 # Generated experience packages (not committed until redistribution rights are checked)
 experiences/
+# Vite temp config files
+vite.config.ts.timestamp-*

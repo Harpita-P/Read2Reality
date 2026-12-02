@@ -3,3 +3,4 @@
 export * from './analysis';
 export * from './planning';
 export type * from '@wonderpages/shared';
+export * from './conversation';

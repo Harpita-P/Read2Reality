@@ -1,7 +1,7 @@
 // Shape of `window.__wonderpages`: the debug hooks of the test scene (requestHint, nextChallenge)
 // and of the dynamic experience (director, next, previous, restart, goTo, playSound, recenter).
 // Only one of the two sets is installed in a given session.
-import type { ActivityResult, DiscoveryEvent } from '@wonderpages/shared';
+import type { ActivityResult, ConversationEvent, DiscoveryEvent } from '@wonderpages/shared';
 import type { PlayResult } from '../audio/SoundPlayer';
 import type { NavResult, SceneDirector } from '../director/SceneDirector';
 
@@ -37,6 +37,15 @@ export interface DiscoveryHooks {
   readonly state: string;
 }
 
+export interface ConversationHooks {
+  readonly state: string;
+  talk(characterId: string): Promise<boolean>;
+  ask(): Promise<boolean>;
+  cancel(): void;
+  /** Recorded ConversationEvents (no transcript text). */
+  events(): ConversationEvent[];
+}
+
 export interface WonderPagesHooks {
   // Test scene
   requestHint?(): void;
@@ -56,6 +65,8 @@ export interface WonderPagesHooks {
   activities?: ActivityHooks;
   /** Word Discovery (Spec 7B): `events()`, `open(slug)`, `close()`, `state`. */
   discovery?: DiscoveryHooks;
+  /** Talk to Me: `state`, `talk(id)`, `ask()`, `cancel()`, `events()`. */
+  conversation?: ConversationHooks;
   /** Read Aloud narration of the current sentence: `play()`, `stop()`, `state`. */
   narration?: { play(): Promise<boolean>; stop(): void; readonly state: string };
   /** Console control of live reading: `__wonderpages.speech.start()` / `.stop()` / `.state`. */

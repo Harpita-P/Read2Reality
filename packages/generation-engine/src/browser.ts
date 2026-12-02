@@ -13,3 +13,13 @@ export type {
   DiscoveryEntity,
   DiscoveryEvent,
 } from '@wonderpages/shared';
+// Talk to the Story (pure helpers only).
+export { validateAnswer, containsBannedTerm, containsUrl, asksPersonalInfo } from './conversation/answer';
+export type { AnswerResult, AnswerRejectReason } from './conversation/answer';
+export { CONVERSATION_CONFIG } from '@wonderpages/shared';
+export type {
+  CharacterPersona,
+  CharacterPackageEntry,
+  CharacterAudio,
+  ConversationEvent,
+} from '@wonderpages/shared';

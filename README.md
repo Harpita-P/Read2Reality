@@ -311,3 +311,22 @@ Live validation results: `docs/hackathon/spec5-live-validation.md`.
 - **Server working folder:** the relative launcher path in `.kiro/settings/mcp.json` assumes Kiro starts MCP servers from the workspace root. Kiro's documentation doesn't state this, though it works in practice.
 - **Generated asset rights:** `apps/xr-runtime/public/assets/generated/orange-kitten.glb` was generated with Meshy. It is committed so the tests are reproducible, but its public redistribution rights must be verified before the repository is made public.
 - **Live CLI test:** the end-to-end Kiro CLI story-analysis test is opt-in (`WONDERPAGES_LIVE_CLI=1`) because each run spends Kiro credits.
+
+## Talk to the Story (Spec 7C)
+Children can talk to eligible story characters in Word Discovery on the Quest 3S.
+
+- **Eligibility:** the analyst flags `characterEligibility` (humans, animals, creatures, objects portrayed as characters). Objects, places and scenery never talk. Older analyses without flags fall back to `kind=character`.
+- **Agents:** `character-persona-designer` (persona, voice, greeting) and `character-conversation` (one answer of at most 25 words). Both have no tools and no file access.
+- **Plan personas:** `npm run generation -- plan-personas --book <id> --page <id> [--only <slug>] [--voice-for <slug>=<voiceId>] [--dry-run]` prints characters, greeting characters and an estimated cost with no paid call. `--voice-for` swaps a planned persona's voice without inference.
+- **Conversation controls:**
+  - Budget: `budget --book <id> --conversation-characters N --conversation-turns-session N --conversation-turns-character N`
+  - Approve: `approve --book <id> --conversation`
+  - Revoke approval: `approve --book <id> --conversation --revoke`
+  - Enable a page: `conversation --book <id> --page <id> --enable`; disable with `--disable`
+- **Turn endpoint:** `POST /api/conversation/turn` (dev server). It re-checks `run.json` enablement, budgets, validates the answer, falls back to a pregenerated answer on any failure, and caches answer audio by answer hash.
+- **Runtime flow:** Talk to Me, greeting (first time only), listening, Ask, question panel, "Thinking…", spoken answer with speech bubble and bobbing, follow-ups, Back to Story. A star toggle below Back to Story shows or hides the fun facts (headset validation pending).
+- **Future voice preferences:** new character voices prefer playful, cartoon or animation voices at speed 0.75; new narration defaults to speed 0.70 with a warm, expressive female storybook voice; narrator and character voices differ. Existing books keep their recorded configs.
+- **Privacy and safety:** questions are processed by external AI services (Kiro inference for the answer, ElevenLabs for speech-to-text and text-to-speech). The child's voice and questions are not persisted; only the character's answer text and audio are cached. A parent must enable conversations per page. Persona and fact content is AI-generated and should be reviewed by a parent. Safety checks are heuristics.
+- **Limitations:** latency is about 5 to 6 s per turn; Crew integration is unit-tested only; the speech bubble may cover the active card; the existing bat greeting is plural; the Fun Facts toggle is not yet headset-validated.
+
+Live validation: `docs/hackathon/spec7c-live-validation.md`.

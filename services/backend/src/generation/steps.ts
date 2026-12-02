@@ -4,7 +4,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { GenerationRunConfig, LedgerEntry, RequirementInputs } from '@wonderpages/shared';
+import { DEFAULT_CONVERSATION_RUN_CONFIG, type GenerationRunConfig, type LedgerEntry, type RequirementInputs } from '@wonderpages/shared';
+import { conversationAllowance, runtimeAnswerCharacters } from './conversationBudget';
 import { decide, type Ledger, totals } from './ledger';
 import { GenerationError, type Paths } from './paths';
 import { narrationDuration, narrationWords } from './narration';
@@ -329,12 +330,23 @@ export async function runNarrationStep(ctx: StepContext, key: string): Promise<S
   const cfg = ctx.config;
   const { claim, entry } = firstClaim(ctx, key, (e, l) => {
     if (e.kind !== 'narration') return { code: 'WRONG_KIND', message: 'Not a narration requirement.' };
-    if (!cfg.approvals.narration) return { code: 'APPROVAL_REQUIRED', message: 'Paid narration (text to speech) is not approved in run.json.' };
-    const chars = (e.inputs as Extract<RequirementInputs, { kind: 'narration' }>).text.length;
-    const max = cfg.budget.maxNarrationCharacters ?? 0;
+    const inputs = e.inputs as Extract<RequirementInputs, { kind: 'narration' }>;
+    const chars = inputs.text.length;
     const t = totals(l);
-    if (t.narrationSpent + t.narrationReserved + chars > max) {
-      return { code: 'BUDGET_EXCEEDED', message: `Needs ${chars} narration characters; budget ${max}, spent ${t.narrationSpent}, reserved ${t.narrationReserved}.` };
+    // Greetings and fallbacks (role set) use the separate conversation approval and budget.
+    if (inputs.role) {
+      if (!(cfg.approvals.conversation === true || cfg.conversation?.approved === true)) return { code: 'APPROVAL_REQUIRED', message: 'Paid conversation text to speech is not approved in run.json (approve --conversation).' };
+      const max = cfg.conversation?.maxConversationTtsCharacters ?? DEFAULT_CONVERSATION_RUN_CONFIG.maxConversationTtsCharacters;
+      const allowance = conversationAllowance(max, t.conversationSpent + t.conversationReserved, runtimeAnswerCharacters(ctx.paths));
+      if (allowance.used + chars > max) {
+        return { code: 'BUDGET_EXCEEDED', message: `Needs ${chars} conversation characters; budget ${max}, spent ${t.conversationSpent}, reserved ${t.conversationReserved}, runtime answers ${allowance.runtime}.` };
+      }
+    } else {
+      if (!cfg.approvals.narration) return { code: 'APPROVAL_REQUIRED', message: 'Paid narration (text to speech) is not approved in run.json.' };
+      const max = cfg.budget.maxNarrationCharacters ?? 0;
+      if (t.narrationSpent + t.narrationReserved + chars > max) {
+        return { code: 'BUDGET_EXCEEDED', message: `Needs ${chars} narration characters; budget ${max}, spent ${t.narrationSpent}, reserved ${t.narrationReserved}.` };
+      }
     }
     e.reservation = { narrationCharacters: chars };
     e.phase = 'generate';
@@ -349,7 +361,7 @@ export async function runNarrationStep(ctx: StepContext, key: string): Promise<S
   if (!claimSubmit(ctx, key, 'reserved', 'generate', () => true, true)) return finish(ctx, entry, 'busy', false, false, 'Claimed by another worker.');
   let out: Awaited<ReturnType<NarrationProvider['synthesize']>>;
   try {
-    const { kind: _k, sentenceId: _s, ...req } = inputs;
+    const { kind: _k, sentenceId: _s, role: _r, characterId: _c, ...req } = inputs;
     out = await ctx.narration().synthesize(req);
   } catch (err) {
     const e = failFromProvider(ctx, key, err);
