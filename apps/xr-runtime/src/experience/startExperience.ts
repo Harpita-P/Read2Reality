@@ -36,10 +36,13 @@ import { setInstanceCountProvider } from '../systems/PerformanceSystem';
 import { createActivityBridge } from '../activities/activityBridge';
 import { createActivityRunner, type ActivityRunner } from '../activities/ActivityRunner';
 import { createActivityScene } from '../activities/ActivityScene';
+import { createDiscoveryBridge } from '../discovery/discoveryBridge';
+import { createDiscoveryController } from '../discovery/DiscoveryController';
 import { createStatusPanel, NEUTRAL_CONTINUE_MESSAGE, NEUTRAL_READY_MESSAGE } from '../ui/StatusPanel';
 import { createListenButtons } from '../ui/ListenButtons';
 import { createMicButton } from '../ui/MicButton';
 import { createNavControls } from '../ui/NavControls';
+import { createNarrationController, narrationAsSounds, type NarrationController } from '../narration/NarrationController';
 import { createScribeRecognizer } from '../speech/ScribeRecognizer';
 import { createSentencePanel, type SentencePanel } from '../ui/SentencePanel';
 import {
@@ -239,6 +242,23 @@ export async function startExperience(
       },
     });
     cleanups.push(() => progression?.dispose());
+    // --- Read Aloud narration --------------------------------------------------------------------
+    // The button appears only for sentences with narration; playback is always child-initiated.
+    const narration: NarrationController = createNarrationController({
+      world,
+      mount: panel.mount,
+      director,
+      panel,
+      soundPlayer,
+      reading: { start: () => progression!.start(), stop: () => progression!.stop(), get state() { return progression!.state; } },
+      getPackage: () => loadedPkg,
+      onSessionEnd: (listener) => {
+        world.renderer.xr.addEventListener('sessionend', listener);
+        return () => world.renderer.xr.removeEventListener('sessionend', listener);
+      },
+      reducedMotion,
+    });
+    cleanups.push(() => narration.dispose());
 
     // --- Vocabulary activities (Spec 7) ---------------------------------------------------------
     // Their own stage (plan mode, same loader, registry and motion) so the Read & Explore stage's
@@ -268,7 +288,10 @@ export async function startExperience(
       nav,
       mic,
       listen,
-      stopReading: () => progression?.stop(),
+      stopReading: () => {
+        narration.stop({ restoreMic: false });
+        progression?.stop();
+      },
       scene: activityScene,
       soundPlayer,
       motion,
@@ -280,6 +303,53 @@ export async function startExperience(
     });
     const activityRunner = activities;
     cleanups.push(() => activityRunner.dispose());
+
+    // --- Word Discovery (Spec 7B) ---------------------------------------------------------------
+    // Its own explore-mode stage (same loader, registry and motion). Packages without discoveries
+    // never get an Explore label. Activities and Discovery are mutually exclusive.
+    const discoveryStage = createSentenceStage({
+      world,
+      stageRoot,
+      loader,
+      registry,
+      zone,
+      motion,
+      interactionMode: 'explore',
+    });
+    const discovery = createDiscoveryController({
+      world,
+      stageRoot,
+      director,
+      sentencePanel: panel,
+      nav,
+      mic,
+      listen,
+      // Narration holds the mic closed while it plays: report that as "was listening" so Discovery
+      // restores it afterwards, and stop narration before the reading progress is parked.
+      reading: {
+        start: () => progression!.start(),
+        holdProgress: () => {
+          narration.stop({ restoreMic: false });
+          progression!.holdProgress();
+        },
+        get state() {
+          return narration.micSuspended ? 'listening' : progression!.state;
+        },
+      },
+      stage: discoveryStage,
+      soundPlayer,
+      camera: world.camera,
+      zone,
+      surface,
+      eyeHeight: surface + DEFAULT_STAGE_POSE_CONFIG.headToSurfaceMeters,
+      toSceneGraph: projectSceneGraph,
+      getPackage: () => loadedPkg,
+      getInstanceObject: (id) => sentenceStage.getInstanceObject(id),
+      isBlocked: () => activityRunner.view !== 'idle',
+      bridge: createDiscoveryBridge({ bookId, pageId }),
+      reducedMotion,
+    });
+    cleanups.push(() => discovery.dispose());
 
     // --- Head anchoring and session start ------------------------------------------------------
     const xr = world.renderer.xr;
@@ -316,7 +386,9 @@ export async function startExperience(
       statusPanel.update(delta);
       panel.update(delta);
       listen.update();
+      narration.update(delta);
       activityRunner.update(delta);
+      discovery.update(delta);
       if (anchorPending && recenter()) anchorPending = false;
     });
     cleanups.push(() => setExperienceTick(undefined));
@@ -333,8 +405,24 @@ export async function startExperience(
       activities: {
         results: () => activityRunner.results(),
         current: () => activityRunner.current(),
-        start: () => activityRunner.start(),
+        // Never while a Discovery is open: the two own the stage separately.
+        start: () => (discovery.isOpen ? Promise.resolve() : activityRunner.start()),
         skip: () => activityRunner.skip(),
+      },
+      discovery: {
+        events: () => discovery.events(),
+        open: (slug) => discovery.open(slug),
+        close: () => discovery.close(),
+        get state() {
+          return discovery.state;
+        },
+      },
+      narration: {
+        play: () => narration.play(),
+        stop: () => narration.stop(),
+        get state() {
+          return narration.state;
+        },
       },
       speech: {
         start: () => progression!.start(),
@@ -357,7 +445,7 @@ export async function startExperience(
       return { director, panel, soundPlayer, activities, setInteractionMode: setMode, recenter, teardown: teardownAll };
     }
     loadedPkg = loaded.pkg;
-    soundPlayer.load(loaded.pkg.sounds);
+    soundPlayer.load({ ...loaded.pkg.sounds, ...narrationAsSounds(loaded.pkg) });
     activityRunner.refresh();
     const count = loaded.pkg.plan.sentences.length;
     const start = selection.sentence !== undefined && selection.sentence < count ? selection.sentence : 0;

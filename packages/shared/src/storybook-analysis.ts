@@ -1,4 +1,5 @@
 // Storybook analysis contracts. Types and plain constants only; no runtime dependencies.
+import type { AnalysisDiscovery, DiscoveryIssueCode } from './discovery';
 
 export const STORYBOOK_ANALYSIS_SCHEMA_VERSION = 'storybook-analysis.v1' as const;
 export const AGENT_OUTPUT_SCHEMA_VERSION = 'storybook-analysis.agent.v1' as const;
@@ -70,6 +71,8 @@ export interface AgentOutput {
   entities: AnalysisEntity[];
   vocabulary: AnalysisVocabularyEntry[];
   warnings: string[];
+  /** Optional Word Discovery enrichment. Old analyses omit it. */
+  discoveries?: AnalysisDiscovery[];
 }
 
 export interface AnalyzedSentence extends AgentSentenceAnalysis {
@@ -83,9 +86,12 @@ export interface StorybookAnalysis {
   entities: AnalysisEntity[];
   vocabulary: AnalysisVocabularyEntry[];
   warnings: string[];
+  /** Optional Word Discovery enrichment. Old analyses omit it. */
+  discoveries?: AnalysisDiscovery[];
 }
 
 export type ValidationIssueCode =
+  | DiscoveryIssueCode
   | 'SCHEMA_VERSION_MISMATCH'
   | 'MISSING_FIELD'
   | 'UNKNOWN_FIELD'

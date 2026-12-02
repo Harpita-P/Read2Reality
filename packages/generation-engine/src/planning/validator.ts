@@ -30,10 +30,19 @@ import {
   type StorybookAnalysis,
 } from '@wonderpages/shared';
 import { matchesSpokenAnswer, normalizeSpoken } from '@wonderpages/xr-behaviors';
+import {
+  PROMPT_BOUNDS,
+  validateGenerationPrompt,
+  type GenerationPromptKind,
+} from './generationPrompt';
+import { validateDiscoveryIntents, storyAssetsFromIntentAssets } from './discovery';
 import { deriveFootprint, withinReachBox } from './placement';
 import { entityNameForms, independentRecallPrompt } from './prompts';
 import { DEFAULT_STAGE_CONFIG } from './stageConfig';
 import { normalizeWord } from './wordBuilding';
+
+export { validateGenerationPrompt, GENERATION_PROMPT_DENY_LIST } from './generationPrompt';
+export type { GenerationPromptKind, PromptRejection } from './generationPrompt';
 
 export interface PlanValidationIssue {
   path: string;
@@ -75,6 +84,8 @@ const ANSWER_FORMAT = /^[\p{L}'-]+(?: [\p{L}'-]+)*$/u;
 const PROCEDURAL_TOKEN = /^[A-Za-z0-9#][A-Za-z0-9# -]{0,31}$/;
 
 const TOP_KEYS = ['schemaVersion', 'entityAffordances', 'defaultPlacements', 'sentences', 'assets', 'sounds'] as const;
+/** Optional Word Discovery intents; absent in old plans. */
+const TOP_OPTIONAL_KEYS = ['discoveries'] as const;
 const AFFORDANCE_REQUIRED = ['slug', 'heightMeters', 'kind', 'affordances'] as const;
 const AFFORDANCE_OPTIONAL = ['clearanceMeters', 'elevationMeters', 'properName', 'instanceCount'] as const;
 /** Base-form verb of 1-3 lowercase words, used in the comprehension-question template. */
@@ -159,48 +170,6 @@ function expectString(out: Issues, path: string, v: unknown): v is string {
 // ---------------------------------------------------------------------------
 // Generation prompts
 // ---------------------------------------------------------------------------
-
-export type GenerationPromptKind = 'sound' | 'asset';
-export type PromptRejection = 'type' | 'length' | 'url' | 'markup' | 'control' | 'instruction';
-
-const PROMPT_BOUNDS: Record<GenerationPromptKind, { min: number; max: number }> = {
-  sound: SCENE_PLAN_LIMITS.soundPromptChars,
-  asset: SCENE_PLAN_LIMITS.assetPromptChars,
-};
-
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/u;
-
-/** Phrases addressed to the user or the model. Matched case-insensitively on word boundaries. */
-export const GENERATION_PROMPT_DENY_LIST: readonly RegExp[] = [
-  /\bignore (?:all |any |the )?(?:previous|prior|above|earlier)\b/i,
-  /\bdisregard\b/i,
-  /\byou (?:must|should|need to|have to|will)\b/i,
-  /\bplease\b/i,
-  /\binstructions?\b/i,
-  /\bsystem prompt\b/i,
-  /\bas an ai\b/i,
-  /\bassistant\b/i,
-];
-
-/**
- * Strict plain-text check for an Agent-written Generation_Prompt. Returns every reason the text is
- * rejected (empty `reasons` never occurs on failure).
- */
-export function validateGenerationPrompt(
-  text: unknown,
-  kind: GenerationPromptKind,
-): { ok: true } | { ok: false; reasons: PromptRejection[] } {
-  if (typeof text !== 'string') return { ok: false, reasons: ['type'] };
-  const reasons: PromptRejection[] = [];
-  const { min, max } = PROMPT_BOUNDS[kind];
-  if (text.length < min || text.length > max) reasons.push('length');
-  if (text.includes('://') || /www\./i.test(text)) reasons.push('url');
-  if (text.includes('<') || text.includes('>')) reasons.push('markup');
-  if (CONTROL_CHARS.test(text)) reasons.push('control');
-  if (GENERATION_PROMPT_DENY_LIST.some((re) => re.test(text))) reasons.push('instruction');
-  return reasons.length === 0 ? { ok: true } : { ok: false, reasons };
-}
 
 function checkGenerationPrompt(out: Issues, path: string, v: unknown, kind: GenerationPromptKind): void {
   const r = validateGenerationPrompt(v, kind);
@@ -287,7 +256,7 @@ export function validateScenePlanIntent(
   const wordsLinkedTo = (slug: string): Set<string> =>
     new Set(analysis.vocabulary.filter((v) => v.entitySlugs.includes(slug)).map((v) => v.word.toLowerCase()));
 
-  checkKeys(out, '$', raw, TOP_KEYS);
+  checkKeys(out, '$', raw, TOP_KEYS, TOP_OPTIONAL_KEYS);
   if ('schemaVersion' in raw && raw.schemaVersion !== SCENE_PLAN_AGENT_OUTPUT_SCHEMA_VERSION) {
     out.add(
       'schemaVersion',
@@ -1238,6 +1207,16 @@ export function validateScenePlanIntent(
         }
       }
     }
+  }
+
+  // ---- Discoveries (optional) ----
+  if ('discoveries' in raw) {
+    validateDiscoveryIntents(
+      raw.discoveries,
+      'discoveries',
+      { analysis, storyAssets: storyAssetsFromIntentAssets(raw.assets) },
+      out.list,
+    );
   }
 
   if (out.list.length > 0) return { ok: false, issues: out.list };

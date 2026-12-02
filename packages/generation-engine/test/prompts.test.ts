@@ -55,8 +55,8 @@ describe('child-facing templates', () => {
     expect(touchToHearPrompt(kitten)).toBe('Touch the orange kitten to hear its sound.');
     expect(touchToHearPrompt(lily)).toBe('Touch Lily to hear its sound.');
     expect(hearAndFindPrompt()).toBe('Which of these makes this sound?');
-    expect(wordBuildingPrompt('apple', apple)).toBe('Can you spell apple?');
-    expect(wordBuildingPrompt('lily', lily)).toBe('Can you spell Lily?');
+    expect(wordBuildingPrompt('apple', apple)).toBe('Can you spell this word?');
+    expect(wordBuildingPrompt('lily', lily)).toBe('Can you spell this word?');
     expect(placementPrompt([ball], 'near', kitten)).toBe('Can you put the red ball near the orange kitten?');
     expect(placementPrompt([ball], 'near', lily)).toBe('Can you put the red ball near Lily?');
     expect(placementPrompt([ball, apple], 'in-front-of', { label: 'Basket', properName: false })).toBe(

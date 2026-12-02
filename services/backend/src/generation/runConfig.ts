@@ -22,6 +22,9 @@ export function readRunConfig(paths: Paths, bookId: string): GenerationRunConfig
   if (!finite(b.maxMeshyCredits) || !finite(b.maxSounds) || !(b.maxAttemptsPerRequirement >= 1) || ![1, 2].includes(b.maxConcurrency)) {
     throw new GenerationError('RUN_CONFIG_INVALID', 'run.json has an invalid budget.');
   }
+  if (b.maxNarrationCharacters !== undefined && !finite(b.maxNarrationCharacters)) {
+    throw new GenerationError('RUN_CONFIG_INVALID', 'run.json maxNarrationCharacters must be a non-negative number.');
+  }
   if (b.maxKiroCredits !== undefined && !(finite(b.maxKiroCredits) && b.maxKiroCredits > 0)) {
     throw new GenerationError('RUN_CONFIG_INVALID', 'run.json maxKiroCredits must be a positive number.');
   }

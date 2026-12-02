@@ -36,6 +36,11 @@ export interface ReadingProgressionOptions {
 export interface ReadingProgression {
   start(): Promise<void>;
   stop(): void;
+  /**
+   * Stops the microphone and parks the current sentence's progress: when the director shows the same
+   * sentence again (after a Word Discovery) the tracker and its marks come back instead of resetting.
+   */
+  holdProgress(): void;
   toggle(): Promise<void>;
   readonly state: SpeechState;
   dispose(): void;
@@ -83,13 +88,23 @@ export function createReadingProgression(options: ReadingProgressionOptions): Re
     panel.setReadingMarks(marks);
   };
 
+  /** Progress parked by `holdProgress()` (Word Discovery) for the sentence that was on screen. */
+  let held: { sentenceId: string | undefined; tracker: ReadingTracker | undefined; finished: boolean } | undefined;
+
   const offReady = director.on('sentence-ready', (state) => {
     epoch++;
     clearTimer();
     finished = false;
     // Whatever the child was still saying belongs to the sentence that just left.
     if (lastSeen) skip.set(lastSeen.segmentId, lastSeen.words);
-    tracker = state.text ? createReadingTracker(state.text) : undefined;
+    if (held && held.sentenceId === state.sentenceId && held.tracker && state.text) {
+      // Back from a Discovery: the same sentence returns with its green/red words intact.
+      tracker = held.tracker;
+      finished = held.finished;
+    } else {
+      tracker = state.text ? createReadingTracker(state.text) : undefined;
+    }
+    held = undefined;
     panel.setReadingMarks([]);
     showMarks();
     panel.setStatus(idleStatus());
@@ -181,6 +196,10 @@ export function createReadingProgression(options: ReadingProgressionOptions): Re
       await recognizer.start();
     },
     stop,
+    holdProgress() {
+      held = { sentenceId: director.getState().sentenceId, tracker, finished };
+      stop();
+    },
     async toggle() {
       if (recognizer.state === 'off' || recognizer.state === 'error') {
         unavailable = false;

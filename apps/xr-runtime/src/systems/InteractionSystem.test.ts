@@ -5,6 +5,7 @@ import {
   isHandTrackingFeatureAvailable,
   onInteraction,
   emitInteraction,
+  ignoreTouchOnHandle,
   TRACKING_LOST_MESSAGE,
   TRACKING_RESTORED_MESSAGE,
   type InteractionEvent,
@@ -246,5 +247,21 @@ describe('interaction emitter', () => {
     off1();
     off2();
     err.mockRestore();
+  });
+});
+
+describe('ignoreTouchOnHandle', () => {
+  it('adds a filter that rejects touch pointers and keeps the handle options', () => {
+    const handle = { getOptions: () => ({ rotate: false, multitouch: false } as Record<string, unknown>) };
+    expect(ignoreTouchOnHandle(handle)).toBe(true);
+    const options = handle.getOptions() as { rotate: boolean; filter: (e: { pointerType?: string }) => boolean };
+    expect(options.rotate).toBe(false);
+    expect(options.filter({ pointerType: 'touch' })).toBe(false);
+    expect(options.filter({ pointerType: 'grab' })).toBe(true);
+    expect(options.filter({ pointerType: 'ray' })).toBe(true);
+  });
+  it('refuses a handle without getOptions', () => {
+    expect(ignoreTouchOnHandle({})).toBe(false);
+    expect(ignoreTouchOnHandle(undefined)).toBe(false);
   });
 });

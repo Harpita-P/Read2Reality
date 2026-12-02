@@ -4,3 +4,12 @@
 export { toSceneGraph } from './planning/compiler';
 export type { SceneGraphResult, SceneGraphWarning } from './planning/compiler';
 export { DEFAULT_STAGE_CONFIG } from './planning/stageConfig';
+// Word Discovery (pure helpers only): the runtime needs the shape parser and the limits.
+export { parseProceduralShape } from './planning/discovery';
+export { DISCOVERY_CONFIG, PROCEDURAL_SHAPES } from '@wonderpages/shared';
+export type {
+  CompiledDiscovery,
+  CompiledDiscoveryFact,
+  DiscoveryEntity,
+  DiscoveryEvent,
+} from '@wonderpages/shared';

@@ -7,7 +7,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { GenerationError, type Paths } from './paths';
 import { pageFiles, readPlan } from './page';
-import { requirementsFromPlan } from './requirements';
+import { pageRequirements } from './narration';
+import { requirementId } from './requirements';
 
 export const CONDUCTOR = 'wonderpages-conductor';
 export const ASSET_AGENT = 'asset-generator';
@@ -83,9 +84,9 @@ export function conductorSeed(paths: Paths, bookId: string, pageId: string): str
   // results (page_overview / submit_plan) remain authoritative for cached state.
   let known = '';
   if (existsSync(f.plan)) {
-    const reqs = requirementsFromPlan(bookId, readPlan(paths, pageId)).generated;
+    const reqs = pageRequirements(paths, bookId, pageId, readPlan(paths, pageId));
     known = `\n\nRequirements already in this page's plan (${reqs.length}; one work item each, whether or not it is cached):\n${reqs
-      .map((r) => `- ${r.key} (${r.inputs.kind} ${r.inputs.kind === 'asset' ? r.inputs.assetId : r.inputs.soundId}) -> ${r.inputs.kind === 'asset' ? ASSET_AGENT : SOUND_AGENT}`)
+      .map((r) => `- ${r.key} (${r.inputs.kind} ${requirementId(r.inputs)}${r.role ? `, ${r.role}` : ''}) -> ${r.inputs.kind === 'asset' ? ASSET_AGENT : SOUND_AGENT}`)
       .join('\n')}`;
   }
   return `WonderPages generation run. Book "${bookId}", page "${pageId}". You orchestrate with the work ledger; you never analyze, plan or generate anything yourself.
@@ -106,7 +107,7 @@ Round 1 (analysis), only if page_overview says analysis is false: call analysis_
 
 Round 2 (planning), only if page_overview says plan is false: call planning_seed and dispatch title "planning", agent "scene-architect", acceptance {"kind":"file","path":"${f.plan}","min_bytes":50}, seed = the returned seed. Wait for it the same way (wait, session_status, repeat), then call submit_plan with its session slot. submit_plan (or page_overview when the plan already exists) leads to the requirements. If submit_plan fails and its details say retryAllowed true, close that item failed, call planning_seed again (it now returns the same seed with the validation issues appended; pass it unchanged), dispatch exactly one more "planning" item, wait and submit_plan again. If retryAllowed is false, or submit_plan fails for another reason, close the item failed and go to Round 4. Never dispatch the planner a third time.
 
-Round 3 (generation): call requirement_queue. It is the authoritative list of every requirement with its agent, title and resultPath. Dispatch exactly one item for every entry whose terminal is false, including entries whose asset or sound is already cached (their worker reuses the cached file and reports reused). Use the entry's title, its agent ("asset-generator" for assets, "sound-designer" for sounds; never another agent), acceptance {"kind":"file","path":"<its resultPath>","min_bytes":20,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, and seed = "budget: 20m." on its own line, then "bookId: ${bookId}" and "key: <its key>" lines. The ledger's concurrency cap keeps at most two running; dispatch the next one when a seat frees. When every item you dispatched is closed, call requirement_queue again: if any entry is still not terminal and you have not dispatched it, dispatch it now. Round 3 ends only when requirement_queue reports complete true, or every remaining entry has had its one dispatch.
+Round 3 (generation): call requirement_queue. It is the authoritative list of every requirement with its agent, title and resultPath. Dispatch exactly one item for every entry whose terminal is false, including entries whose asset or sound is already cached (their worker reuses the cached file and reports reused). Use the entry's title, its agent ("asset-generator" for assets, "sound-designer" for sounds and narration; never another agent), acceptance {"kind":"file","path":"<its resultPath>","min_bytes":20,"newer_than":"<the dispatch time, ISO-8601 with zone>"}, and seed = "budget: 20m." on its own line, then "bookId: ${bookId}" and "key: <its key>" lines. The ledger's concurrency cap keeps at most two running; dispatch the next one when a seat frees. When every item you dispatched is closed, call requirement_queue again: if any entry is still not terminal and you have not dispatched it, dispatch it now. Round 3 ends only when requirement_queue reports complete true, or every remaining entry has had its one dispatch. Entries of kind "narration" (Read Aloud, one per sentence) are ordinary requirements too: dispatch them to "sound-designer" exactly like sounds. Entries with role "discovery" (Word Discovery visuals) are ordinary requirements: handle them exactly like the others, with the same agents, acceptance and budget rules.
 
 Round 4: call package_page. If it returns REQUIREMENTS_PENDING, dispatch the entries it lists that you have not yet dispatched, wait for them, and call package_page again. Finish with one line: PACKAGE <complete true|false> followed by the item outcomes (requirement id and reused, succeeded, skipped, failed).${known}`;
 }

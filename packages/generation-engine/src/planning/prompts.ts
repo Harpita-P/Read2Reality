@@ -3,7 +3,7 @@
 // structured hint fields and the activity id. Agent free text never reaches these functions.
 // There is deliberately no template for sound or asset generation prompts: those are Agent-written
 // and validated (see `validateGenerationPrompt`).
-import type { ColorQuestionTemplate, SeeAndSpeakHint, SpatialRelation } from '@wonderpages/shared';
+import { WORD_BUILDING_PROMPT, type ColorQuestionTemplate, type SeeAndSpeakHint, type SpatialRelation } from '@wonderpages/shared';
 import { normalizeSpoken } from '@wonderpages/xr-behaviors';
 
 /**
@@ -124,15 +124,12 @@ export function hearAndFindPrompt(): string {
 }
 
 /**
- * Names the word the letter tiles spell (not the entity label, which may differ:
- * the "orange kitten" entity can be the target of the word CAT). Proper names keep
- * their capitalised label when the word is that name.
+ * The Word Building question. It never names the word the tiles spell (that would give the answer
+ * away); the arguments are kept so callers and the compiled shape do not change.
  */
-export function wordBuildingPrompt(word: string, entity: PromptEntity): string {
-  const spelled = entity.properName && word.toLowerCase() === entity.label.toLowerCase() ? entity.label : word.toLowerCase();
-  return `Can you spell ${spelled}?`;
+export function wordBuildingPrompt(_word: string, _entity: PromptEntity): string {
+  return WORD_BUILDING_PROMPT;
 }
-
 export const pluralOf = (noun: string): string =>
   /(?:s|x|z|ch|sh)$/.test(noun) ? `${noun}es` : /[^aeiou]y$/.test(noun) ? `${noun.slice(0, -1)}ies` : `${noun}s`;
 

@@ -35,6 +35,7 @@ import type {
   Vector3Like,
 } from '@wonderpages/shared';
 import { SCENE_PLAN_SCHEMA_VERSION } from '@wonderpages/shared';
+import { compileDiscoveries, mergeDiscoveries, storyAssetsFromPlan } from './discovery';
 import { makePlanError, planIssuesToError } from './errors';
 import { activityId, deriveInteractionTypes, type InteractionType } from './interaction';
 import {
@@ -447,10 +448,13 @@ export function compileScenePlan(
     });
   }
 
-  return {
-    ok: true,
-    plan: { schemaVersion: SCENE_PLAN_SCHEMA_VERSION, sentences, assetRequirements, soundRequirements },
-  };
+  const plan: ScenePlan = { schemaVersion: SCENE_PLAN_SCHEMA_VERSION, sentences, assetRequirements, soundRequirements };
+  if (intent.discoveries === undefined || intent.discoveries.length === 0) return { ok: true, plan };
+
+  // Discoveries are attached last and never feed back into anything above.
+  const discoveries = compileDiscoveries(intent.discoveries, { analysis, storyAssets: storyAssetsFromPlan(plan) });
+  if (!discoveries.ok) return { ok: false, error: planIssuesToError(discoveries.issues) };
+  return { ok: true, plan: mergeDiscoveries(plan, discoveries) };
 }
 
 // ---------------------------------------------------------------------------

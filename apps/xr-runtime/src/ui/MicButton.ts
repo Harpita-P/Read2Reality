@@ -1,4 +1,4 @@
-// MicButton: the "Read aloud" toggle beside the navigation row. Capture starts only when the child
+// MicButton: the "Your turn" toggle beside the navigation row. Capture starts only when the child
 // or parent pokes it. While audio is streaming it reads "Listening…" with a red dot.
 import type { SpeechState } from '../speech/SpeechRecognizer';
 import type { StageRoot, StageWorld } from '../stage/StageRoot';
@@ -40,7 +40,7 @@ const faceFor = (state: SpeechState): PillOptions => {
     case 'connecting':
       return { text: 'Listening…', glyph: 'mic', glyphSide: 'left', fill: FILL_ON, ink: INK, dot: '#ffb020' };
     default:
-      return { text: 'Read aloud', glyph: 'mic', glyphSide: 'left', fill: FILL_OFF, ink: INK };
+      return { text: 'Your turn', glyph: 'mic', glyphSide: 'left', fill: FILL_OFF, ink: INK };
   }
 };
 

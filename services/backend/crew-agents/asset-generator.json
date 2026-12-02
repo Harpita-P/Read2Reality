@@ -24,7 +24,7 @@
       },
       {
         "capability": "mcp",
-        "match": ["meshy/*", "wonderpages-generation/generate_sound", "kirocrew-dashboard/*"],
+        "match": ["meshy/*", "wonderpages-generation/generate_sound", "wonderpages-generation/generate_narration", "kirocrew-dashboard/*"],
         "effect": "deny"
       },
       { "capability": "fs_write", "match": ["**"], "effect": "deny" },

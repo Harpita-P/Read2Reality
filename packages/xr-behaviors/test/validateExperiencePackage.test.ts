@@ -81,3 +81,57 @@ describe('validateExperiencePackage', () => {
     }
   });
 });
+
+describe('validateExperiencePackage: optional discoveries', () => {
+  const fact = (factIndex: number, assetId: string) => ({
+    factIndex,
+    text: 'Bats sleep upside down',
+    qualifier: false,
+    visualConcept: { name: 'x', description: 'y' },
+    source: 'supplemental',
+    visual: { assetId, storyAsset: false, heightMeters: 0.2 },
+  });
+  function withDiscoveries(): Record<string, any> {
+    const pkg = farmPackage();
+    const storyId = pkg.plan.assetRequirements[0].assetId as string;
+    pkg.plan.discoveryEntities = [
+      { id: 'd-moon', label: 'moon', assetId: 'd-moon', source: { kind: 'procedural', shape: 'crescent', color: '#fff' }, heightMeters: 0.2, role: 'discovery' },
+      { id: 'd-cave', label: 'cave', assetId: 'd-cave', source: { kind: 'generate', prompt: 'a cave' }, heightMeters: 0.2, role: 'discovery' },
+    ];
+    pkg.plan.discoveries = [{ id: 'discovery-bat', word: 'bat', entityRef: 'bat', layoutHint: 'radial', facts: [fact(0, 'd-moon'), fact(1, 'd-cave'), fact(2, storyId)] }];
+    pkg.discoveries = {
+      assets: { 'd-moon': { url: 'procedural:crescent?color=%23fff', sha256: '', bytes: 0, providerTaskIds: [] }, 'd-cave': { url: 'assets/d-cave.glb', sha256: 'x', bytes: 1, providerTaskIds: [] } },
+      sounds: {},
+    };
+    return pkg;
+  }
+  const codes = (pkg: unknown) => {
+    const r = validateExperiencePackage(pkg);
+    return r.ok ? [] : r.issues.map((i) => i.code);
+  };
+
+  it('accepts packages with and without discoveries, and with a missing discovery asset', () => {
+    expect(codes(farmPackage())).toEqual([]);
+    expect(codes(withDiscoveries())).toEqual([]);
+    const missing = withDiscoveries();
+    delete missing.discoveries.assets['d-cave']; // incomplete asset: the runtime shows the fact without a model
+    expect(codes(missing)).toEqual([]);
+  });
+
+  it('rejects unsafe discovery refs, bad entity ids and unknown visual references', () => {
+    for (const url of ['assets/../x.glb', '/etc/passwd', 'assets/a/b.glb', 'sounds/x.mp3']) {
+      const pkg = withDiscoveries();
+      pkg.discoveries.assets['d-cave'].url = url;
+      expect(codes(pkg), url).toContain('INVALID_FILE_REF');
+    }
+    const badId = withDiscoveries();
+    badId.plan.discoveryEntities[1].id = badId.plan.discoveryEntities[1].assetId = 'cave';
+    expect(codes(badId)).toContain('INVALID_DISCOVERY');
+    const unknown = withDiscoveries();
+    unknown.plan.discoveries[0].facts[0].visual.assetId = 'd-ghost';
+    expect(codes(unknown)).toContain('INVALID_DISCOVERY');
+    const stray = withDiscoveries();
+    stray.discoveries.assets['d-other'] = { url: 'assets/d-other.glb', sha256: 'x', bytes: 1, providerTaskIds: [] };
+    expect(codes(stray)).toContain('INVALID_DISCOVERY');
+  });
+});

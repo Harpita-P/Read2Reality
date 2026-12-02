@@ -4,7 +4,7 @@ import type { AssetManifest, ScenePlan } from './scene-plan';
 export const EXPERIENCE_PACKAGE_SCHEMA_VERSION = 'experience-package.v1' as const;
 export const GENERATION_LEDGER_SCHEMA_VERSION = 'generation-ledger.v1' as const;
 
-export type RequirementKind = 'asset' | 'sound';
+export type RequirementKind = 'asset' | 'sound' | 'narration';
 
 /**
  * pending -> reserved -> submitting -> submitted -> succeeded | failed.
@@ -24,7 +24,9 @@ export type GenerationStatus =
 /** Generation inputs copied unchanged from the compiled ScenePlan. */
 export type RequirementInputs =
   | { kind: 'asset'; assetId: string; prompt: string; heightMeters: number }
-  | { kind: 'sound'; soundId: string; prompt: string; durationSeconds: number };
+  | { kind: 'sound'; soundId: string; prompt: string; durationSeconds: number }
+  /** Read Aloud narration of one sentence; `text` is exactly the plan sentence text. */
+  | ({ kind: 'narration'; sentenceId: string; text: string } & NarrationConfig);
 
 export interface LedgerEntry {
   /** `<bookId>:<kind>:<hash of inputs>`; identical inputs share one entry across pages. */
@@ -37,9 +39,11 @@ export interface LedgerEntry {
   /** Asset phases: preview then refine. Sounds use only `generate`. */
   phase?: 'preview' | 'refine' | 'download' | 'generate';
   providerTaskIds: { preview?: string; refine?: string; request?: string };
-  reservation?: { meshyCredits?: number; sounds?: number };
-  cost: { meshyCredits?: number; sounds?: number; providerReported?: Record<string, number> };
+  reservation?: { meshyCredits?: number; sounds?: number; narrationCharacters?: number };
+  cost: { meshyCredits?: number; sounds?: number; narrationCharacters?: number; providerReported?: Record<string, number> };
   file?: { path: string; sha256: string; bytes: number };
+  /** Narration only: audio length and word timings, stored with the cached file. */
+  narration?: { durationSeconds: number; words: NarrationWord[] };
   lastError?: { code: string; message: string };
   pageIds: string[];
   updatedAt: string; // ISO 8601
@@ -60,16 +64,76 @@ export interface GenerationBudget {
   maxConcurrency: 1 | 2;
   /** Kiro credit limit for one Crew conductor run (passed as `--budget`); unset means the CLI default. */
   maxKiroCredits?: number;
+  /** Read Aloud narration is budgeted by characters sent to text-to-speech. Absent means 0. */
+  maxNarrationCharacters?: number;
 }
 
 export interface GenerationRunConfig {
   bookId: string;
   budget: GenerationBudget;
   /** Explicit approval to submit paid requests to each provider. */
-  approvals: { meshy: boolean; elevenlabs: boolean };
+  approvals: { meshy: boolean; elevenlabs: boolean; /** Paid text-to-speech narration. Absent means false. */ narration?: boolean };
+  /** Narrator override for this book (defaults to NARRATION_DEFAULTS). */
+  narration?: Partial<NarrationConfig>;
   meshy: { aiModel: string; estimatedPreviewCredits: number; estimatedRefineCredits: number };
 }
 
+export interface NarrationVoiceSettings {
+  stability?: number;
+  similarity_boost?: number;
+  style?: number;
+  use_speaker_boost?: boolean;
+  speed?: number;
+}
+/** The narrator of a book: one voice and model for every sentence. */
+export interface NarrationConfig {
+  voiceId: string;
+  modelId: string;
+  /** ElevenLabs output format; MP3 only (the runtime decodes it with Web Audio). */
+  outputFormat: string;
+  settings?: NarrationVoiceSettings;
+}
+/** ElevenLabs accepts `voice_settings.speed` from 0.7 to 1.2 (1 is normal). */
+export const NARRATION_SPEED_MIN = 0.7;
+export const NARRATION_SPEED_MAX = 1.2;
+/**
+ * The one place to change the default narrator. Voice: Jessica, a playful, bright, warm premade
+ * female voice (premade voices are available to every account). Override per book in run.json
+ * (`narration`) or with `plan-narration --voice <id> --model <id>`.
+ */
+export const NARRATION_DEFAULTS: NarrationConfig = {
+  voiceId: 'cgSgspJ2msm6clMCkdW9',
+  modelId: 'eleven_multilingual_v2',
+  outputFormat: 'mp3_44100_128',
+  settings: { stability: 0.4, similarity_boost: 0.75, style: 0.3, use_speaker_boost: true, speed: 0.75 },
+};
+/** ElevenLabs credits per character for the models used for narration (1 unless listed). */
+export const NARRATION_CREDITS_PER_CHARACTER: Record<string, number> = {
+  eleven_multilingual_v2: 1,
+  eleven_v3: 1,
+  eleven_v4: 1,
+  eleven_flash_v2_5: 0.5,
+  eleven_flash_v2: 0.5,
+  eleven_turbo_v2_5: 0.5,
+  eleven_turbo_v2: 0.5,
+  eleven_v4_turbo: 0.5,
+};
+export const creditsPerCharacter = (modelId: string): number => NARRATION_CREDITS_PER_CHARACTER[modelId] ?? 1;
+/** One spoken word: seconds from the start of the audio and the character span in the sentence text. */
+export interface NarrationWord {
+  text: string;
+  start: number;
+  end: number;
+  charStart: number;
+  charEnd: number; // exclusive
+}
+export interface NarrationEntry {
+  url: string; // `narration/<name>.mp3`
+  durationSeconds: number;
+  words: NarrationWord[];
+}
+/** Per sentenceId. */
+export type NarrationManifest = Record<string, NarrationEntry>;
 export type GeneratedAssetManifest = Record<
   string,
   { url: string; forwardYawOffsetDegrees?: number; sha256: string; bytes: number; providerTaskIds: string[] }
@@ -87,6 +151,8 @@ export interface RequirementReport {
   id: string; // assetId or soundId
   status: GenerationStatus | 'procedural';
   reused: boolean;
+  /** `discovery` for Word Discovery requirements; absent for story requirements. */
+  role?: 'discovery';
   error?: { code: string; message: string };
 }
 
@@ -98,6 +164,8 @@ export interface RunReport {
   kiroCredits?: number;
   meshyCredits: number;
   sounds: number;
+  /** Characters narrated by this page's narration entries (cost accounting). */
+  narrationCharacters?: number;
   requirements: RequirementReport[];
   warnings: string[];
   crew?: { runId?: string; status?: string; exitCode?: number; items?: unknown };
@@ -111,4 +179,11 @@ export interface ExperiencePackage {
   assets: GeneratedAssetManifest;
   sounds: SoundManifest;
   report: RunReport;
+  /**
+   * Word Discovery manifest entries, kept apart from the story manifests so `toSceneGraph` never
+   * sees them. Absent in packages without discoveries.
+   */
+  discoveries?: { assets: GeneratedAssetManifest; sounds: SoundManifest };
+  /** Read Aloud narration per sentence. Absent in packages without narration. */
+  narration?: NarrationManifest;
 }

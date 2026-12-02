@@ -30,5 +30,6 @@ export function assembleAnalysis(
     entities: output.entities,
     vocabulary: output.vocabulary,
     warnings: output.warnings,
+    ...(output.discoveries !== undefined ? { discoveries: output.discoveries } : {}),
   };
 }

@@ -1,6 +1,6 @@
 // File layout for generation (all gitignored):
 //   <root>/.generation/<bookId>/ledger.json, ledger.lock, run.json
-//   <root>/.generation/<bookId>/cache/{assets,sounds}/<hash>.<ext>
+//   <root>/.generation/<bookId>/cache/{assets,sounds,narration}/<hash>.<ext>
 //   <root>/.generation/<bookId>/results/<hash>.json        (worker artifact handoff)
 //   <root>/.generation/<bookId>/pages/<pageId>/{story.txt,analysis.json,plan.json}
 //   <root>/experiences/<bookId>/<pageId>/                   (experience package)
@@ -33,6 +33,7 @@ export interface Paths {
   runConfig: string;
   assetCache: string;
   soundCache: string;
+  narrationCache: string;
   results: string;
   page(pageId: string): string;
   experience(pageId: string): string;
@@ -50,6 +51,7 @@ export function bookPaths(root: string, bookId: string): Paths {
     runConfig: join(book, 'run.json'),
     assetCache: join(book, 'cache', 'assets'),
     soundCache: join(book, 'cache', 'sounds'),
+    narrationCache: join(book, 'cache', 'narration'),
     results: join(book, 'results'),
     page: (pageId) => join(book, 'pages', assertId('page', pageId)),
     experience: (pageId) => join(r, 'experiences', bookId, assertId('page', pageId)),

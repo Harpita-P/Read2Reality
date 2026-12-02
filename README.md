@@ -41,7 +41,7 @@ The plan supports four activities, run in this order:
 
 See & Speak is retired for new outputs; the compiler still accepts legacy plans that contain it and the runtime skips it.
 
-Activities are chosen across the whole page, only when the content fits: for example one spatial comprehension question (such as "Where do the hens sleep?"), one hear-and-find sound, up to three spellings and one colour question. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
+Activities are chosen across the whole page, only when the content fits: for example one spatial comprehension question (such as "Where do the hens sleep?"), one hear-and-find sound, up to three spellings (prompt: "Can you spell this word?", the target word is never revealed) and one colour question. Entities can have several identical instances that share one asset. A placement activity is rejected if its goal is already met at the start.
 
 The representative fixtures in `packages/generation-engine/test/fixtures/scene-interaction-planner/` (`storyFixture.ts`, kitten story; `farmFixture.ts`, hens, roosters and bats page) exercise the planner.
 
@@ -210,7 +210,7 @@ Press the mic button and read the sentence aloud. Each spoken word is checked ag
 - **Word matching:** exact after normalization (lowercase, punctuation stripped, apostrophes removed). Only the stable part of a partial transcript is judged (all but the last word); a commit judges everything. A wrong word turns red and can still be corrected by a later correct word.
 - **Progression:** when the last word is read, the next sentence opens after 1.2 s and the mic stays on. On the last sentence a completion message is shown. An epoch counter, bumped on every sentence change, drops late transcripts from the previous sentence. Transcripts during or just after a Listen sound are ignored.
 - **`SpeechRecognizer`:** provider-agnostic interface in `apps/xr-runtime/src/speech/SpeechRecognizer.ts` (`start`, `stop`, `state`, and `partial`, `committed`, `error`, `state` events). It is kept for later speech activities.
-- **Mic button:** beside the navigation row. "Read aloud" (blue) is off; "Listening…" with an amber dot is connecting and with a red dot is streaming.
+- **Mic button:** beside the navigation row. "Your turn" (blue) is off; "Listening…" with an amber dot is connecting and with a red dot is streaming.
 - **Colours:** violet = current word, green = read correctly, red = needs another try, yellow = a touched or grabbed model.
 - **Debug hook:** `window.__wonderpages.speech.start()`, `.stop()` and `.state`.
 
@@ -259,6 +259,43 @@ Known limitations:
 
 Live validation results: `docs/hackathon/spec7-live-validation.md`.
 
+## Word Discovery and Read Aloud (Spec 7B)
+### Word Discovery
+Grabbing or poking an entity that has a discovery shows a word label with an **Explore** pill. The pill is pokeable only after the object is released. Pressing it opens the Discovery view: the reference model stands stationary at the centre, three pastel fact cards (each with its own 3D visual) are curved at the back, and one fact object is in the foreground. Swipe with a hand or use the arrow controls to move between facts. **Back to Story** (at the side) closes the view and restores the reading stage, controls and mic state. There is no scoring, timer or wrong answer.
+- **Events:** `DiscoveryEvent` (`opened`, `interacted` with a fact or object target, `exited`) is stored in `localStorage` under `wonderpages.discovery.<book>.<page>`.
+- **Hook:** `window.__wonderpages.discovery` has `events()`, `open(slug)`, `close()` and `state`.
+- **Compatibility:** packages without discoveries behave as before. A missing visual shows the card without its model.
+### Agent workflow
+- **Analyst and architect:** `storybook-analyst` has a discovery mode (three short, distinct facts per entity, at most 3 discoveries per page, each with a visual concept). `scene-architect` has a discovery mode that receives the compiled plan and returns discovery visuals only. Deterministic validators check form and phrasing; the compiler keeps **discovery-only entities** (`d-` ids) out of scene configurations, relevance, `toSceneGraph` and activities, so story output is unchanged.
+- **`plan-discoveries`:**
+  ```bash
+  npm run generation -- plan-discoveries --book <id> --page <id>
+  ```
+  It runs both agents in discovery mode, merges, recompiles, checks the story output is byte-identical and prints a cost report (new, reused and procedural visuals, 30 Meshy credits per generated asset, sound count). It makes no paid call. It uses Kiro inference, whose credits the runner does not report.
+- **Generation:** discovery and narration requirements use the existing keys, cache, dedup, budget and approvals. In Crew mode the conductor reads them from `requirement_queue` through the `wonderpages-generation` MCP server. The `asset-generator` worker runs `generate_asset` for discovery visuals and the `sound-designer` worker runs `generate_sound` and `generate_narration`. Meshy is reached through its MCP server, as an MCP client from the TypeScript steps.
+### Read Aloud
+- **Plan:** `npm run generation -- plan-narration --book <id> --page <id> [--voice <id>] [--model <id>] [--speed 0.7-1.2]` adds one `narration` requirement per sentence and prints a free character-cost report.
+- **Voice:** `NARRATION_DEFAULTS` in `packages/shared/src/generation.ts`: Jessica (`cgSgspJ2msm6clMCkdW9`), `eleven_multilingual_v2`, `mp3_44100_128`, `voice_settings.speed` 0.75 (range 0.7 to 1.2). Runtime playback stays at 1.0. Override per book in `run.json` (`narration`).
+- **Approval and budget:** narration has its own flag and a cumulative character budget (1 credit per character on multilingual_v2):
+  ```bash
+  npm run generation -- budget --book <id> --narration-characters 276
+  npm run generation -- approve --book <id> --narration
+  ```
+- **Runtime:** a Read Aloud button plays the current sentence. Words highlight lavender progressively from the with-timestamps alignment. Playback suspends the mic and restores it afterwards, and it stops with Listen sounds (and the reverse). The mic button reads **"Your turn"**.
+- **Hook:** `window.__wonderpages.narration` has `play()`, `stop()` and `state`.
+### Performance notes
+Grab handles ignore touch pointers on poke+grab objects; Discovery writes each transform once; the SentencePanel draws highlight quads instead of redrawing the canvas; BVH building is skipped for high-poly models; follow bounds are cached. Add `?perf=1` to the URL for a once-per-second console line (fps, frame times, draw stats, interactable counts), readable through `chrome://inspect`. It costs nothing when absent.
+### Facts disclaimer for parents
+Discovery facts are generated by an AI model and screened only by automatic checks on length, wording and hedging. They are **not verified against any source**. Please read them before your child does and treat them as conversation starters.
+### Known limitations
+- Crew-mode generation of discovery assets and narration is implemented and unit-tested but only Direct mode was live-tested.
+- Discovery content varies between runs, and the dry run's output is not reused.
+- Illustration colour grounding is not supported.
+- If a sentence was already complete on entering Discovery, auto-advance is not restored.
+- The Meshy models list cannot be fetched (the key lacks `models_read`).
+- Budgets are cumulative per book, so size approvals to total spend.
+- Large discovery GLBs (8 to 36 MB) add load time and memory. Frame rate and load times were not recorded.
+Live validation results: `docs/hackathon/spec7b-live-validation.md`.
 ## Known limitations
 
 - Press feedback is implemented and passes the automated checks, but has not been validated on the headset.

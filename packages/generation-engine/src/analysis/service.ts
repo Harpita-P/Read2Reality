@@ -22,6 +22,11 @@ export interface AnalyzeOptions extends InvokerOptions {
   runner?: ProcessRunner;
   /** Per-line byte limit for the stream parser. Defaults to `maxStdoutBytes`. */
   maxLineBytes?: number;
+  /**
+   * Default false. When true the prompt carries the discovery config and the agent may also return
+   * optional `discoveries` (validated deterministically). Use `analyzeDiscoveries` to enrich a stored analysis.
+   */
+  includeDiscoveries?: boolean;
 }
 
 export type AnalyzeResult =
@@ -81,7 +86,7 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
     return { ok: true, analysis: emptyAnalysis(), metrics: { ...base, durationMs: duration() } };
   }
   const known = { sentenceCount: sentences.length };
-  const prompt = buildPrompt(sentences);
+  const prompt = buildPrompt(sentences, { discoveries: options.includeDiscoveries === true });
 
   const inner = options.runner ?? new NodeProcessRunner();
   let attempts = 0;
@@ -93,7 +98,7 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
   };
   const maxStdout = options.maxStdoutBytes ?? INVOKER_DEFAULTS.maxStdoutBytes;
   const maxLineBytes = options.maxLineBytes ?? maxStdout;
-  const { retryOnTimeout: _r, runner: _n, maxLineBytes: _m, ...invokerOptions } = options;
+  const { retryOnTimeout: _r, runner: _n, maxLineBytes: _m, includeDiscoveries: _d, ...invokerOptions } = options;
 
   let stream: RunFinishedInfo | undefined;
   let streamMetrics: Partial<AnalysisMetrics> = {};

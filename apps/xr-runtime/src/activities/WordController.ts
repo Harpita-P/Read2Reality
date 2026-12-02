@@ -17,6 +17,7 @@
 // belongs in the first incorrect slot. Layout numbers come from the stage config; the word, letters
 // and model come from the compiled activity. Nothing here knows a book.
 import { DEFAULT_STAGE_CONFIG } from '@wonderpages/generation-engine/browser';
+import { WORD_BUILDING_PROMPT } from '@wonderpages/shared';
 import {
   emptySlots,
   hintSlot,
@@ -164,7 +165,7 @@ export function createWordController(): ActivityController {
       reference.object.position.set(referenceX - refOffset, SURFACE_Y, referenceZ);
       const slotX = (i: number): number => rowCenter - ((n - 1) * pitch) / 2 + i * pitch;
 
-      ctx.panel.setPrompt(a.prompt, 'Build the word for this picture!');
+      ctx.panel.setPrompt(WORD_BUILDING_PROMPT, 'Build the word for this picture!'); // never the compiled prompt: it must not name the word
 
       // --- Slot pads --------------------------------------------------------------------------------
       const padTextures: Record<SlotStatus, CanvasTexture | undefined> = {

@@ -7,12 +7,14 @@ import {
   type ExperiencePackage,
   type GeneratedAssetManifest,
   type RequirementReport,
+  type NarrationManifest,
   type RunReport,
   type SoundManifest,
 } from '@wonderpages/shared';
 import type { Ledger } from './ledger';
 import type { Paths } from './paths';
 import { readPlan } from './page';
+import { pageNarration } from './narration';
 import { requirementsFromPlan } from './requirements';
 import { cachedFileOk } from './steps';
 
@@ -77,6 +79,49 @@ export function buildPackage(
     }
     requirements.push({ key, kind: 'sound', id: s.soundId, status: e?.status ?? 'pending', reused: reusedFromCache(e), ...(e?.lastError ? { error: e.lastError } : {}) });
   }
+  // Word Discovery visuals: kept in separate manifests. A missing or incomplete one is a warning that
+  // does not contain "is missing", so it never makes the package incomplete (the runtime degrades).
+  const discAssets: GeneratedAssetManifest = {};
+  const discSounds: SoundManifest = {};
+  for (const d of plan.discoveryEntities ?? []) {
+    if (d.source.kind === 'procedural') {
+      discAssets[d.assetId] = { url: `procedural:${d.source.shape}?color=${encodeURIComponent(d.source.color)}`, sha256: '', bytes: 0, providerTaskIds: [] };
+      requirements.push({ key: '', kind: 'asset', id: d.assetId, status: 'procedural', reused: false, role: 'discovery' });
+      continue;
+    }
+    const key = reqs.keyById[d.assetId]!;
+    const e = l.entries[key];
+    if (e?.status === 'succeeded' && cachedFileOk(e)) {
+      const name = `${d.assetId}.glb`;
+      copyFileSync(e.file!.path, join(dir, 'assets', name));
+      discAssets[d.assetId] = { url: `assets/${name}`, sha256: e.file!.sha256, bytes: e.file!.bytes, providerTaskIds: Object.values(e.providerTaskIds).filter((x): x is string => !!x) };
+    } else {
+      warnings.push(`Discovery asset ${d.assetId} is unavailable (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}); its fact is shown without a model.`);
+    }
+    requirements.push({ key, kind: 'asset', id: d.assetId, status: e?.status ?? 'pending', reused: reusedFromCache(e), role: 'discovery', ...(e?.lastError ? { error: e.lastError } : {}) });
+  }
+  // Read Aloud narration (opt-in per page): one file and word timings per sentence. A missing one is a
+  // warning that does not contain "is missing", so the package stays complete and the runtime hides the button.
+  const narration: NarrationManifest = {};
+  let narrationCharacters = 0;
+  const narrationPlan = pageNarration(paths, ledger.bookId, pageId, plan);
+  if (narrationPlan) {
+    mkdirSync(join(dir, 'narration'), { recursive: true });
+    for (const s of plan.sentences) {
+      const key = narrationPlan.keyBySentence[s.sentenceId]!;
+      const e = l.entries[key];
+      if (e?.status === 'succeeded' && cachedFileOk(e) && e.narration) {
+        const name = `${s.sentenceId}${extname(e.file!.path)}`;
+        copyFileSync(e.file!.path, join(dir, 'narration', name));
+        narration[s.sentenceId] = { url: `narration/${name}`, durationSeconds: e.narration.durationSeconds, words: e.narration.words };
+      } else {
+        warnings.push(`Narration for ${s.sentenceId} is unavailable (${e?.status ?? 'unregistered'}${e?.lastError ? `: ${e.lastError.code}` : ''}).`);
+      }
+      requirements.push({ key, kind: 'narration', id: s.sentenceId, status: e?.status ?? 'pending', reused: reusedFromCache(e), ...(e?.lastError ? { error: e.lastError } : {}) });
+    }
+    for (const r of narrationPlan.generated) narrationCharacters += l.entries[r.key]?.cost.narrationCharacters ?? 0;
+  }
+  const hasDiscoveries = (plan.discoveries?.length ?? 0) > 0;
   for (const r of reqs.generated) {
     const e = l.entries[r.key];
     meshyCredits += e?.cost.meshyCredits ?? 0;
@@ -96,11 +141,12 @@ export function buildPackage(
     ...(run.kiroCredits !== undefined ? { kiroCredits: run.kiroCredits } : {}),
     meshyCredits,
     sounds: soundCount,
+    ...(narrationPlan ? { narrationCharacters } : {}),
     requirements,
     warnings,
     ...(run.crew ? { crew: run.crew } : {}),
   };
-  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, plan, assets, sounds, report };
+  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}) };
   writeFileSync(join(dir, 'scene-plan.json'), JSON.stringify(plan, null, 2) + '\n');
   writeFileSync(join(dir, 'asset-manifest.json'), JSON.stringify(assets, null, 2) + '\n');
   writeFileSync(join(dir, 'sound-manifest.json'), JSON.stringify(sounds, null, 2) + '\n');

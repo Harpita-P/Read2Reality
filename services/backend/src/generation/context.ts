@@ -1,5 +1,5 @@
 import type { MeshyProvider } from './providers';
-import { elevenLabsProvider } from './elevenLabs';
+import { elevenLabsNarrationProvider, elevenLabsProvider } from './elevenLabs';
 import { Ledger } from './ledger';
 import { connectMeshy } from './meshyMcp';
 import { bookPaths } from './paths';
@@ -16,6 +16,7 @@ export function createContext(root: string, bookId: string): StepContext & { clo
     config: readRunConfig(paths, bookId),
     meshy: () => (meshy ??= connectMeshy(paths.root)),
     sound: () => elevenLabsProvider(paths.root),
+    narration: () => elevenLabsNarrationProvider(paths.root),
     async close() {
       if (meshy) await (await meshy).close().catch(() => undefined);
     },

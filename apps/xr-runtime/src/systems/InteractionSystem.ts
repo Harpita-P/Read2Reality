@@ -24,6 +24,7 @@
 //  - Entity ID: `entity.getValue(EntityIdTag, 'value')` (elics/lib/entity.d.ts);
 //    there is no `getComponent` in this version.
 import {
+  ComponentRegistry,
   createSystem,
   OneHandGrabbable,
   PokeInteractable,
@@ -33,6 +34,7 @@ import {
   Transform,
 } from '@iwsdk/core';
 import { EntityIdTag } from '../components/EntityIdTag';
+import { perfCounters } from '../perf/perfStats';
 
 // ---------------------------------------------------------------------------
 // Public event types + emitter
@@ -259,12 +261,44 @@ export function isGrabOrphaned(s: HolderInputState): boolean {
  * auto-presses any PokeInteractable within 2 cm of the fingertip, which is exactly where a
  * pinch happens. The handle then follows the finger, the touch pointer never leaves the
  * surface, and the pinch release goes to the grab pointer, which holds nothing.
+ *
+ * Fix: a grab handle never accepts a touch pointer at all (`HandleOptions.filter`, patched in once
+ * per handle by `ignoreTouchOnHandle`). The touch pointer still presses the entity for the poke
+ * (`Pressed`, highlights), but it can no longer take, hold or drop the grab. The fallback guard
+ * below only runs when a handle cannot be patched.
  */
 type PointerDownListener = (event: { pointerType?: string }) => void;
 type PointerTarget = {
   addEventListener(type: 'pointerdown', l: PointerDownListener): void;
   removeEventListener(type: 'pointerdown', l: PointerDownListener): void;
 };
+
+interface PatchableHandle {
+  getOptions: () => Record<string, unknown>;
+}
+
+const isNotTouch = (event: { pointerType?: string }): boolean => event.pointerType !== 'touch';
+
+/**
+ * Makes `handle` (a @pmndrs/handle HandleStore) ignore pointerdown events from touch pointers.
+ * Returns false when the handle does not have the expected shape.
+ */
+export function ignoreTouchOnHandle(handle: unknown): boolean {
+  const h = handle as Partial<PatchableHandle> | null | undefined;
+  const original = h?.getOptions;
+  if (!h || typeof original !== 'function') return false;
+  h.getOptions = () => {
+    const options = original.call(h);
+    options.filter = isNotTouch;
+    return options;
+  };
+  return true;
+}
+
+/** The elics component IWSDK's GrabSystem stores its HandleStore in (not exported by the SDK). */
+function handleComponent(): { data: { instance: unknown[] } } | undefined {
+  return ComponentRegistry.getById('Handle') as unknown as { data: { instance: unknown[] } } | undefined;
+}
 
 export class InteractionSystem extends createSystem({
   poked: { required: [Transform, PokeInteractable, Pressed] },
@@ -277,6 +311,8 @@ export class InteractionSystem extends createSystem({
   private teardown: Array<() => void> = [];
   private featureChecked = false;
   private touchGuards = new Map<object, () => void>();
+  /** Grab handles whose `getOptions` already filters out touch pointers. */
+  private patchedHandles = new WeakSet<object>();
   /** Seconds each grabbed entity has been without a supporting pinch. */
   private orphanedFor = new Map<string, number>();
 
@@ -293,12 +329,14 @@ export class InteractionSystem extends createSystem({
     const tracker = this.tracker;
     this.teardown.push(
       this.queries.poked.subscribe('qualify', (e) => {
+        perfCounters.pokeStarts++;
         tracker.onPokeQualify(resolveId(e as EntityLike), keyOf(e as EntityLike));
       }),
       this.queries.poked.subscribe('disqualify', (e) => {
         tracker.onPokeEnd(resolveId(e as EntityLike));
       }),
       this.queries.grabbed.subscribe('qualify', (e) => {
+        perfCounters.grabStarts++;
         tracker.onGrabBegin(resolveId(e as EntityLike), keyOf(e as EntityLike));
       }),
       this.queries.grabbed.subscribe('disqualify', (e) => {
@@ -322,16 +360,22 @@ export class InteractionSystem extends createSystem({
   }
 
   /**
-   * A grabbable that is also pokeable must never be held by the touch pointer. When a touch
-   * pointer presses it, cancel the handle's capture through the public GrabSystem API so the
-   * pinch (grab pointer) can take the grab. The poke itself (Pressed, highlight) is unaffected.
+   * Fallback for a handle that cannot be patched: a touch pointer pressing a pokeable grabbable
+   * cancels the handle's capture so the pinch (grab pointer) can take the grab. It never cancels a
+   * grab a hand already holds.
    */
   private guardTouchCapture(entity: unknown): void {
     const e = entity as { object3D?: unknown };
     const obj = e.object3D as PointerTarget | undefined;
     if (!obj || this.touchGuards.has(entity as object)) return;
+    const existing = handleComponent()?.data.instance[(entity as EntityLike).index];
+    if (existing && this.patchedHandles.has(existing as object)) return; // already immune to touch
     const listener: PointerDownListener = (event) => {
-      if (event.pointerType === 'touch') this.world.getSystem(GrabSystem)?.forceRelease(entity as never);
+      if (event.pointerType !== 'touch') return;
+      const grab = this.world.getSystem(GrabSystem);
+      if (!grab || grab.getHolderHand(entity as never)) return; // a hand holds it: leave the grab alone
+      perfCounters.guardReleases++;
+      grab.forceRelease(entity as never);
     };
     obj.addEventListener('pointerdown', listener);
     this.touchGuards.set(entity as object, () => {
@@ -340,10 +384,26 @@ export class InteractionSystem extends createSystem({
     });
   }
 
+  /** Patches the grab handle of every pokeable grabbable once the SDK has created it. */
+  private patchHandles(): void {
+    const handle = handleComponent();
+    if (!handle) return;
+    for (const entity of this.queries.pokeAndGrab.entities) {
+      const instance = handle.data.instance[(entity as EntityLike).index];
+      if (!instance || this.patchedHandles.has(instance as object)) continue;
+      this.patchedHandles.add(instance as object);
+      if (ignoreTouchOnHandle(instance)) {
+        perfCounters.handlesPatched++;
+        this.touchGuards.get(entity)?.(); // the guard is not needed any more
+      }
+    }
+  }
+
   update(delta: number): void {
     if (!this.handTrackingEnabled) return;
     const grab = this.world.getSystem(GrabSystem);
     if (!grab) return;
+    this.patchHandles();
     const xr = this.input.xr;
     const seen = new Set<string>();
     for (const entity of this.queries.grabbed.entities) {
@@ -352,6 +412,7 @@ export class InteractionSystem extends createSystem({
       const hand = grab.getHolderHand(entity);
       if (!hand) {
         // Held by something other than a hand grab pointer (the touch pointer): release.
+        perfCounters.safetyReleases++;
         grab.forceRelease(entity);
         continue;
       }
@@ -362,6 +423,7 @@ export class InteractionSystem extends createSystem({
       });
       const t = orphaned ? (this.orphanedFor.get(key) ?? 0) + delta : 0;
       if (t > GRAB_RELEASE_GRACE_S) {
+        perfCounters.safetyReleases++;
         grab.forceRelease(entity);
         this.orphanedFor.delete(key);
       } else {

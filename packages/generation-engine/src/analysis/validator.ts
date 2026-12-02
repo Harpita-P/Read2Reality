@@ -6,6 +6,7 @@ import {
   type ValidationIssue,
   type ValidationIssueCode,
 } from '@wonderpages/shared';
+import { validateDiscoveries } from './discoveryValidator';
 
 type Obj = Record<string, unknown>;
 
@@ -13,6 +14,8 @@ const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const LETTER_OR_DIGIT = /[\p{L}\p{N}]/u;
 
 const TOP_KEYS = ['schemaVersion', 'sentences', 'entities', 'vocabulary', 'warnings'] as const;
+/** Optional Word Discovery enrichment; absent in old outputs. */
+const TOP_OPTIONAL_KEYS = ['discoveries'] as const;
 const SENTENCE_KEYS = ['id', 'index', 'entitySlugs', 'actions'] as const;
 const ACTION_KEYS = ['id', 'verb', 'actorSlug', 'targetSlug', 'description'] as const;
 const ENTITY_KEYS = [
@@ -61,12 +64,18 @@ class Issues {
 }
 
 /** Checks the exact key set of an object. */
-function checkKeys(out: Issues, path: string, obj: Obj, keys: readonly string[]): void {
+function checkKeys(
+  out: Issues,
+  path: string,
+  obj: Obj,
+  keys: readonly string[],
+  optional: readonly string[] = [],
+): void {
   for (const k of keys) {
     if (!(k in obj)) out.add(`${path}.${k}`, 'MISSING_FIELD', `Missing required field "${k}".`);
   }
   for (const k of Object.keys(obj)) {
-    if (!keys.includes(k)) {
+    if (!keys.includes(k) && !optional.includes(k)) {
       out.add(`${path}.${show(k)}`, 'UNKNOWN_FIELD', `Unknown field "${show(k)}".`);
     }
   }
@@ -116,7 +125,7 @@ export function validateAgentOutput(
     return { ok: false, issues: out.list };
   }
 
-  checkKeys(out, '$', raw, TOP_KEYS);
+  checkKeys(out, '$', raw, TOP_KEYS, TOP_OPTIONAL_KEYS);
   if ('schemaVersion' in raw && raw.schemaVersion !== AGENT_OUTPUT_SCHEMA_VERSION) {
     out.add(
       'schemaVersion',
@@ -360,6 +369,23 @@ export function validateAgentOutput(
     raw.warnings.forEach((w, i) => {
       if (expectString(out, `warnings[${i}]`, w)) checkMaxChars(out, `warnings[${i}]`, w, L.maxWarningChars);
     });
+  }
+
+  // ---- Discoveries (optional) ----
+  if ('discoveries' in raw) {
+    validateDiscoveries(
+      raw.discoveries,
+      'discoveries',
+      {
+        entities: entityList.map(({ slug, obj }) => ({
+          slug,
+          label: typeof obj.label === 'string' ? obj.label : '',
+          kind: typeof obj.kind === 'string' ? obj.kind : '',
+        })),
+        sentences: sentences.map((s) => ({ id: s.id, text: s.text })),
+      },
+      out.list,
+    );
   }
 
   if (out.list.length > 0) return { ok: false, issues: out.list };

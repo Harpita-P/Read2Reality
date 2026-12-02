@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import type { GenerationRunConfig, LedgerEntry, RequirementInputs } from '@wonderpages/shared';
 import { decide, type Ledger, totals } from './ledger';
 import { GenerationError, type Paths } from './paths';
-import { type MeshyProvider, ProviderError, type SoundProvider } from './providers';
+import { narrationDuration, narrationWords } from './narration';
+import { type MeshyProvider, type NarrationProvider, ProviderError, type SoundProvider } from './providers';
 import { validateAudio, validateGlb } from './validateArtifact';
 
 export const SUBMIT_STALE_MS = 10 * 60_000;
@@ -19,6 +20,7 @@ export interface StepContext {
   config: GenerationRunConfig;
   meshy?: () => Promise<MeshyProvider>;
   sound?: () => SoundProvider;
+  narration?: () => NarrationProvider;
   now?: () => number;
 }
 
@@ -26,7 +28,7 @@ export type StepStatus = 'succeeded' | 'in_progress' | 'busy' | 'failed' | 'ambi
 
 export interface StepResult {
   key: string;
-  kind: 'asset' | 'sound';
+  kind: 'asset' | 'sound' | 'narration';
   id: string;
   status: StepStatus;
   /** True when nothing more will happen without a person (or a new budget/approval). */
@@ -52,7 +54,7 @@ export function resultPathFor(paths: Paths, key: string): string {
 }
 
 function idOf(inputs: RequirementInputs): string {
-  return inputs.kind === 'asset' ? inputs.assetId : inputs.soundId;
+  return inputs.kind === 'asset' ? inputs.assetId : inputs.kind === 'sound' ? inputs.soundId : inputs.sentenceId;
 }
 
 /** Writes the worker artifact (a result file) and returns the step result. */
@@ -321,6 +323,66 @@ export async function runSoundStep(ctx: StepContext, key: string): Promise<StepR
   return finish(ctx, e, 'succeeded', true, false, `Generated and validated (${out.audio.length} bytes).`);
 }
 
+// -------------------------------------------------------------------------------------- narration
+/** Read Aloud: one sentence of text to speech, budgeted by characters. Idempotent like the other steps. */
+export async function runNarrationStep(ctx: StepContext, key: string): Promise<StepResult> {
+  const cfg = ctx.config;
+  const { claim, entry } = firstClaim(ctx, key, (e, l) => {
+    if (e.kind !== 'narration') return { code: 'WRONG_KIND', message: 'Not a narration requirement.' };
+    if (!cfg.approvals.narration) return { code: 'APPROVAL_REQUIRED', message: 'Paid narration (text to speech) is not approved in run.json.' };
+    const chars = (e.inputs as Extract<RequirementInputs, { kind: 'narration' }>).text.length;
+    const max = cfg.budget.maxNarrationCharacters ?? 0;
+    const t = totals(l);
+    if (t.narrationSpent + t.narrationReserved + chars > max) {
+      return { code: 'BUDGET_EXCEEDED', message: `Needs ${chars} narration characters; budget ${max}, spent ${t.narrationSpent}, reserved ${t.narrationReserved}.` };
+    }
+    e.reservation = { narrationCharacters: chars };
+    e.phase = 'generate';
+    return null;
+  });
+  if (claim.kind === 'reuse') return finish(ctx, entry, 'succeeded', true, true, 'Reused the cached narration; no provider call.');
+  if (claim.kind === 'busy') return finish(ctx, entry, 'busy', false, false, 'Another worker is generating this narration; call again shortly.');
+  if (claim.kind === 'blocked') return finish(ctx, entry, claim.status, true, false, claim.message, claim.code);
+  if (entry.status !== 'reserved') return finish(ctx, entry, 'busy', false, false, `Entry is ${entry.status}; call again.`);
+  if (!ctx.narration) throw new GenerationError('NO_PROVIDER', 'No narration provider configured.');
+  const inputs = entry.inputs as Extract<RequirementInputs, { kind: 'narration' }>;
+  if (!claimSubmit(ctx, key, 'reserved', 'generate', () => true, true)) return finish(ctx, entry, 'busy', false, false, 'Claimed by another worker.');
+  let out: Awaited<ReturnType<NarrationProvider['synthesize']>>;
+  try {
+    const { kind: _k, sentenceId: _s, ...req } = inputs;
+    out = await ctx.narration().synthesize(req);
+  } catch (err) {
+    const e = failFromProvider(ctx, key, err);
+    return finish(ctx, e, e.status === 'failed' ? 'failed' : 'ambiguous', true, false, e.lastError!.message, e.lastError!.code);
+  }
+  const chars = inputs.text.length;
+  const check = validateAudio(out.audio, 0);
+  if (!check.ok) {
+    const e = patch(ctx, key, (x) => {
+      x.status = 'failed';
+      delete x.reservation;
+      x.cost.narrationCharacters = chars;
+      x.cost.providerReported = out.reported;
+      x.lastError = { code: 'INVALID_AUDIO', message: check.reason };
+    });
+    return finish(ctx, e, 'failed', false, false, `Generated audio rejected: ${check.reason}`, 'INVALID_AUDIO');
+  }
+  const durationSeconds = narrationDuration(out.audio.length, inputs.outputFormat, out.alignment);
+  const { words, estimated } = narrationWords(inputs.text, out.alignment, durationSeconds);
+  mkdirSync(ctx.paths.narrationCache, { recursive: true });
+  const final = join(ctx.paths.narrationCache, `${keyHash(key)}.${out.format}`);
+  writeFileSync(`${final}.tmp`, out.audio);
+  renameSync(`${final}.tmp`, final);
+  const e = patch(ctx, key, (x) => {
+    x.status = 'succeeded';
+    delete x.reservation;
+    x.cost.narrationCharacters = chars;
+    x.cost.providerReported = out.reported;
+    x.file = { path: final, sha256: sha256(out.audio), bytes: out.audio.length };
+    x.narration = { durationSeconds, words };
+  });
+  return finish(ctx, e, 'succeeded', true, false, `Generated and validated (${out.audio.length} bytes, ${chars} characters${estimated ? ', estimated word timings' : ''}).`);
+}
 // ----------------------------------------------------------------------------------- reconcile
 
 /** Explicit, person-driven resolution of an ambiguous entry. */

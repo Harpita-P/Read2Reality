@@ -5,19 +5,22 @@ import { ASSET_AGENT, SOUND_AGENT } from './crew';
 import type { Ledger } from './ledger';
 import { readPlan } from './page';
 import { GenerationError, type Paths } from './paths';
-import { requirementsFromPlan } from './requirements';
+import { pageRequirements } from './narration';
+import { requirementId } from './requirements';
 import { resultPathFor } from './steps';
 
 export type QueueOutcome = 'pending' | 'in_progress' | 'busy' | 'succeeded' | 'reused' | 'skipped' | 'failed' | 'ambiguous';
 
 export interface QueueItem {
   key: string;
-  kind: 'asset' | 'sound';
+  kind: 'asset' | 'sound' | 'narration';
   id: string;
   agent: string;
   /** Title for the work item, e.g. "asset hen". */
   title: string;
   resultPath: string;
+  /** `discovery` for Word Discovery requirements; absent for story requirements. */
+  role?: 'discovery';
   outcome: QueueOutcome;
   /** A step result written during this run says the work is finished (success, reuse, or a skip with its reason). */
   terminal: boolean;
@@ -31,15 +34,16 @@ export interface Queue {
   complete: boolean;
 }
 
-export const agentForKind = (kind: 'asset' | 'sound'): string => (kind === 'asset' ? ASSET_AGENT : SOUND_AGENT);
+/** Narration reuses the sound-designer worker (it has both guarded tools); no new agent. */
+export const agentForKind = (kind: 'asset' | 'sound' | 'narration'): string => (kind === 'asset' ? ASSET_AGENT : SOUND_AGENT);
 const TERMINAL = new Set(['succeeded', 'skipped', 'failed', 'ambiguous']);
 
 /** `sinceMs` is the start of the run: older step results do not count. */
 export function requirementQueue(paths: Paths, pageId: string, ledger: Ledger, sinceMs: number): Queue {
-  const items: QueueItem[] = requirementsFromPlan(ledger.bookId, readPlan(paths, pageId)).generated.map((r) => {
-    const id = r.inputs.kind === 'asset' ? r.inputs.assetId : r.inputs.soundId;
+  const items: QueueItem[] = pageRequirements(paths, ledger.bookId, pageId, readPlan(paths, pageId)).map((r) => {
+    const id = requirementId(r.inputs);
     const resultPath = resultPathFor(paths, r.key);
-    const base = { key: r.key, kind: r.inputs.kind, id, agent: agentForKind(r.inputs.kind), title: `${r.inputs.kind} ${id}`, resultPath };
+    const base = { key: r.key, kind: r.inputs.kind, id, agent: agentForKind(r.inputs.kind), title: `${r.inputs.kind} ${id}`, resultPath, ...(r.role ? { role: r.role } : {}) };
     let res: { key?: string; status?: string; reused?: boolean; code?: string; message?: string; updatedAt?: string } | undefined;
     try {
       if (existsSync(resultPath)) res = JSON.parse(readFileSync(resultPath, 'utf8'));

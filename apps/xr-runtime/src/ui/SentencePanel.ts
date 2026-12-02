@@ -1,7 +1,14 @@
 // SentencePanel: the current sentence in large text on a floating, rounded panel, with a progress
-// indicator and word highlights. Rendered into one CanvasTexture (the same technology as the status
-// panel and the kitten challenge label); the canvas is redrawn only when the sentence changes or a
-// highlight is fading, at most 30 times a second.
+// indicator and word highlights.
+//
+// Three layers, back to front, all coplanar children of the plate:
+//   1. the plate canvas (rounded plate, reading-aloud marks, progress dots, status line),
+//   2. word highlights: small tinted quads whose opacity is the fade (no canvas work at all),
+//   3. the text canvas (the sentence on a transparent background, so highlights sit UNDER the words).
+// The two canvases (1792x544, ~4 MB each to upload) are redrawn only when the sentence, the reading
+// marks or the status line change, at most 30 times a second. A grab or poke highlight used to redraw
+// and re-upload the whole plate about twenty times per grab (fade in, fade out); now it costs a few
+// opacity writes, so grabbing a model never hitches the render thread.
 //
 // Placement is derived from the comfort zone and stage pose, not from any page: the panel sits on
 // the far edge of the zone (`zone.minZ`), its navigation row just below the zone's ceiling and the
@@ -28,6 +35,8 @@ const CANVAS_H = 544;
 export const PLATE_HEIGHT = (PLATE_WIDTH * CANVAS_H) / CANVAS_W;
 /** Space between the navigation row and the plate. */
 const PLATE_GAP = 0.03;
+/** Plate centre above the group origin (the navigation row's centre). */
+export const PLATE_CENTER_Y = NAV_BUTTON_HEIGHT / 2 + PLATE_GAP + PLATE_HEIGHT / 2;
 const REDRAW_INTERVAL = 1 / 30;
 const MAX_DOTS = 12;
 
@@ -36,6 +45,15 @@ const PAD_X = 100;
 const PAD_TOP = 64;
 const PROGRESS_BAND = 104;
 const FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+/** Metres per canvas pixel on the plate. */
+const M_PER_PX = PLATE_WIDTH / CANVAS_W;
+const HIGHLIGHT_TEX_W = 256;
+const HIGHLIGHT_TEX_H = 64;
+/** Quads sit a hair in front of the plate, text a hair in front of the quads. */
+const HIGHLIGHT_Z = 0.0004;
+const TEXT_Z = 0.0008;
+/** Narration (Read Aloud) quads sit just under the yellow interaction quads. */
+const NARRATION_Z = 0.0003;
 
 const COLORS = {
   plate: 'rgba(255, 251, 243, 0.97)',
@@ -48,6 +66,9 @@ const COLORS = {
   correct: [150, 214, 160] as const,
   incorrect: [244, 160, 160] as const,
   current: [228, 217, 250] as const, // #E4D9FA
+  // Read Aloud word: a more saturated lavender than the reading violet, with an outline.
+  narration: [208, 187, 246] as const, // #D0BBF6
+  narrationOutline: 'rgba(138, 99, 214, 0.95)',
   status: '#5d6a88',
 };
 
@@ -94,6 +115,16 @@ export interface SentencePanel {
    * the yellow interaction highlights, which draw on top, translucent with an outline.
    */
   setReadingMarks(marks: readonly ReadingMark[]): void;
+  /**
+   * Read Aloud layer: lavender quad under the word being narrated (a span over the sentence text), or
+   * none. Quads only: no canvas redraw, so it is safe to call whenever the spoken word changes.
+   */
+  setNarrationWord(span: TextSpan | undefined): void;
+  /**
+   * While true the reading-aloud marks (green/red/violet) are left off the plate so the narration
+   * highlight reads cleanly; false restores them exactly. Redraws the plate once per change.
+   */
+  setNarrationActive(active: boolean): void;
   /** A small neutral status line at the bottom-left of the plate; undefined clears it. */
   setStatus(text?: string): void;
   update(deltaSeconds: number): void;
@@ -114,7 +145,11 @@ interface Layout {
 
 export function createSentencePanel(options: SentencePanelOptions): SentencePanel {
   const { zone } = options;
-  const label = createCanvasLabel(CANVAS_W, CANVAS_H, options.createCanvas ?? defaultCanvasFactory);
+  const makeCanvas = options.createCanvas ?? defaultCanvasFactory;
+  const label = createCanvasLabel(CANVAS_W, CANVAS_H, makeCanvas);
+  const textLabel = createCanvasLabel(CANVAS_W, CANVAS_H, makeCanvas);
+  /** Measures substrings for the highlight quads; null without a DOM (tests). */
+  const measureCtx = makeCanvas(1, 1)?.getContext('2d') ?? null;
   const highlights = createHighlightModel({
     reducedMotion: options.reducedMotion,
     releaseDelaySeconds: { interaction: 0.6, speech: 0 },
@@ -131,8 +166,97 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
   plate.name = 'wonderpages-sentence-plate';
   plate.visible = false;
 
+  plate.renderOrder = 0;
+
+  // Layer 3: the sentence text, transparent background.
+  const textMaterial = new MeshBasicMaterial({
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    map: textLabel.texture,
+  });
+  const textPlane = new Mesh(geometry, textMaterial);
+  textPlane.name = 'wonderpages-sentence-text';
+  textPlane.position.z = TEXT_Z;
+  textPlane.renderOrder = 2;
+  textPlane.raycast = () => {}; // decoration: the plate stays the only target
+  plate.add(textPlane);
+  textPlane.visible = textLabel.texture !== null;
+
+  // Layer 2: highlight quads (pooled), tinted by a shared rounded-rectangle texture.
+  const highlightLabel = createCanvasLabel(HIGHLIGHT_TEX_W, HIGHLIGHT_TEX_H, makeCanvas);
+  highlightLabel.redraw((ctx, w, h) => {
+    const [r, g, b] = COLORS.highlight;
+    const inset = 3;
+    ctx.beginPath();
+    ctx.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, h * 0.23);
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.55)`;
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(236, 178, 40, 0.95)';
+    ctx.stroke();
+  });
+  const narrationLabel = createCanvasLabel(HIGHLIGHT_TEX_W, HIGHLIGHT_TEX_H, makeCanvas);
+  narrationLabel.redraw((ctx, w, h) => {
+    const [r, g, b] = COLORS.narration;
+    const inset = 3;
+    ctx.beginPath();
+    ctx.roundRect(inset, inset, w - 2 * inset, h - 2 * inset, h * 0.23);
+    ctx.fillStyle = `rgba(${r}, ${g}, ${b}, 0.95)`;
+    ctx.fill();
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = COLORS.narrationOutline;
+    ctx.stroke();
+  });
+  const narrationQuads: Array<{ mesh: Mesh; material: MeshBasicMaterial }> = [];
+  const narrationQuad = (i: number): { mesh: Mesh; material: MeshBasicMaterial } => {
+    let q = narrationQuads[i];
+    if (!q) {
+      const material = new MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        ...(narrationLabel.texture ? { map: narrationLabel.texture } : { color: 0xd0bbf6 }),
+      });
+      const mesh = new Mesh(quadGeometry, material);
+      mesh.name = 'wonderpages-sentence-narration';
+      mesh.position.z = NARRATION_Z;
+      mesh.renderOrder = 1;
+      mesh.raycast = () => {};
+      mesh.visible = false;
+      plate.add(mesh);
+      q = { mesh, material };
+      narrationQuads[i] = q;
+    }
+    return q;
+  };
+  const quadGeometry = new PlaneGeometry(1, 1);
+  const quads: Array<{ mesh: Mesh; material: MeshBasicMaterial }> = [];
+  const quad = (i: number): { mesh: Mesh; material: MeshBasicMaterial } => {
+    let q = quads[i];
+    if (!q) {
+      const material = new MeshBasicMaterial({
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        opacity: 0,
+        ...(highlightLabel.texture ? { map: highlightLabel.texture } : { color: 0xffe070 }),
+      });
+      const mesh = new Mesh(quadGeometry, material);
+      mesh.name = 'wonderpages-sentence-highlight';
+      mesh.position.z = HIGHLIGHT_Z;
+      mesh.renderOrder = 1;
+      mesh.raycast = () => {};
+      mesh.visible = false;
+      plate.add(mesh);
+      q = { mesh, material };
+      quads[i] = q;
+    }
+    return q;
+  };
+
   // Group origin = centre of the navigation row; the plate stacks above it.
-  const plateY = NAV_BUTTON_HEIGHT / 2 + PLATE_GAP + PLATE_HEIGHT / 2;
+  const plateY = PLATE_CENTER_Y;
   plate.position.set(0, plateY, 0);
   const group = new Group();
   group.name = 'wonderpages-sentence-panel';
@@ -153,8 +277,12 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
   let marks: readonly ReadingMark[] = [];
   let marksKey = '';
   let status: string | undefined;
+  let narrationActive = false;
+  let narrationSpan: TextSpan | undefined;
   let sinceDraw = REDRAW_INTERVAL;
   let disposed = false;
+  /** Highlight rectangles (plate-local metres) per text span, valid for the current sentence. */
+  const rectCache = new Map<string, Array<{ x: number; y: number; w: number; h: number }>>();
 
   function computeLayout(ctx: CanvasRenderingContext2D, text: string): Layout {
     const maxWidth = CANVAS_W - 2 * PAD_X;
@@ -203,12 +331,13 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
 
-      // Layers under the text: reading marks (green/red), then interaction highlights (yellow,
-      // translucent with an outline so the reading colour stays visible beneath).
-      const band = (start: number, end: number, fill: string, stroke?: string): void => {
+      // Reading-aloud marks (green/red/violet) under the text and under the highlight quads.
+      for (const m of narrationActive ? [] : marks) {
+        const [mr, mg, mb] =
+          m.status === 'correct' ? COLORS.correct : m.status === 'current' ? COLORS.current : COLORS.incorrect;
         for (const line of lay.lines) {
-          const a = Math.max(start, line.start);
-          const e = Math.min(end, line.end);
+          const a = Math.max(m.start, line.start);
+          const e = Math.min(m.end, line.end);
           if (e <= a) continue;
           const xa = line.x + ctx.measureText(s.text.slice(line.start, a)).width;
           const xb = line.x + ctx.measureText(s.text.slice(line.start, e)).width;
@@ -216,32 +345,10 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
           const top = line.baseline - lay.lineHeight * 0.46;
           ctx.beginPath();
           ctx.roundRect(xa - padX, top, xb - xa + 2 * padX, lay.lineHeight * 0.92, lay.fontPx * 0.28);
-          ctx.fillStyle = fill;
+          ctx.fillStyle = `rgba(${mr}, ${mg}, ${mb}, 0.85)`;
           ctx.fill();
-          if (stroke) {
-            ctx.strokeStyle = stroke;
-            ctx.lineWidth = 6;
-            ctx.stroke();
-          }
         }
-      };
-      for (const m of marks) {
-        const [mr, mg, mb] =
-          m.status === 'correct' ? COLORS.correct : m.status === 'current' ? COLORS.current : COLORS.incorrect;
-        band(m.start, m.end, `rgba(${mr}, ${mg}, ${mb}, 0.85)`);
       }
-      const [r, g, b] = COLORS.highlight;
-      for (const hl of highlights.visible()) {
-        band(
-          hl.start,
-          hl.end,
-          `rgba(${r}, ${g}, ${b}, ${(0.55 * hl.alpha).toFixed(3)})`,
-          `rgba(236, 178, 40, ${(0.95 * hl.alpha).toFixed(3)})`,
-        );
-      }
-
-      ctx.fillStyle = COLORS.text;
-      for (const line of lay.lines) ctx.fillText(s.text.slice(line.start, line.end), line.x, line.baseline + lay.fontPx * 0.04);
 
       drawProgress(ctx, w, h, s);
       if (status) {
@@ -253,6 +360,80 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
     });
   }
 
+  /** The sentence itself on the transparent text layer. Only when the sentence changes. */
+  function drawText(): void {
+    if (!sentence) return;
+    const s = sentence;
+    textLabel.redraw((ctx) => {
+      layout ??= computeLayout(ctx, s.text);
+      const lay = layout;
+      ctx.font = lay.font;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = COLORS.text;
+      for (const line of lay.lines) ctx.fillText(s.text.slice(line.start, line.end), line.x, line.baseline + lay.fontPx * 0.04);
+    });
+  }
+
+  /** Plate-local rectangles (one per text line the span touches) for a span. Cached per sentence. */
+  function rectsFor(span: TextSpan): Array<{ x: number; y: number; w: number; h: number }> {
+    const key = `${span.start}-${span.end}`;
+    const cached = rectCache.get(key);
+    if (cached) return cached;
+    const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    if (sentence && layout && measureCtx) {
+      const lay = layout;
+      const text = sentence.text;
+      measureCtx.font = lay.font;
+      for (const line of lay.lines) {
+        const a = Math.max(span.start, line.start);
+        const e = Math.min(span.end, line.end);
+        if (e <= a) continue;
+        const xa = line.x + measureCtx.measureText(text.slice(line.start, a)).width;
+        const xb = line.x + measureCtx.measureText(text.slice(line.start, e)).width;
+        const padX = lay.fontPx * 0.12;
+        const top = line.baseline - lay.lineHeight * 0.46;
+        const wpx = xb - xa + 2 * padX;
+        const hpx = lay.lineHeight * 0.92;
+        rects.push({
+          x: (xa - padX + wpx / 2 - CANVAS_W / 2) * M_PER_PX,
+          y: (CANVAS_H / 2 - (top + hpx / 2)) * M_PER_PX,
+          w: wpx * M_PER_PX,
+          h: hpx * M_PER_PX,
+        });
+      }
+    }
+    rectCache.set(key, rects);
+    return rects;
+  }
+
+  /** Places and fades the highlight quads from the model. No canvas, no texture upload. */
+  function syncHighlights(): void {
+    let used = 0;
+    for (const hl of highlights.visible()) {
+      for (const r of rectsFor(hl)) {
+        const q = quad(used++);
+        q.mesh.position.set(r.x, r.y, HIGHLIGHT_Z);
+        q.mesh.scale.set(r.w, r.h, 1);
+        q.material.opacity = hl.alpha;
+        q.mesh.visible = true;
+      }
+    }
+    for (let i = used; i < quads.length; i++) quads[i]!.mesh.visible = false;
+  }
+
+  function syncNarration(): void {
+    let used = 0;
+    if (narrationSpan && narrationActive) {
+      for (const r of rectsFor(narrationSpan)) {
+        const q = narrationQuad(used++);
+        q.mesh.position.set(r.x, r.y, NARRATION_Z);
+        q.mesh.scale.set(r.w, r.h, 1);
+        q.mesh.visible = true;
+      }
+    }
+    for (let i = used; i < narrationQuads.length; i++) narrationQuads[i]!.mesh.visible = false;
+  }
   function drawProgress(ctx: CanvasRenderingContext2D, w: number, h: number, s: PanelSentence): void {
     const y = h - 56;
     if (s.count <= MAX_DOTS) {
@@ -285,16 +466,25 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
       marks = [];
       marksKey = '';
       status = undefined;
+      narrationSpan = undefined;
+      narrationActive = false;
       highlights.reset();
+      rectCache.clear();
       plate.visible = next !== undefined;
-      if (next) draw();
+      if (next) {
+        drawText(); // computes the layout first
+        draw();
+      }
+      syncHighlights();
+      syncNarration();
     },
     highlight(span, source, key) {
       highlights.highlight(span, source, key);
-      dirty = true;
+      syncHighlights(); // reduced motion lights it at once; otherwise update() fades it in
     },
     clearHighlight(source, key) {
       highlights.clear(source, key);
+      syncHighlights();
     },
     setReadingMarks(next) {
       const key = next.map((m) => `${m.start}-${m.end}-${m.status}`).join(',');
@@ -303,6 +493,18 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
       marks = next.map((m) => ({ start: m.start, end: m.end, status: m.status }));
       dirty = true;
     },
+    setNarrationWord(span) {
+      if (span?.start === narrationSpan?.start && span?.end === narrationSpan?.end) return;
+      narrationSpan = span ? { start: span.start, end: span.end } : undefined;
+      syncNarration();
+    },
+    setNarrationActive(active) {
+      if (active === narrationActive) return;
+      narrationActive = active;
+      if (!active) narrationSpan = undefined;
+      dirty = true; // marks leave or return on the plate: one redraw
+      syncNarration();
+    },
     setStatus(text) {
       if (text === status) return;
       status = text;
@@ -310,7 +512,7 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
     },
     update(dt) {
       if (disposed || !sentence) return;
-      if (highlights.update(Math.max(0, dt))) dirty = true;
+      if (highlights.update(Math.max(0, dt))) syncHighlights(); // opacity only: never a redraw
       sinceDraw += Math.max(0, dt);
       if (dirty && sinceDraw >= REDRAW_INTERVAL) draw();
     },
@@ -326,6 +528,13 @@ export function createSentencePanel(options: SentencePanelOptions): SentencePane
       geometry.dispose();
       material.dispose();
       label.dispose();
+      textMaterial.dispose();
+      textLabel.dispose();
+      for (const q of quads) q.material.dispose();
+      for (const q of narrationQuads) q.material.dispose();
+      narrationLabel.dispose();
+      quadGeometry.dispose();
+      highlightLabel.dispose();
     },
   };
 }

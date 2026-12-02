@@ -1,6 +1,7 @@
 // Provider interfaces used by the generation steps. Implementations: meshyMcp.ts, elevenLabs.ts;
 // tests use fakes. A ProviderError's `definite` flag says whether the provider certainly did not
 // accept the request (safe to count as a plain failure) or the outcome is unknown.
+import type { NarrationVoiceSettings } from '@wonderpages/shared';
 export class ProviderError extends Error {
   constructor(
     readonly code: string,
@@ -33,4 +34,20 @@ export interface MeshyProvider {
 export interface SoundProvider {
   /** Paid. Returns the audio bytes and any cost headers the provider reported. */
   generate(prompt: string, durationSeconds: number): Promise<{ audio: Uint8Array; format: 'mp3' | 'wav'; reported: Record<string, number> }>;
+}
+export interface CharacterAlignment {
+  characters: string[];
+  starts: number[];
+  ends: number[];
+}
+export interface NarrationRequest {
+  text: string;
+  voiceId: string;
+  modelId: string;
+  outputFormat: string;
+  settings?: NarrationVoiceSettings;
+}
+export interface NarrationProvider {
+  /** Paid. Speech for `text` plus character timings when the provider returned them. */
+  synthesize(req: NarrationRequest): Promise<{ audio: Uint8Array; format: 'mp3'; alignment?: CharacterAlignment; reported: Record<string, number> }>;
 }

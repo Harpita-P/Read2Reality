@@ -11,7 +11,7 @@ import { buildPackage } from './packaging';
 import { pageFiles, readRunStartMs, requirementSummaries } from './page';
 import { analysisDispatchSeed, planningDispatchSeed, submitAnalysis, submitPlan } from './submit';
 import { bookPaths, GenerationError } from './paths';
-import { runAssetStep, runSoundStep } from './steps';
+import { runAssetStep, runNarrationStep, runSoundStep } from './steps';
 import { existsSync } from 'node:fs';
 
 export type Role = 'conductor' | 'asset' | 'sound';
@@ -88,7 +88,7 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
     });
     server.registerTool(
       'requirement_queue',
-      { description: 'Every generation requirement of the page plan with its agent (asset-generator or sound-designer), work item title, resultPath and whether it has a terminal result from this run (succeeded, reused, skipped, failed or ambiguous). Dispatch one item for each entry with terminal false.', inputSchema: ids },
+      { description: 'Every generation requirement of the page plan with its agent (asset-generator, or sound-designer for sounds and narration), work item title, resultPath and whether it has a terminal result from this run (succeeded, reused, skipped, failed or ambiguous). Dispatch one item for each entry with terminal false.', inputSchema: ids },
       async ({ bookId, pageId }) => {
         try {
           const { paths, ledger } = ledgerFor(bookId);
@@ -139,6 +139,18 @@ export async function startMcpServer(root: string, role: Role): Promise<void> {
       const ctx = createContext(root, bookId);
       try {
         return text(await runSoundStep(ctx, key));
+      } catch (e) {
+        return fail(e);
+      } finally {
+        await ctx.close();
+      }
+    });
+  }
+  if (role === 'sound') {
+    server.registerTool('generate_narration', { description: 'Run the guarded generation of one Read Aloud narration requirement (kind narration: one sentence of text to speech). Idempotent.', inputSchema: status }, async ({ bookId, key }) => {
+      const ctx = createContext(root, bookId);
+      try {
+        return text(await runNarrationStep(ctx, key));
       } catch (e) {
         return fail(e);
       } finally {

@@ -1,5 +1,6 @@
 // Scene & Interaction Planner contracts. Types and plain constants only.
 import type { Vector3Like } from './index';
+import type { CompiledDiscovery, DiscoveryEntity, DiscoveryIntent } from './discovery';
 import type {
   AnalysisError,
   AnalysisErrorCode,
@@ -136,6 +137,8 @@ export type ColorGrounding = 'story-text' | 'illustration' | 'appearance-recall'
 /** Fixed question frames; the compiler turns them into child-facing text. */
 export type ColorQuestionTemplate = 'what-color' | 'recall-color';
 
+/** Word Building's one question. It never names the target word; the runtime shows it whatever a plan carries. */
+export const WORD_BUILDING_PROMPT = 'Can you spell this word?';
 export const COLOR_AND_PAINT_LIMITS = { distractors: { min: 2, max: 4 }, maxWordBuildingPerPage: 3 } as const;
 
 export interface ColorAndPaintActivity {
@@ -184,6 +187,8 @@ export interface ScenePlanIntent {
   sentences: SentencePlanIntent[];
   assets: AssetRequestIntent[];
   sounds: SoundRequestIntent[];
+  /** Optional Word Discovery intents (at most `DISCOVERY_CONFIG.maxPerPage`). Absent in old plans. */
+  discoveries?: DiscoveryIntent[];
 }
 
 // Outcome tracking contract (types only; recorded by the future runtime)
@@ -290,6 +295,12 @@ export interface ScenePlan {
   sentences: SceneConfiguration[];
   assetRequirements: AssetRequirement[];
   soundRequirements: SoundRequirement[];
+  /**
+   * Word Discovery data, kept apart from the story: never part of `sentences`, `assetRequirements`
+   * or `soundRequirements`, and ignored by `toSceneGraph`, relevance and activities.
+   */
+  discoveries?: CompiledDiscovery[];
+  discoveryEntities?: DiscoveryEntity[];
 }
 
 export type AssetManifest = Record<string, { url: string; forwardYawOffsetDegrees?: number }>;

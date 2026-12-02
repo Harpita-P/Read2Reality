@@ -15,6 +15,8 @@ import { World, SessionMode, ReferenceSpaceType } from '@iwsdk/core';
 import { InteractionSystem } from './systems/InteractionSystem';
 import { ChallengeSystem } from './systems/ChallengeSystem';
 import { PerformanceSystem } from './systems/PerformanceSystem';
+import { PerfLogSystem } from './perf/PerfLogSystem';
+import { perfRequested } from './perf/perfStats';
 import { applyPassthroughSettings, checkImmersiveArSupport, showError } from './xrBootstrap';
 import {
   createExperienceClient,
@@ -88,6 +90,8 @@ if (needsPicker(readSelection(window.location.search))) {
     // InteractionSystem (priority 0): poke/grab event detection via qualify subscriptions
     // ChallengeSystem   (priority 1): challenge state machine
     // PerformanceSystem (priority 2): fps monitoring, sub-36fps warning
+    // `?perf=1`: one console line per second (fps, frame times, draw calls, interactables, counters).
+    if (perfRequested()) world.registerSystem(PerfLogSystem, { priority: 5 });
     if (dynamic) {
       // Generated experience (?book=&page=): the same three systems, plus the stage motion and
       // per-frame experience hooks. The test scene is not started.

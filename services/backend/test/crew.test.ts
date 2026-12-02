@@ -9,7 +9,7 @@ import { readWorkerReply } from '../src/generation/crewSessions';
 import { recordPlan } from '../src/generation/page';
 import { Ledger } from '../src/generation/ledger';
 import { bookPaths } from '../src/generation/paths';
-import { requirementsFromPlan } from '../src/generation/requirements';
+import { requirementId, requirementsFromPlan } from '../src/generation/requirements';
 
 const repo = join(__dirname, '..', '..', '..');
 const farmPlan = JSON.parse(readFileSync(join(repo, 'packages/generation-engine/test/fixtures/live-pipeline/farm-scene-plan.json'), 'utf8')) as ScenePlan;
@@ -172,7 +172,7 @@ describe('conductorSeed', () => {
     const seed = conductorSeed(paths, 'farm-book', 'page-1');
     const reqs = requirementsFromPlan('farm-book', farmPlan).generated;
     expect(reqs.length).toBeGreaterThan(0);
-    for (const r of reqs) expect(seed).toContain(`${r.key} (${r.inputs.kind} ${r.inputs.kind === 'asset' ? r.inputs.assetId : r.inputs.soundId}) -> ${r.inputs.kind === 'asset' ? 'asset-generator' : 'sound-designer'}`);
+    for (const r of reqs) expect(seed).toContain(`${r.key} (${r.inputs.kind} ${requirementId(r.inputs)}) -> ${r.inputs.kind === 'asset' ? 'asset-generator' : 'sound-designer'}`);
     const empty = conductorSeed(bookPaths(dir, 'other-book'), 'other-book', 'page-1');
     // The same template with the plan section removed and ids swapped contains no plan content.
     for (const r of reqs) expect(empty).not.toContain(r.key);

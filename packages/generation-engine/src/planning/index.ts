@@ -8,3 +8,16 @@ export { DEFAULT_STAGE_CONFIG } from './stageConfig';
 export * from './prompts';
 export { normalizeWord, toLetterSequence } from './wordBuilding';
 export { deriveInteractionTypes } from './interaction';
+export {
+  compileDiscoveries,
+  mergeDiscoveries,
+  stripDiscoveries,
+  validateDiscoveryIntents,
+  parseProceduralShape,
+  visualKey,
+  storyAssetsFromPlan,
+  storyAssetsFromIntentAssets,
+} from './discovery';
+export type { CompiledDiscoveries, CompileDiscoveriesResult, DiscoveryPlanContext, StoryAssetRef } from './discovery';
+export { planDiscoveries, buildDiscoveryPlanPrompt, validateDiscoveryPlanOutput } from './discoveryService';
+export type { PlanDiscoveriesOptions, PlanDiscoveriesResult } from './discoveryService';

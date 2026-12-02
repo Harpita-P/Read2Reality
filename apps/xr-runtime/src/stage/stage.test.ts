@@ -1,8 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { Mesh, Object3D, Scene } from 'three';
+import { Mesh, MeshStandardMaterial, Object3D, Scene, Vector3 } from 'three';
 import { addStageLighting } from './addStageLighting';
-import { buildProceduralObject, parseProceduralUrl } from './proceduralFactory';
+import { Box3, Group } from 'three';
+import {
+  buildProceduralObject,
+  disposeProceduralObject,
+  parseProceduralUrl,
+  PROCEDURAL_SHAPE_TOKENS,
+} from './proceduralFactory';
 import { StageMotion } from './StageMotion';
 import { createStageRoot } from './StageRoot';
 
@@ -26,6 +32,30 @@ describe('proceduralFactory', () => {
       globalThis.fetch = originalFetch;
     }
     expect(buildProceduralObject('assets/a.glb')).toBeNull();
+  });
+});
+
+describe('proceduralFactory extended shapes', () => {
+  const meshCount = (o: Object3D) => {
+    let n = 0;
+    o.traverse((c) => c instanceof Mesh && n++);
+    return n;
+  };
+  it('builds every token at unit height, and unknown tokens fall back', () => {
+    for (const token of [...PROCEDURAL_SHAPE_TOKENS, 'zzz', '']) {
+      const obj = buildProceduralObject(`procedural:${token}?color=ff8800`)!;
+      expect(meshCount(obj)).toBeGreaterThan(0);
+      const size = new Box3().setFromObject(obj).getSize(new Vector3());
+      expect(size.y).toBeCloseTo(1, 3);
+      disposeProceduralObject(obj);
+    }
+  });
+  it('composes parts with +, honouring per-part colors', () => {
+    const obj = buildProceduralObject('procedural:crescent+star+star?color=ffcc00&colors=fff,000')!;
+    expect(obj).toBeInstanceOf(Group);
+    expect(meshCount(obj)).toBe(3);
+    const mats = (obj as Group).children.map((c) => ((c as Mesh).material as MeshStandardMaterial).color.getHex());
+    expect(mats.slice(0, 2)).toEqual([0xffffff, 0x000000]);
   });
 });
 

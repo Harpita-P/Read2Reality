@@ -51,6 +51,31 @@ describe('ExperienceClient.load', () => {
     if (r.ok) expect(r.pkg.assets['thing-asset']!.url).toBe(`${FILES}/assets/thing.glb`);
   });
 
+  it('re-checks discovery manifest URLs the same way', async () => {
+    const withDisc = (url: string) => ({
+      ...makePackage(),
+      discoveries: { assets: { 'd-cave': { url } }, sounds: {} },
+    }) as Record<string, any>;
+    const entity = { id: 'd-cave', label: 'cave', assetId: 'd-cave', source: { kind: 'generate', prompt: 'a cave' }, heightMeters: 0.2, role: 'discovery' };
+    const make = (url: string) => {
+      const pkg = withDisc(url);
+      pkg.plan.discoveryEntities = [entity];
+      return pkg;
+    };
+    expect((await createExperienceClient({ fetch: respond(200, make(`${FILES}/assets/d-cave.glb`)) }).load(B, P)).ok).toBe(true);
+    expect((await createExperienceClient({ fetch: respond(200, make('procedural:crescent')) }).load(B, P)).ok).toBe(true);
+    const bad = await createExperienceClient({ fetch: respond(200, make('https://evil.example/c.glb')) }).load(B, P);
+    expect(bad).toMatchObject({ ok: false, error: { code: 'INVALID_PACKAGE' } });
+  });
+
+  it('re-checks narration URLs, and accepts packages without narration', async () => {
+    const entry = (url: string) => ({ 's-1': { url, durationSeconds: 1, words: [{ text: 'A', start: 0, end: 0.2, charStart: 0, charEnd: 1 }] } });
+    const make = (url: string) => ({ ...makePackage(), narration: entry(url) });
+    expect((await createExperienceClient({ fetch: respond(200, make(`${FILES}/narration/s-1.mp3`)) }).load(B, P)).ok).toBe(true);
+    const bad = await createExperienceClient({ fetch: respond(200, make('https://evil.example/s-1.mp3')) }).load(B, P);
+    expect(bad).toMatchObject({ ok: false, error: { code: 'INVALID_PACKAGE' } });
+    expect((await createExperienceClient({ fetch: respond(200, makePackage()) }).load(B, P)).ok).toBe(true);
+  });
   it('maps 404 to NOT_FOUND', async () => {
     const r = await createExperienceClient({ fetch: respond(404, {}) }).load(B, P);
     expect(r).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });

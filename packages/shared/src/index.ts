@@ -39,3 +39,4 @@ export * from './storybook-analysis';
 export * from './scene-plan';
 export * from './generation';
 export * from './activity-result';
+export * from './discovery';

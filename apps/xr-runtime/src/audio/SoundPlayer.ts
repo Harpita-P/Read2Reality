@@ -64,6 +64,10 @@ export interface SoundPlayer {
   stop(): void;
   /** True while a voice is audible (used to ignore the microphone hearing our own sound). */
   isPlaying(): boolean;
+  /** Id of the voice that is currently audible, or null. */
+  currentId(): string | null;
+  /** Seconds since the current voice started (audio-clock time), or null when none is playing. */
+  position(): number | null;
   /** Clamps to [0, 1]. NaN is ignored. */
   setGain(gain: number): void;
   on(event: SoundPlayerEvent, handler: (soundId: string) => void): () => void;
@@ -80,6 +84,8 @@ interface Voice {
   source: AudioBufferSourceLike;
   gain: GainNodeLike;
   fading: boolean;
+  /** `AudioContext.currentTime` when the voice started. */
+  startedAt: number;
 }
 
 function defaultCreateContext(): AudioContextLike | null {
@@ -253,7 +259,7 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
         source.buffer = buffer;
         source.connect(voiceGain);
         voiceGain.connect(master);
-        const voice: Voice = { soundId, source, gain: voiceGain, fading: false };
+        const voice: Voice = { soundId, source, gain: voiceGain, fading: false, startedAt: ctx.currentTime };
         source.onended = () => {
           const wasCurrent = current === voice;
           if (wasCurrent) current = null;
@@ -276,6 +282,12 @@ export function createSoundPlayer(options: SoundPlayerOptions = {}): SoundPlayer
 
     isPlaying() {
       return current !== null;
+    },
+    currentId() {
+      return current?.soundId ?? null;
+    },
+    position() {
+      return current && ctx ? Math.max(0, ctx.currentTime - current.startedAt) : null;
     },
 
     setGain(g) {

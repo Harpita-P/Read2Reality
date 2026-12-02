@@ -264,16 +264,16 @@ describe('installed agent specs', () => {
     expect(denied.find((r: any) => r.capability === 'mcp').match).toContain('meshy/*');
   });
 
-  it('sound-designer pre-allows only generate_sound and work_report, and denies the rest', () => {
+  it('sound-designer pre-allows only generate_sound, generate_narration and work_report, and denies the rest', () => {
     const spec = rendered[SOUND_AGENT];
-    expect(spec.allowedTools).toEqual(['@wonderpages-generation/generate_sound', '@kirocrew-work/work_report']);
+    expect(spec.allowedTools).toEqual(['@wonderpages-generation/generate_sound', '@wonderpages-generation/generate_narration', '@kirocrew-work/work_report']);
     expect(spec.tools).toEqual(spec.allowedTools);
     expect(Object.keys(spec.mcpServers).sort()).toEqual(['kirocrew-work', 'wonderpages-generation']);
     expect(spec.mcpServers['wonderpages-generation'].args).toEqual([join(repo, '.generation/bin/generation.mjs'), 'mcp', '--root', repo, '--role', 'sound']);
     expect(spec.includeMcpJson).toBe(false);
     const rules = spec.permissions.rules;
     const allowed = rules.filter((r: any) => r.effect === 'allow').flatMap((r: any) => r.match);
-    expect(allowed.sort()).toEqual(['kirocrew-work/work_report', 'wonderpages-generation/generate_sound']);
+    expect(allowed.sort()).toEqual(['kirocrew-work/work_report', 'wonderpages-generation/generate_narration', 'wonderpages-generation/generate_sound']);
     const denied = rules.filter((r: any) => r.effect === 'deny');
     expect(denied.map((r: any) => r.capability).sort()).toEqual(['fs_write', 'mcp', 'shell', 'subagent', 'web_fetch', 'web_search']);
     expect(denied.find((r: any) => r.capability === 'mcp').match).toEqual(expect.arrayContaining(['meshy/*', 'wonderpages-generation/generate_asset', 'kirocrew-dashboard/*']));

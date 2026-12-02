@@ -96,13 +96,17 @@ export function totals(ledger: GenerationLedger) {
   let meshyReserved = 0;
   let soundsSpent = 0;
   let soundsReserved = 0;
+  let narrationSpent = 0;
+  let narrationReserved = 0;
   for (const e of Object.values(ledger.entries)) {
     meshySpent += e.cost.meshyCredits ?? 0;
     meshyReserved += e.reservation?.meshyCredits ?? 0;
     soundsSpent += e.cost.sounds ?? 0;
     soundsReserved += e.reservation?.sounds ?? 0;
+    narrationSpent += e.cost.narrationCharacters ?? 0;
+    narrationReserved += e.reservation?.narrationCharacters ?? 0;
   }
-  return { meshySpent, meshyReserved, soundsSpent, soundsReserved };
+  return { meshySpent, meshyReserved, soundsSpent, soundsReserved, narrationSpent, narrationReserved };
 }
 
 export type StepAction =

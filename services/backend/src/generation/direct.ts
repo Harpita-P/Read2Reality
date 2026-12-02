@@ -6,8 +6,8 @@ import { createContext } from './context';
 import { buildPackage, type PackageResult } from './packaging';
 import { pageFiles, readAnalysis, readStory, recordAnalysis, recordPlan, recordStory } from './page';
 import { GenerationError } from './paths';
-import { requirementsFromPlan } from './requirements';
-import { runAssetStep, runSoundStep, type StepContext, type StepResult } from './steps';
+import { pageRequirements } from './narration';
+import { runAssetStep, runNarrationStep, runSoundStep, type StepContext, type StepResult } from './steps';
 
 export interface DirectOptions {
   root: string;
@@ -56,14 +56,14 @@ export async function generateDirect(o: DirectOptions): Promise<DirectResult> {
     if (plan) recordPlan(paths, o.pageId, plan, ledger);
     else recordPlan(paths, o.pageId, JSON.parse(readFileSync(f.plan, 'utf8')) as ScenePlan, ledger);
 
-    const reqs = requirementsFromPlan(o.bookId, plan ?? (JSON.parse(readFileSync(f.plan, 'utf8')) as ScenePlan));
+    const reqs = pageRequirements(paths, o.bookId, o.pageId, plan ?? (JSON.parse(readFileSync(f.plan, 'utf8')) as ScenePlan));
     const steps: StepResult[] = [];
-    const queue = [...reqs.generated];
+    const queue = [...reqs];
     const maxCalls = o.maxStepCalls ?? 40;
     const worker = async () => {
       for (let r = queue.shift(); r; r = queue.shift()) {
         for (let calls = 0; calls < maxCalls; calls++) {
-          const res = r.inputs.kind === 'asset' ? await runAssetStep(ctx, r.key) : await runSoundStep(ctx, r.key);
+          const res = r.inputs.kind === 'asset' ? await runAssetStep(ctx, r.key) : r.inputs.kind === 'narration' ? await runNarrationStep(ctx, r.key) : await runSoundStep(ctx, r.key);
           o.onProgress?.(res);
           if (res.status === 'in_progress' || res.status === 'busy') {
             if (res.status === 'busy') await new Promise((ok) => setTimeout(ok, 2000));

@@ -65,8 +65,8 @@ describe('four-activity fixture', () => {
       { letters: 'APPLE', slotCount: 5 },
       { letters: 'CAT', slotCount: 3 },
     ]);
-    // the prompt names the spelled word, not the entity label ("orange kitten")
-    expect(words.map((w) => (w.category === 'word-building' ? w.prompt : null))).toEqual(['Can you spell apple?', 'Can you spell cat?']);
+    // the prompt never names the word
+    expect(words.map((w) => (w.category === 'word-building' ? w.prompt : null))).toEqual(['Can you spell this word?', 'Can you spell this word?']);
   });
 
   it('dedupes the kitten asset and the meow sound across sentences', () => {

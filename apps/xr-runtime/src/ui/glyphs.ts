@@ -1,7 +1,7 @@
 // Canvas-drawn icons and pill buttons. Icons are shapes, not font glyphs, so they render the
 // same on every device font. `size` is the icon's bounding box edge in canvas pixels.
 
-export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic' | 'star' | 'book' | 'none';
+export type GlyphName = 'arrow-left' | 'arrow-right' | 'restart' | 'speaker' | 'mic' | 'star' | 'book' | 'stop' | 'none';
 
 export function drawGlyph(
   ctx: CanvasRenderingContext2D,
@@ -94,6 +94,13 @@ export function drawGlyph(
       ctx.lineTo(cx, cy + r * 0.7);
       ctx.lineWidth = size * 0.1;
       ctx.stroke();
+      break;
+    }
+    case 'stop': {
+      // Rounded square.
+      const s = r * 1.3;
+      ctx.roundRect(cx - s / 2, cy - s / 2, s, s, s * 0.22);
+      ctx.fill();
       break;
     }
     case 'mic': {

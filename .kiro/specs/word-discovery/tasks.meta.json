@@ -1,0 +1,276 @@
+{
+  "pbtResults": {
+    "1.4 Write the property test": {
+      "status": "passed",
+      "lastRunTimestamp": 1796160256285
+    }
+  },
+  "executionHistory": {
+    "1.1 Add the shared types (`AnalysisDiscovery`, `DiscoveryFact`, `DiscoveryIntent`, `DiscoveryEntity`, `DiscoveryEvent`, `ExperiencePackage.discoveries`), `DISCOVERY_CONFIG` and issue codes in `packages/shared`; extend the analysis validator, `analyzeStory` and `.kiro/agents/storybook-analyst.json` with a discovery mode and the form and phrasing rules (3 distinct facts, 12 words, overlap, hedging, banned terms, entity exists)": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621215
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159631841
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160279271
+      }
+    ],
+    "1.2 Extend the planning contracts, validator, compiler and `.kiro/agents/scene-architect.json` with `discoveries`, `discoveryEntities` and a discovery mode that receives the compiled plan; dedup identical visuals, reuse story assets, keep entities out of scene configurations, `relevance`, `toSceneGraph` and activities, and export from `browser.ts`": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621400
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159627034
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160281333
+      }
+    ],
+    "2.1 Extend `requirementsFromPlan`, the ledger, `packaging.ts`, `direct.ts`, `crew.ts` (conductor seed) and `mcpServer.ts` (`requirement_queue`) so discovery assets and sounds use the existing keys, cache, dedup, budget and approvals and appear as discovery manifest entries in the ExperiencePackage; extend `validateExperiencePackage` for optional discovery data": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621425
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160293084
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160948333
+      }
+    ],
+    "2.2 Add the `plan-discoveries --book --page` CLI and `page.ts` helpers: analyst discovery mode, architect discovery mode, merge, recompile, byte-identical story check, and the cost report (new, reused, procedural, 30 credits per generated asset, sound count) with no paid call": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621450
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160290077
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160949315
+      }
+    ],
+    "2.3 Add composable procedural primitives (crescent, star, egg, stem and leaf, twig, arch, composition with `+`) to `proceduralFactory.ts` with a neutral fallback for unknown shapes": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621486
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159630038
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160284041
+      }
+    ],
+    "3.1 Implement `ExploreLabel` (word and Explore pill following the grabbed or poked object) and `DiscoveryView` (title, centre model with `fitToHeight`, three radial slots with model, fact card and connector, entrances, highlight on touch, Back to Story, reach-box clamping, per-slot graceful degradation)": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621518
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160294303
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160951916
+      }
+    ],
+    "3.2 Implement `DiscoveryController`: enter and exit, `director.suspend()` and `resume()`, speech judging pause, mic stop and restore, hide and restore reading entities and controls, cleanup, `DiscoveryEvent` storage and `window.__wonderpages.discovery`; wire it in `startExperience.ts` and keep old packages working": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621550
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160288609
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160953231
+      }
+    ],
+    "4.1 Run `plan-discoveries` on the farm page with Kiro inference, ensure a complete BAT discovery (3 facts, 3 visuals), then STOP and report the proposed new requirements, reuse and procedural choices and estimated credits; do not call Meshy or ElevenLabs": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621599
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160957296
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796161097912
+      }
+    ],
+    "4.2 After user approval only: approve the run.json budget, generate the new requirements, repackage with cached story assets, then run typecheck and build; leave the five farm models and the rooster sound untouched": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621627
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796161144633
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796162173011
+      }
+    ],
+    "5.1 STOP and ask the user to validate on the Quest 3S: Explore label on grab, the BAT Discovery, highlights, Back to Story, restored reading and mic state, plus an old package without discoveries": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621786
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796162173812
+      },
+      {
+        "executionId": "117a7529-0d66-4b11-abbc-129ec2023752",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796166544761
+      },
+      {
+        "executionId": "159c6b9a-81ff-4f67-88db-4895fc0efdcb",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796183193425
+      }
+    ],
+    "5.2 After user confirmation: add the README Spec 7B section, update the `docs/hackathon/` usage log, run the full regression suite once, then commit and push": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621819
+      },
+      {
+        "executionId": "159c6b9a-81ff-4f67-88db-4895fc0efdcb",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796183193781
+      }
+    ],
+    "1.3 Write essential unit tests: each validator rule, backward compatibility without discoveries, visual dedup": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159621912
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159627975
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160282313
+      }
+    ],
+    "1.4 Write the property test": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159622208
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159629044
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160283332
+      }
+    ],
+    "2.4 Write essential unit tests for discovery requirements and keys, and the enrichment merge": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796159622479
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160291630
+      },
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160950788
+      }
+    ],
+    "1. Contracts, analyst and architect, validators and compiler": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160281369
+      }
+    ],
+    "2. Generation integration and enrichment": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160949538
+      }
+    ],
+    "3. Runtime Discovery experience": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796160953297
+      }
+    ],
+    "4. Live farm discovery planning and paid generation": [
+      {
+        "executionId": "ca65b2ce-a501-4e49-8147-19bdcc36a51f",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796162173044
+      }
+    ]
+  }
+}

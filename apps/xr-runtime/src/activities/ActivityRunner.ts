@@ -14,7 +14,7 @@
 // Controllers for categories without an entry in `controllers.ts` (Task 4: word building, color &
 // paint) are replaced by a "Coming soon" placeholder so the runner works end to end.
 import type { World } from '@iwsdk/core';
-import type { ActivityResult, CompiledActivity, ExperiencePackage } from '@wonderpages/shared';
+import { WORD_BUILDING_PROMPT, type ActivityResult, type CompiledActivity, type ExperiencePackage } from '@wonderpages/shared';
 import {
   buildActivityItems,
   createActivitySequencer,
@@ -154,6 +154,8 @@ export function createActivityRunner(options: ActivityRunnerOptions): ActivityRu
 
   const promptOf = (a: CompiledActivity): { title: string; subtitle?: string } => {
     if (a.category === 'spatial-placement' && a.question) return { title: a.question, subtitle: a.prompt };
+    // Whatever an (older) package carries, the spelling question never names the word.
+    if (a.category === 'word-building') return { title: WORD_BUILDING_PROMPT, subtitle: 'Build the word for this picture!' };
     const prompt = 'prompt' in a && typeof a.prompt === 'string' ? a.prompt : undefined;
     return { title: prompt ?? 'Let’s play!' };
   };

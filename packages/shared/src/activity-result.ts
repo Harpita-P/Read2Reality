@@ -11,6 +11,19 @@ export interface ActivityAssistance {
   replays: number;
 }
 
+/** One Word Discovery interaction, recorded by the runtime next to the activity results. */
+export interface DiscoveryEvent {
+  /** `CompiledDiscovery.id` */
+  discoveryId: string;
+  word: string;
+  sentenceId: string;
+  type: 'opened' | 'interacted' | 'exited';
+  /** For `interacted`: what the child touched. */
+  target?: { kind: 'fact' | 'object'; factIndex?: number };
+  /** ISO 8601 */
+  at: string;
+}
+
 export interface ActivityResult {
   activityId: string;
   activityType: ActivityResultType;

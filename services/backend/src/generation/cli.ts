@@ -7,8 +7,10 @@ import { createContext } from './context';
 import { generationBin, installAgents } from './crew';
 import { generateExperience } from './pipeline';
 import { startMcpServer, type Role } from './mcpServer';
-import { pageFiles, recompilePlan, recordStory, requirementSummaries } from './page';
+import { discoveryReportFile, formatDiscoveryReport, pageFiles, planDiscoveriesForPage, recompilePlan, recordStory, requirementSummaries } from './page';
 import { assertId, bookPaths, GenerationError } from './paths';
+import { formatNarrationReport, planNarrationForPage } from './narrationPage';
+import { listVoices } from './elevenLabs';
 import { readRunConfig, writeRunConfig } from './runConfig';
 import { reconcile } from './steps';
 import { totals } from './ledger';
@@ -51,10 +53,17 @@ const USAGE = `usage: generation <command> [flags]
   mcp --root <dir> --role <conductor|asset|sound>   stdio MCP server (launched by Crew agents)
   install-agents [--dir <agents dir>]               write the user-level agent specs
   story --book <id> --page <id> --file <path>       record the page's story text
-  budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N]
-  approve --book <id> [--meshy] [--elevenlabs] [--revoke]
+  budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N] [--narration-characters N]
+  approve --book <id> [--meshy] [--elevenlabs] [--narration] [--revoke]
   recompile-plan --book <id> --page <id> (--intent <file> | --plan <file>) [--allow-new]
                                                     replace the page plan; fails if a requirement key is not succeeded
+  plan-discoveries --book <id> --page <id> [--analysis <file>] [--dry-run]
+                                                    add Word Discovery facts and visuals to a planned page (Kiro inference,
+                                                    no paid step); prints the cost report
+  plan-narration --book <id> --page <id> [--voice <id>] [--model <id>] [--speed 0.7-1.2]
+                                                    add Read Aloud narration to a planned page (free dry report: cost in
+                                                    characters and credits; nothing is generated)
+  voices                                            list the ElevenLabs voices of this account (free)
   direct --book <id> --page <id>                    run the pipeline in Direct_Mode
   crew --book <id> --page <id> [--timeout S] [--idle-grace S] [--kiro-budget N]
   status --book <id> [--page <id>]
@@ -95,6 +104,8 @@ export async function main(argv: string[]): Promise<number> {
         const a = num(flags, 'attempts');
         const k = num(flags, 'concurrency');
         const kc = num(flags, 'kiro-credits');
+        const nc = num(flags, 'narration-characters');
+        if (nc !== undefined) c.budget.maxNarrationCharacters = nc;
         if (kc !== undefined) c.budget.maxKiroCredits = kc;
         if (m !== undefined) c.budget.maxMeshyCredits = m;
         if (s !== undefined) c.budget.maxSounds = s;
@@ -104,6 +115,7 @@ export async function main(argv: string[]): Promise<number> {
         const on = flags.revoke !== true;
         if (flags.meshy === true) c.approvals.meshy = on;
         if (flags.elevenlabs === true) c.approvals.elevenlabs = on;
+        if (flags.narration === true) c.approvals.narration = on;
       }
       readRunConfigCheck(c);
       writeRunConfig(paths, c);
@@ -121,6 +133,39 @@ export async function main(argv: string[]): Promise<number> {
       } finally {
         await ctx.close();
       }
+      return 0;
+    }
+    case 'plan-discoveries': {
+      const ctx = createContext(root, book());
+      try {
+        const report = await planDiscoveriesForPage(ctx.paths, page(), ctx.ledger, {
+          ...(typeof flags.analysis === 'string' ? { analysisFile: resolve(flags.analysis) } : {}),
+          dryRun: flags['dry-run'] === true,
+        });
+        process.stderr.write(formatDiscoveryReport(report) + '\n');
+        out({ ok: true, dryRun: report.dryRun, report: discoveryReportFile(ctx.paths, page()), counts: report.counts, estimate: report.estimate, nextCommands: report.nextCommands });
+      } finally {
+        await ctx.close();
+      }
+      return 0;
+    }
+    case 'plan-narration': {
+      const ctx = createContext(root, book());
+      try {
+        const report = planNarrationForPage(ctx.paths, page(), ctx.ledger, {
+          ...(typeof flags.voice === 'string' ? { voiceId: flags.voice } : {}),
+          ...(typeof flags.model === 'string' ? { modelId: flags.model } : {}),
+          ...(typeof flags.speed === 'string' && flags.speed.trim() !== '' && Number.isFinite(Number(flags.speed)) ? { settings: { speed: Number(flags.speed) } } : {}),
+        });
+        process.stderr.write(formatNarrationReport(report) + '\n');
+        out({ ok: true, report });
+      } finally {
+        await ctx.close();
+      }
+      return 0;
+    }
+    case 'voices': {
+      out({ ok: true, voices: (await listVoices(root)).map(({ voiceId, name, category, description, labels }) => ({ voiceId, name, category, description, labels })) });
       return 0;
     }
     case 'direct': {

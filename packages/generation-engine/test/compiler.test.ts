@@ -217,7 +217,7 @@ describe('compiled placement, interaction and word building', () => {
     intent.sentences[1].activities.push({ category: 'word-building', word: 'apple', entitySlug: 'apple', grounding: 'sentence' });
     const a = ok(intent).sentences[1]!.activities[0] as any;
     expect(a.letterSequence).toEqual({ letters: 'APPLE', slotCount: 5 });
-    expect(a.prompt).toBe('Can you spell apple?');
+    expect(a.prompt).toBe('Can you spell this word?');
     expect('word' in a).toBe(false);
   });
 

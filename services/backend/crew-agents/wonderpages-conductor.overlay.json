@@ -1,5 +1,5 @@
 {
-  "description": "WonderPages conductor: the installed Kiro Crew conductor plus pre-approval for work_dispatch, the goal-conductor skill and the WonderPages page tools. Orchestrates analysis, planning, asset and sound generation as dependent work items.",
+  "description": "WonderPages conductor: the installed Kiro Crew conductor plus pre-approval for work_dispatch, the goal-conductor skill and the WonderPages page tools. Orchestrates analysis, planning, asset, sound and narration generation as dependent work items.",
   "tools": ["@wonderpages-generation"],
   "allowedTools": [
     "@kirocrew-dashboard/work_dispatch",
@@ -32,7 +32,7 @@
         ],
         "effect": "allow"
       },
-      { "capability": "mcp", "match": ["meshy/*", "wonderpages-generation/generate_asset", "wonderpages-generation/generate_sound"], "effect": "deny" },
+      { "capability": "mcp", "match": ["meshy/*", "wonderpages-generation/generate_asset", "wonderpages-generation/generate_sound", "wonderpages-generation/generate_narration"], "effect": "deny" },
       { "capability": "skill", "match": ["goal-conductor"], "effect": "allow" }
     ]
   }

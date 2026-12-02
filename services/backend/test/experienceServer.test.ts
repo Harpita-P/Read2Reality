@@ -180,3 +180,51 @@ describe('createExperienceHandler', () => {
     }
   });
 });
+
+describe('discovery manifests', () => {
+  beforeAll(() => {
+    writePackage('farm-book', 'page-3');
+    const dir = join(root, 'experiences', 'farm-book', 'page-3');
+    const file = join(dir, 'experience.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8'));
+    pkg.plan.discoveryEntities = [{ id: 'd-cave', label: 'cave', assetId: 'd-cave', source: { kind: 'generate', prompt: 'a cave' }, heightMeters: 0.2, role: 'discovery' }];
+    pkg.discoveries = { assets: { 'd-cave': { url: 'assets/d-cave.glb', sha256: 'sha-cave', bytes: 20, providerTaskIds: [] } }, sounds: {} };
+    writeFileSync(join(dir, 'assets', 'd-cave.glb'), GLB);
+    writeFileSync(join(dir, 'assets', 'stray.glb'), GLB); // present on disk but in no manifest
+    writeFileSync(file, JSON.stringify(pkg));
+  });
+
+  it('resolves discovery URLs and serves only files named in a manifest', async () => {
+    const pkg = JSON.parse((await get(`${BASE}/farm-book/page-3`)).body);
+    expect(pkg.discoveries.assets['d-cave'].url).toBe(`${BASE}/farm-book/page-3/files/assets/d-cave.glb`);
+    const ok = await get(`${BASE}/farm-book/page-3/files/assets/d-cave.glb`);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toBe(GLB.toString());
+    expect((await get(`${BASE}/farm-book/page-3/files/assets/stray.glb`)).status).toBe(404);
+  });
+});
+describe('narration manifest', () => {
+  beforeAll(() => {
+    writePackage('farm-book', 'page-4');
+    const dir = join(root, 'experiences', 'farm-book', 'page-4');
+    const file = join(dir, 'experience.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8'));
+    const sid = pkg.plan.sentences[0].sentenceId;
+    pkg.narration = { [sid]: { url: `narration/${sid}.mp3`, durationSeconds: 1, words: [] } };
+    mkdirSync(join(dir, 'narration'), { recursive: true });
+    writeFileSync(join(dir, 'narration', `${sid}.mp3`), 'ID3-narration');
+    writeFileSync(join(dir, 'narration', 'stray.mp3'), 'ID3-stray'); // on disk but in no manifest
+    writeFileSync(file, JSON.stringify(pkg));
+    (globalThis as { __sid?: string }).__sid = sid;
+  });
+  it('resolves narration URLs and serves only files named in the narration manifest', async () => {
+    const sid = (globalThis as { __sid?: string }).__sid!;
+    const pkg = JSON.parse((await get(`${BASE}/farm-book/page-4`)).body);
+    expect(pkg.narration[sid].url).toBe(`${BASE}/farm-book/page-4/files/narration/${sid}.mp3`);
+    const ok = await get(`${BASE}/farm-book/page-4/files/narration/${sid}.mp3`);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toBe('ID3-narration');
+    expect((await get(`${BASE}/farm-book/page-4/files/narration/stray.mp3`)).status).toBe(404);
+    expect((await get(`${BASE}/farm-book/page-4/files/narration/..%2Fexperience.json`)).status).toBe(400);
+  });
+});

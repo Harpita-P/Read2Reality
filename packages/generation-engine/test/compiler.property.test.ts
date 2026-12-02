@@ -203,10 +203,7 @@ describe('compiler properties', () => {
                   strings.push(c.prompt);
                   break;
                 case 'word-building':
-                  {
-                  const spelled = isProperName(base, a.entitySlug) && a.word.toLowerCase() === labelOf(a.entitySlug).toLowerCase() ? labelOf(a.entitySlug) : a.word.toLowerCase();
-                  expect(c.prompt).toBe(`Can you spell ${spelled}?`);
-                  }
+                  expect(c.prompt).toBe('Can you spell this word?'); // never names the word
                   strings.push(c.prompt);
                   break;
               }

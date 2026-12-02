@@ -52,27 +52,34 @@ function normalizeUrls(
   const prefix = `${base}/${bookId}/${pageId}/files/`;
   const copy: Rec = { ...raw };
   let problem: string | undefined;
-  for (const [key, dir] of [['assets', 'assets'], ['sounds', 'sounds']] as const) {
-    const manifest = raw[key];
-    if (!isRec(manifest)) continue;
-    const next: Rec = {};
-    for (const [id, entry] of Object.entries(manifest)) {
-      if (!isRec(entry) || typeof entry.url !== 'string') {
-        next[id] = entry; // the shared validator reports this
-        continue;
+  const normalizeManifests = (holder: Rec, label: string): Rec => {
+    const result: Rec = { ...holder };
+    for (const dir of ['assets', 'sounds', 'narration'] as const) {
+      const manifest = holder[dir];
+      if (!isRec(manifest)) continue;
+      const next: Rec = {};
+      for (const [id, entry] of Object.entries(manifest)) {
+        if (!isRec(entry) || typeof entry.url !== 'string') {
+          next[id] = entry; // the shared validator reports this
+          continue;
+        }
+        const url = entry.url;
+        if (dir === 'assets' && url.startsWith('procedural:')) {
+          next[id] = entry;
+        } else if (url.startsWith(prefix) && isSafeFileRef(url.slice(prefix.length), dir)) {
+          next[id] = { ...entry, url: url.slice(prefix.length) };
+        } else {
+          problem ??= `${label}${dir}.${id}.url is not a same-origin experience file URL.`;
+          next[id] = entry;
+        }
       }
-      const url = entry.url;
-      if (dir === 'assets' && url.startsWith('procedural:')) {
-        next[id] = entry;
-      } else if (url.startsWith(prefix) && isSafeFileRef(url.slice(prefix.length), dir)) {
-        next[id] = { ...entry, url: url.slice(prefix.length) };
-      } else {
-        problem ??= `${key}.${id}.url is not a same-origin experience file URL.`;
-        next[id] = entry;
-      }
+      result[dir] = next;
     }
-    copy[key] = next;
-  }
+    return result;
+  };
+  Object.assign(copy, normalizeManifests(raw, ''));
+  // Optional Word Discovery manifests are re-checked the same way.
+  if (isRec(raw.discoveries)) copy.discoveries = normalizeManifests(raw.discoveries, 'discoveries.');
   return { copy, problem };
 }
 

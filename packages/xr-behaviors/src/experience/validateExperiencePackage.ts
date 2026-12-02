@@ -1,6 +1,7 @@
 // Pure, environment-neutral validation of an ExperiencePackage (runs in Node and the browser).
 // Types come from @wonderpages/shared; nothing is duplicated here.
 import {
+  DISCOVERY_ID_PREFIX,
   EXPERIENCE_PACKAGE_SCHEMA_VERSION,
   SCENE_PLAN_SCHEMA_VERSION,
   type ExperiencePackage,
@@ -20,7 +21,7 @@ export function isSafeId(s: unknown): s is string {
 }
 
 /** `<dir>/<name>` with a plain file name: no separators, no `..`, no NUL, no absolute or drive paths. */
-export function isSafeFileRef(ref: unknown, dir: 'assets' | 'sounds'): ref is string {
+export function isSafeFileRef(ref: unknown, dir: 'assets' | 'sounds' | 'narration'): ref is string {
   if (typeof ref !== 'string') return false;
   const prefix = `${dir}/`;
   if (!ref.startsWith(prefix)) return false;
@@ -39,6 +40,8 @@ export type PackageIssueCode =
   | 'MISSING_FIELD'
   | 'MISSING_ASSET_REQUIREMENT'
   | 'MISSING_MANIFEST_ENTRY'
+  | 'INVALID_DISCOVERY'
+  | 'INVALID_NARRATION'
   | 'TOO_MANY_ISSUES';
 
 export interface PackageIssue {
@@ -87,7 +90,7 @@ function checkId(out: Issues, path: string, v: unknown): boolean {
   return false;
 }
 
-function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'sounds'): void {
+function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'sounds' | 'narration'): void {
   if (typeof url !== 'string') {
     out.add('MISSING_FIELD', path, 'url must be a string.');
   } else {
@@ -97,6 +100,124 @@ function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'soun
     if (safe || procedural) return;
     out.add('INVALID_FILE_REF', path, `Must be "${dir}/<name>"${dir === 'assets' ? ' or "procedural:..."' : ''}.`);
   }
+}
+
+const MAX_NARRATION_WORDS = 400;
+/** Optional Read Aloud manifest: per sentence a safe audio file and ordered word timings. */
+function checkNarration(out: Issues, input: Rec, plan: Rec): void {
+  if (input.narration === undefined) return;
+  const n = input.narration;
+  if (!isRec(n)) return out.add('INVALID_NARRATION', 'narration', 'narration must be an object keyed by sentence id.');
+  const sentenceIds = new Set<string>(Array.isArray(plan.sentences) ? plan.sentences.map((s: unknown) => (isRec(s) && typeof s.sentenceId === 'string' ? s.sentenceId : '')) : []);
+  const textOf = new Map<string, string>(Array.isArray(plan.sentences) ? plan.sentences.filter(isRec).map((s) => [String(s.sentenceId), typeof s.text === 'string' ? s.text : '']) : []);
+  for (const [id, entry] of Object.entries(n)) {
+    const p = `narration.${id}`;
+    if (!sentenceIds.has(id)) out.add('INVALID_NARRATION', p, 'Narration has no matching sentence.');
+    if (!isRec(entry)) {
+      out.add('INVALID_NARRATION', p, 'Narration entry must be an object.');
+      continue;
+    }
+    checkUrl(out, `${p}.url`, entry.url, 'narration');
+    if (!isFiniteNum(entry.durationSeconds) || entry.durationSeconds < 0) out.add('INVALID_NARRATION', `${p}.durationSeconds`, 'Must be a finite number of at least 0.');
+    if (!Array.isArray(entry.words) || entry.words.length > MAX_NARRATION_WORDS) {
+      out.add('INVALID_NARRATION', `${p}.words`, `words must be an array of at most ${MAX_NARRATION_WORDS} entries.`);
+      continue;
+    }
+    const length = (textOf.get(id) ?? '').length;
+    let prevStart = 0;
+    entry.words.forEach((w: unknown, i: number) => {
+      const wp = `${p}.words[${i}]`;
+      if (!isRec(w) || typeof w.text !== 'string' || !isFiniteNum(w.start) || !isFiniteNum(w.end) || !isFiniteNum(w.charStart) || !isFiniteNum(w.charEnd)) {
+        return out.add('INVALID_NARRATION', wp, 'Word needs text, start, end, charStart and charEnd.');
+      }
+      if (w.start < prevStart || w.end < w.start) out.add('INVALID_NARRATION', wp, 'Word times must be ordered.');
+      if (!Number.isInteger(w.charStart) || !Number.isInteger(w.charEnd) || w.charStart < 0 || w.charEnd <= w.charStart || w.charEnd > length) {
+        out.add('INVALID_NARRATION', wp, 'Word character span must lie inside the sentence text.');
+      }
+      prevStart = w.start;
+    });
+  }
+}
+const MAX_DISCOVERY_FACT_CHARS = 300;
+
+/** Story asset ids a discovery visual may reuse, passed in so discovery data stays optional. */
+function checkDiscoveries(out: Issues, input: Rec, plan: Rec, storyAssetIds: ReadonlySet<string>): void {
+  const pkgDisc = input.discoveries;
+  const manifests: { assets: Rec; sounds: Rec } = { assets: {}, sounds: {} };
+  if (pkgDisc !== undefined) {
+    if (!isRec(pkgDisc) || !isRec(pkgDisc.assets) || !isRec(pkgDisc.sounds)) {
+      out.add('MISSING_FIELD', 'discoveries', 'discoveries must be an object with assets and sounds objects.');
+    } else {
+      manifests.assets = pkgDisc.assets;
+      manifests.sounds = pkgDisc.sounds;
+      checkFinite(out, 'discoveries', pkgDisc);
+      for (const [key, dir] of [['assets', 'assets'], ['sounds', 'sounds']] as const) {
+        for (const id of Object.keys(manifests[key])) {
+          const p = `discoveries.${key}.${id}`;
+          checkId(out, p, id);
+          const entry = manifests[key][id];
+          if (!isRec(entry)) out.add('MISSING_FIELD', p, 'Manifest entry must be an object.');
+          else checkUrl(out, `${p}.url`, entry.url, dir);
+        }
+      }
+    }
+  }
+
+  // Discovery entities: `d-` ids, positive heights, never a story asset id.
+  const entityIds = new Set<string>();
+  if (plan.discoveryEntities !== undefined) {
+    if (!Array.isArray(plan.discoveryEntities)) {
+      out.add('MISSING_FIELD', 'plan.discoveryEntities', 'discoveryEntities must be an array.');
+    } else {
+      plan.discoveryEntities.forEach((e: unknown, i: number) => {
+        const p = `plan.discoveryEntities[${i}]`;
+        if (!isRec(e)) return out.add('MISSING_FIELD', p, 'Discovery entity must be an object.');
+        const idOk = checkId(out, `${p}.id`, e.id);
+        const assetOk = checkId(out, `${p}.assetId`, e.assetId);
+        if (idOk && !(e.id as string).startsWith(DISCOVERY_ID_PREFIX)) out.add('INVALID_DISCOVERY', `${p}.id`, `Discovery ids must start with "${DISCOVERY_ID_PREFIX}".`);
+        if (idOk && assetOk && e.id !== e.assetId) out.add('INVALID_DISCOVERY', `${p}.assetId`, 'assetId must equal id.');
+        if (assetOk && storyAssetIds.has(e.assetId as string)) out.add('INVALID_DISCOVERY', `${p}.assetId`, 'Must not reuse a story asset id.');
+        if (!isFiniteNum(e.heightMeters) || e.heightMeters <= 0) out.add('INVALID_NUMBER', `${p}.heightMeters`, 'Must be a finite number greater than 0.');
+        if (assetOk) entityIds.add(e.assetId as string);
+      });
+    }
+  }
+  for (const id of Object.keys(manifests.assets)) {
+    if (!entityIds.has(id)) out.add('INVALID_DISCOVERY', `discoveries.assets.${id}`, 'Manifest entry has no discovery entity.');
+  }
+
+  if (plan.discoveries === undefined) return;
+  if (!Array.isArray(plan.discoveries)) {
+    out.add('MISSING_FIELD', 'plan.discoveries', 'discoveries must be an array.');
+    return;
+  }
+  // A missing manifest entry is allowed (the runtime shows the fact without its model); an unknown id is not.
+  const known = (id: string) => entityIds.has(id) || storyAssetIds.has(id);
+  plan.discoveries.forEach((d: unknown, i: number) => {
+    const p = `plan.discoveries[${i}]`;
+    if (!isRec(d)) return out.add('MISSING_FIELD', p, 'Discovery must be an object.');
+    checkId(out, `${p}.id`, d.id);
+    checkId(out, `${p}.entityRef`, d.entityRef);
+    if (typeof d.word !== 'string' || d.word.length === 0) out.add('MISSING_FIELD', `${p}.word`, 'word must be a non-empty string.');
+    if (!Array.isArray(d.facts) || d.facts.length === 0) {
+      out.add('MISSING_FIELD', `${p}.facts`, 'facts must be a non-empty array.');
+      return;
+    }
+    d.facts.forEach((f: unknown, j: number) => {
+      const fp = `${p}.facts[${j}]`;
+      if (!isRec(f)) return out.add('MISSING_FIELD', fp, 'Fact must be an object.');
+      if (typeof f.text !== 'string' || f.text.length === 0 || f.text.length > MAX_DISCOVERY_FACT_CHARS) {
+        out.add('INVALID_DISCOVERY', `${fp}.text`, `text must be a string of 1 to ${MAX_DISCOVERY_FACT_CHARS} characters.`);
+      }
+      const v = f.visual;
+      if (!isRec(v) || !checkId(out, `${fp}.visual.assetId`, v.assetId)) {
+        if (!isRec(v)) out.add('MISSING_FIELD', `${fp}.visual`, 'visual must be an object.');
+        return;
+      }
+      if (!known(v.assetId as string)) out.add('INVALID_DISCOVERY', `${fp}.visual.assetId`, 'Visual references no discovery entity or story asset.');
+      if (!isFiniteNum(v.heightMeters) || v.heightMeters <= 0) out.add('INVALID_NUMBER', `${fp}.visual.heightMeters`, 'Must be a finite number greater than 0.');
+    });
+  });
 }
 
 export function validateExperiencePackage(input: unknown): PackageValidationResult {
@@ -187,6 +308,12 @@ export function validateExperiencePackage(input: unknown): PackageValidationResu
       }
     });
   }
+  const storyAssetIds = new Set<string>();
+  if (Array.isArray(plan.assetRequirements)) {
+    for (const r of plan.assetRequirements) if (isRec(r) && typeof r.assetId === 'string') storyAssetIds.add(r.assetId);
+  }
+  checkDiscoveries(out, input, plan, storyAssetIds);
+  checkNarration(out, input, plan);
   if (Array.isArray(plan.soundRequirements)) {
     plan.soundRequirements.forEach((req: unknown, i: number) => {
       if (isRec(req)) checkId(out, `plan.soundRequirements[${i}].soundId`, req.soundId);

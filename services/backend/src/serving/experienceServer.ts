@@ -20,7 +20,7 @@ export interface ExperienceHandlerOptions {
 
 export type ExperienceHandler = (req: IncomingMessage, res: ServerResponse, next?: () => void) => Promise<void>;
 
-type FileDir = 'assets' | 'sounds';
+type FileDir = 'assets' | 'sounds' | 'narration';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary',
@@ -173,7 +173,16 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
       Object.fromEntries(
         Object.entries(m).map(([id, entry]) => [id, isSafeFileRef(entry.url, dir) ? { ...entry, url: prefix + entry.url } : entry]),
       );
-    return { ...pkg, assets: rewrite(pkg.assets, 'assets'), sounds: rewrite(pkg.sounds, 'sounds') };
+    const rewriteNarration = (m: NonNullable<ExperiencePackage['narration']>) => rewrite(m, 'narration');
+    return {
+      ...pkg,
+      assets: rewrite(pkg.assets, 'assets'),
+      sounds: rewrite(pkg.sounds, 'sounds'),
+      ...(pkg.narration ? { narration: rewriteNarration(pkg.narration) } : {}),
+      ...(pkg.discoveries
+        ? { discoveries: { assets: rewrite(pkg.discoveries.assets, 'assets'), sounds: rewrite(pkg.discoveries.sounds, 'sounds') } }
+        : {}),
+    };
   }
 
   async function serveFile(
@@ -191,23 +200,33 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
 
     const loaded = await loadPackage(bookId, pageId);
     if (!loaded) throw notFound();
-    const manifest: Record<string, { url: string; sha256: string }> = dir === 'assets' ? loaded.pkg.assets : loaded.pkg.sounds;
-    const entry = Object.values(manifest).find((e) => e.url === ref);
+    // The allowlist is the story manifest plus the discovery manifest of the same kind.
+    const disc = loaded.pkg.discoveries;
+    const manifests: Record<string, { url: string; sha256?: string }>[] =
+      dir === 'assets'
+        ? [loaded.pkg.assets, ...(disc ? [disc.assets] : [])]
+        : dir === 'narration'
+          ? [loaded.pkg.narration ?? {}]
+          : [loaded.pkg.sounds, ...(disc ? [disc.sounds] : [])];
+    const entry = manifests.flatMap((m) => Object.values(m)).find((e) => e.url === ref);
     if (!entry) throw notFound();
 
     let fileReal: string;
     let size: number;
+    let mtimeMs: number;
     try {
       fileReal = await realpath(`${loaded.dir}${sep}${dir}${sep}${name}`);
       if (!fileReal.startsWith(loaded.dir + sep)) throw notFound();
       const st = await stat(fileReal);
       if (!st.isFile()) throw notFound();
       size = st.size;
+      mtimeMs = st.mtimeMs;
     } catch (e) {
       throw e instanceof HttpError ? e : notFound();
     }
 
-    const etag = `"${entry.sha256}"`;
+    // Narration entries carry no hash in the manifest; the size and mtime identify the file.
+    const etag = entry.sha256 ? `"${entry.sha256}"` : `"${size.toString(16)}-${Math.floor(mtimeMs).toString(16)}"`;
     const headers: Record<string, string | number> = {
       'Content-Type': CONTENT_TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream',
       'Accept-Ranges': 'bytes',
@@ -274,7 +293,7 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
         sendJson(res, 200, resolvePackage(loaded.pkg), head);
         return;
       }
-      if (files === 'files' && (dir === 'assets' || dir === 'sounds') && rawName !== undefined) {
+      if (files === 'files' && (dir === 'assets' || dir === 'sounds' || dir === 'narration') && rawName !== undefined) {
         // Extra segments stay in the name so that a literal "/" or ".." is rejected with 400, not routed away.
         await serveFile(req, res, bookId, pageId, dir, [rawName, ...rest].join('/'), head);
         return;

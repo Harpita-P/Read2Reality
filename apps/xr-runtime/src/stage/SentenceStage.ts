@@ -23,6 +23,7 @@ import { Box3, Group, type Object3D } from 'three';
 import { EntityIdTag } from '../components/EntityIdTag';
 import type { EntityRegistry } from '../EntityRegistry';
 import type { GlbLoader } from '../GlbLoader';
+import { skipBvh } from './collision';
 import { fitToHeight } from './fitToHeight';
 import { buildProceduralObject, disposeProceduralObject, isProceduralUrl } from './proceduralFactory';
 import type { StageMotion } from './StageMotion';
@@ -211,6 +212,7 @@ export function createSentenceStage(options: SentenceStageOptions): SentenceStag
         }
 
         const { model } = built;
+        skipBvh(model); // no BVH for pointer targets: the pointers test bounding boxes (see collision.ts)
         // Measure while the model is still at an identity transform.
         if (fit === undefined) {
           fit =
