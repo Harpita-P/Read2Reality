@@ -17,6 +17,7 @@ import type { World } from '@iwsdk/core';
 import { WORD_BUILDING_PROMPT, type ActivityResult, type CompiledActivity, type ExperiencePackage } from '@wonderpages/shared';
 import {
   buildActivityItems,
+  buildOutcome,
   createActivitySequencer,
   type ActivityItem,
   type ActivitySequencer,
@@ -40,6 +41,7 @@ import type { ActivityScene } from './ActivityScene';
 import { createComingSoonController } from './ComingSoonController';
 import { defaultControllerFactories } from './controllers';
 import { createGlowEffects } from './effects';
+import type { ProgressReporter } from './reporter';
 import type {
   ActivityContext,
   ActivityController,
@@ -74,6 +76,8 @@ export interface ActivityRunnerOptions {
   subscribe?: (listener: (event: InteractionEvent) => void) => () => void;
   subscribeEnd?: (listener: (event: InteractionEvent) => void) => () => void;
   createCanvas?: CanvasFactory;
+  /** Receives every judged answer (Spec 9). Failures never reach the activity flow. */
+  reporter?: Pick<ProgressReporter, 'add' | 'flush'>;
 }
 
 export interface ActivityRunner {
@@ -140,6 +144,19 @@ export function createActivityRunner(options: ActivityRunnerOptions): ActivityRu
   let content: PanelContent = { title: '' };
 
   const warn = (m: string): void => console.warn(`[WonderPages] ${m}`);
+  // Progress outcomes (Spec 9): every logged attempt becomes one AttemptOutcome for the reporter.
+  const flushProgress = (): void => {
+    try { void options.reporter?.flush(); } catch { /* silent */ }
+  };
+  const offLog = store.onLog((entry) => {
+    try {
+      const item = sequencer?.items().find((i) => i.id === entry.activityId);
+      const outcome = item ? buildOutcome(item, entry) : undefined;
+      if (outcome) options.reporter?.add(outcome);
+    } catch {
+      // silent: reporting never disturbs the child's activity
+    }
+  });
 
   // --- Plan lookups ------------------------------------------------------------------------------
 
@@ -293,8 +310,8 @@ export function createActivityRunner(options: ActivityRunnerOptions): ActivityRu
     const c = factory();
     controller = c;
     const live = (): boolean => myToken === token && controller === c && !disposed;
-    c.onAttempt = () => {
-      if (live()) sequencer?.recordAttempt();
+    c.onAttempt = (correct, info) => {
+      if (live()) sequencer?.recordAttempt(correct, info);
     };
     c.onComplete = () => {
       if (live() && !pending) completeCurrent();
@@ -314,6 +331,7 @@ export function createActivityRunner(options: ActivityRunnerOptions): ActivityRu
     if (!sequencer || pending) return;
     sequencer.complete();
     options.results.save();
+    flushProgress();
     pending = true;
     panel.setRow(activityRow()); // Skip becomes a green Next
   }
@@ -357,6 +375,7 @@ export function createActivityRunner(options: ActivityRunnerOptions): ActivityRu
     } else {
       sequencer.skip();
       options.results.save();
+      flushProgress();
     }
     void showCurrent();
   }
@@ -504,6 +523,8 @@ export function createActivityRunner(options: ActivityRunnerOptions): ActivityRu
       token++;
       offEnd();
       offWill();
+      offLog();
+      flushProgress();
       disposeController();
       panel.dispose();
     },

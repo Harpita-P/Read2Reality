@@ -6,6 +6,7 @@ import { prepareImage, type PreparedImage } from '../lib/image';
 import { newId, useJob, type VisualDraft } from '../state/JobContext';
 import { Banner, Button, Card, Spinner, TextArea } from '../ui/components';
 import { CameraIcon, CheckIcon, ResetIcon, TextIcon, TrashIcon, UploadIcon } from '../ui/icons';
+import { ProgressEntry } from '../progress/ProgressEntry';
 import { ResumeCard } from '../ui/ResumeCard';
 import { VisualEditor, toEntries } from '../ui/VisualEditor';
 
@@ -165,6 +166,7 @@ export function Start() {
   return (
     <div className="stack fade-in">
       <ResumeCard />
+      <ProgressEntry />
       <section className="hero">
         <h1>Bring a story page to life</h1>
         <p>Start with a photo of a page, a picture from your device, or just type the words. You'll check everything before anything is made.</p>

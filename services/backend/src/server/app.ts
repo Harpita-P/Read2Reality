@@ -1,5 +1,5 @@
 // Api_Server assembly: security pipeline, routes, and the three existing handlers mounted unchanged.
-// Routes: /api/health, /api/session (Bearer check), /api/quest/*, /api/previews/*, /api/jobs/**, /api/stories/**, /api/page-reader/*, plus the legacy handlers.
+// Routes: /api/health, /api/progress/**, /api/session (Bearer check), /api/quest/*, /api/previews/*, /api/jobs/**, /api/stories/**, /api/page-reader/*, plus the legacy handlers.
 // Pipeline per request: Origin/Host (mutating) -> rate limit -> Bearer (see requiresAuth) -> body limit -> handler.
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { createConversationHandler, type ConversationHandler } from '../conversation/handler';
@@ -9,6 +9,7 @@ import type { VoiceInfo } from '../generation/elevenLabs';
 import { JobManager, registerJobRoutes, type JobManagerOptions } from '../jobs';
 import { pipelineOptions, registerPipelineRoutes, type PipelineRef } from '../jobs/pipeline';
 import { createPageReaderHandler, type PageReaderHandlerOptions } from '../pagereader/handler';
+import { registerProgressRoutes } from '../progress';
 import { createStoriesHandler } from '../stories/handler';
 import { IMAGE_LIMIT } from './router';
 import { createExperienceHandler } from '../serving/experienceServer';
@@ -114,6 +115,7 @@ export function registerRoutes(router: Router, deps: ApiDeps): void {
     await sendPreviewFile(c.req, c.res, file, ext);
   });
 
+  registerProgressRoutes(router, { root: deps.root }); // Spec 9: POST is open (see progress/handler.ts), GET/DELETE need the token
   registerJobRoutes(router, deps.jobs, deps.hub);
   registerEventRoutes(router, deps.hub, deps.jobs); // SSE: GET /api/jobs/:id/events
   registerPipelineRoutes(router, deps.jobs, { root: deps.root, ...(deps.voices ? { voices: deps.voices } : {}) }); // /plan, /voices, GET /api/voices

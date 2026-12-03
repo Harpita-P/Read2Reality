@@ -2,7 +2,7 @@
 // Task 4, Word Building and Color & Paint). Controllers know nothing about the director, the
 // sequencer or the nav row: they get a context, build their scene, report attempts and completion.
 import type { CompiledActivity, ExperiencePackage } from '@wonderpages/shared';
-import type { ActivityItem } from '@wonderpages/xr-behaviors';
+import type { ActivityItem, AttemptInfo } from '@wonderpages/xr-behaviors';
 import type { Camera } from 'three';
 import type { SoundPlayer } from '../audio/SoundPlayer';
 import type { StageMotion } from '../stage/StageMotion';
@@ -60,7 +60,7 @@ export interface ActivityController {
   /** Set by the runner before `start`. Call once when the item is solved. */
   onComplete?: () => void;
   /** Set by the runner before `start`. Call for every judged answer (correct or not). */
-  onAttempt?: (correct: boolean) => void;
+  onAttempt?: (correct: boolean, info?: AttemptInfo) => void;
   /** Set by the runner before `start`. Call when the item cannot run (missing model or sound). */
   onUnavailable?: () => void;
   /** Builds the scene. Resolves when the child can interact; never throws for a missing asset. */

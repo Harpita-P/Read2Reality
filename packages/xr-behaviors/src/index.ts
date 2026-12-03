@@ -6,3 +6,4 @@ export { normalizeSpoken, matchesSpokenAnswer } from './matchesSpokenAnswer';
 export * from './experience';
 export * from './reading';
 export * from './activities';
+export * from './progress';

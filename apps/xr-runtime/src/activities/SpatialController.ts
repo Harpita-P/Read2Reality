@@ -94,6 +94,11 @@ export function createSpatialController(): ActivityController {
         ctx.recordHint();
       };
 
+      /** Context for the outcome: the dropped subject's word and the relation with its reference. */
+      const attemptInfo = (subject: ActivityInstance): { wordKey: string; detail: string } => ({
+        wordKey: subject.slug,
+        detail: `${a.relation} ${a.referenceSlug}`.replace(/-/g, ' '),
+      });
       /** Recognises an association for a subject; true when it was placed. */
       function tryAssociate(subject: ActivityInstance): boolean {
         const subjectBox = ctx.scene.boundsOf(subject.object);
@@ -107,7 +112,7 @@ export function createSpatialController(): ActivityController {
         const hit = result.assignments[0];
         const reference = hit ? references.find((r) => r.instanceId === hit.referenceId) : undefined;
         if (!reference) return false;
-        controller.onAttempt?.(true);
+        controller.onAttempt?.(true, attemptInfo(subject));
         place(subject, reference, subjectBox);
         return true;
       }
@@ -147,7 +152,7 @@ export function createSpatialController(): ActivityController {
           // Released away from a place that works: stay put, and nudge only if it was close.
           const box = ctx.scene.boundsOf(subject.object);
           if (references.some((r) => isTrying(box, ctx.scene.boundsOf(r.object)))) {
-            controller.onAttempt?.(false);
+            controller.onAttempt?.(false, attemptInfo(subject));
             hintOnce(`Not quite. ${hint}`);
           }
         }),

@@ -1,5 +1,6 @@
 import type { ActivityResult, ActivityResultType } from '@wonderpages/shared';
-import { createResultsStore, type ResultItemInfo, type ResultsStore } from './results';
+import { COMPLETE_DETAIL } from '@wonderpages/shared';
+import { createResultsStore, type AttemptInfo, type ResultItemInfo, type ResultsStore } from './results';
 
 /**
  * Structural view of a compiled plan activity. Any `CompiledActivity` (including
@@ -93,7 +94,8 @@ export interface ActivitySequencer {
   current(): ActivityItem | undefined;
   progress(): SequencerProgress;
   isFinished(): boolean;
-  recordAttempt(): void;
+  /** `correct` (when the controller judged the answer) feeds the outcome log; `info` adds context. */
+  recordAttempt(correct?: boolean, info?: AttemptInfo): void;
   recordHint(): void;
   recordReplay(): void;
   /** Records a completed result for the current item and moves on. */
@@ -140,12 +142,14 @@ export function createActivitySequencer(
       const n = finished() ? total : index + 1;
       return { index: n, total, label: `Activity ${n} of ${total}` };
     },
-    recordAttempt: () => { const c = current(); if (c) store.attempt(c.id); },
+    recordAttempt: (correct, info) => { const c = current(); if (c) store.attempt(c.id, correct, info); },
     recordHint: () => { const c = current(); if (c) store.hint(c.id); },
     recordReplay: () => { const c = current(); if (c) store.replay(c.id); },
     complete() {
       const c = current();
       if (!c) return undefined;
+      // Spelling is Mastered only on completion, so a finished word logs a marker outcome.
+      if (c.type === 'word-building') store.note(c.id, true, COMPLETE_DETAIL);
       const r = store.complete(c.id);
       advance();
       return r;

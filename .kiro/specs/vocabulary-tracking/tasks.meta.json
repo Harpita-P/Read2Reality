@@ -1,0 +1,198 @@
+{
+  "pbtResults": {
+    "2.3 Write property test for ingestion idempotence and examples for invalid batches": {
+      "status": "passed",
+      "lastRunTimestamp": 1796259594979
+    },
+    "1.3 Write property test for status derivation and example tests for the results threading": {
+      "status": "passed",
+      "lastRunTimestamp": 1796259596659
+    }
+  },
+  "executionHistory": {
+    "1.1 Add `AttemptOutcome`, `TrackedSkill`, `WordSkillStatus` and optional `ActivityResult` fields in `packages/shared`; thread `correct` through `sequencer.recordAttempt`, the results store and `ActivityRunner`, building outcomes per controller rules (including the Spelling completion marker)": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259139860
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259143076
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259618755
+      }
+    ],
+    "1.2 Implement pure `deriveProgress(plan, outcomes)` in `packages/xr-behaviors` using the default word-identity rules": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259139937
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259619261
+      }
+    ],
+    "2.1 Add `services/backend/src/progress/` with the jsonl store (mutex, dedupe by id, caps), `POST` (open, strict validation against the stored plan, rate and size limits) and Bearer `GET`/`DELETE` routes, registered in the existing server": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259139963
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259620867
+      }
+    ],
+    "2.2 Add the Quest `reporter.ts` (localStorage queue, debounced flush, 30 s retry, silent failure) and call it from `ActivityRunner`": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259140022
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259622062
+      }
+    ],
+    "3.1 Add the `/progress` route and screen with word rows, skills, status labels, the non-clinical disclaimer, Delete progress, and entry points on the home screen and the Ready screen": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259140052
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259623427
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259912532
+      }
+    ],
+    "4.1 Add a pure `buildFlashcard` and a flashcard view on `/progress` for `needs-practice` pairs, reusing signed-URL `<model-viewer>` (tap to load), narration or sound effect audio, colour swatch and relation text, with Reveal": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259140073
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259912887
+      }
+    ],
+    "5.1 Run typecheck and build for all packages and apps; fix errors": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259140095
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259917796
+      }
+    ],
+    "5.2 STOP and ask the user to play Spelling (HEN, SEED, FENCE) and Listen (calf-moo) on `story-b817/page-1` on the Quest 3S, then confirm the dashboard and flashcards on the phone, including after a backend restart": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259140115
+      },
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259918623
+      },
+      {
+        "executionId": "18299f24-5e85-40f7-b48a-919333a0aeca",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796262910695
+      }
+    ],
+    "5.3 After user confirmation: add the README Spec 9 section with the non-clinical note and privacy notes, update `docs/hackathon/kiro-usage-log.md`, run the full regression suite once, then commit and push": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259140140
+      },
+      {
+        "executionId": "18299f24-5e85-40f7-b48a-919333a0aeca",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796262912917
+      },
+      {
+        "executionId": "18299f24-5e85-40f7-b48a-919333a0aeca",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796263014910
+      }
+    ],
+    "1. Shared contracts, capture and status derivation": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259619289
+      }
+    ],
+    "1.3 Write property test for status derivation and example tests for the results threading": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259619813
+      }
+    ],
+    "2. Backend storage, routes and Quest reporter": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259622128
+      }
+    ],
+    "2.3 Write property test for ingestion idempotence and examples for invalid batches": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259622794
+      }
+    ],
+    "3. Companion Vocabulary Progress dashboard": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259912570
+      }
+    ],
+    "4. Skill-specific flashcards": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259912920
+      }
+    ],
+    "4.2 Write example tests for `buildFlashcard` per skill, including the no-sound-effect case": [
+      {
+        "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796259916990
+      }
+    ],
+    "5. Validation, headset stop and release": [
+      {
+        "executionId": "18299f24-5e85-40f7-b48a-919333a0aeca",
+        "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",
+        "timestamp": 1796263014950
+      }
+    ]
+  }
+}

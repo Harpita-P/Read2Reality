@@ -24,12 +24,45 @@ export interface StoredPageSession {
 export interface ResultsStoreOptions {
   storage?: StorageLike;
   now?: () => Date;
+  /** Mints the session id of an item start (default: random). */
+  newSessionId?: () => string;
+}
+
+/** Extra context a controller may attach to a judged answer. */
+export interface AttemptInfo {
+  /** Colour word or spatial relation text (bounded plain text). */
+  detail?: string;
+  /** Overrides the item's default word (e.g. the subject that was dropped). */
+  wordKey?: string;
+}
+
+/** One logged judged answer (or the completion marker) of an item, in order. */
+export interface ItemAttempt {
+  activityId: string;
+  sessionId: string;
+  /** 0-based position within the session. */
+  n: number;
+  correct: boolean;
+  /** ISO 8601 */
+  at: string;
+  detail?: string;
+  wordKey?: string;
 }
 
 export interface ResultsStore {
   /** Begin (or restart) tracking an item. Discards any open record for the same id. */
   start(info: ResultItemInfo): void;
-  attempt(activityId: string): void;
+  /**
+   * Counts an attempt. A boolean `correct` also appends to the outcome log (and returns the entry);
+   * without it only the count changes, as before.
+   */
+  attempt(activityId: string, correct?: boolean, info?: AttemptInfo): ItemAttempt | undefined;
+  /** Appends a log entry that is not an attempt (the Word Building completion marker). */
+  note(activityId: string, correct: boolean, detail: string): ItemAttempt | undefined;
+  /** The outcome log since the last `clear()`, in order (not persisted). */
+  log(): ItemAttempt[];
+  /** Subscribes to new log entries. Returns the unsubscribe. */
+  onLog(listener: (entry: ItemAttempt) => void): () => void;
   hint(activityId: string): void;
   replay(activityId: string): void;
   /** Finalise as completed and record the result. */
@@ -53,6 +86,10 @@ interface OpenRecord {
   hints: number;
   replays: number;
   startedAt: string;
+  sessionId: string;
+  logged: number;
+  firstCorrect?: boolean;
+  incorrect: number;
 }
 
 const isNonNegInt = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v) && v >= 0;
@@ -77,7 +114,28 @@ export function isActivityResult(v: unknown): v is ActivityResult {
 
 export function createResultsStore(options: ResultsStoreOptions = {}): ResultsStore {
   const now = options.now ?? (() => new Date());
+  const newSessionId =
+    options.newSessionId ??
+    (() => Array.from({ length: 12 }, () => Math.floor(Math.random() * 36).toString(36)).join(''));
   const open = new Map<string, OpenRecord>();
+  const logged: ItemAttempt[] = [];
+  const listeners = new Set<(e: ItemAttempt) => void>();
+  const append = (rec: OpenRecord, correct: boolean, detail?: string, wordKey?: string): ItemAttempt => {
+    const entry: ItemAttempt = {
+      activityId: rec.info.activityId,
+      sessionId: rec.sessionId,
+      n: rec.logged++,
+      correct,
+      at: now().toISOString(),
+      ...(detail !== undefined ? { detail } : {}),
+      ...(wordKey !== undefined ? { wordKey } : {}),
+    };
+    logged.push(entry);
+    for (const l of [...listeners]) {
+      try { l(entry); } catch { /* a listener never breaks the activity */ }
+    }
+    return entry;
+  };
   let results: ActivityResult[] = [];
 
   const finish = (activityId: string, completed: boolean): ActivityResult | undefined => {
@@ -94,6 +152,9 @@ export function createResultsStore(options: ResultsStoreOptions = {}): ResultsSt
       assistance: { skips: completed ? 0 : 1, hints: rec.hints, replays: rec.replays },
       startedAt: rec.startedAt,
       endedAt: now().toISOString(),
+      sessionId: rec.sessionId,
+      ...(rec.firstCorrect !== undefined ? { firstAttemptCorrect: rec.firstCorrect } : {}),
+      ...(rec.incorrect > 0 ? { incorrectAttempts: rec.incorrect } : {}),
     };
     results = results.filter((r) => r.activityId !== activityId);
     results.push(result);
@@ -107,9 +168,29 @@ export function createResultsStore(options: ResultsStoreOptions = {}): ResultsSt
 
   return {
     start(info) {
-      open.set(info.activityId, { info, attempts: 0, hints: 0, replays: 0, startedAt: now().toISOString() });
+      open.set(info.activityId, {
+        info, attempts: 0, hints: 0, replays: 0, startedAt: now().toISOString(),
+        sessionId: newSessionId(), logged: 0, incorrect: 0,
+      });
     },
-    attempt: (id) => bump(id, 'attempts'),
+    attempt(id, correct, info) {
+      const rec = open.get(id);
+      if (!rec) return undefined;
+      rec.attempts += 1;
+      if (typeof correct !== 'boolean') return undefined;
+      rec.firstCorrect ??= correct;
+      if (!correct) rec.incorrect += 1;
+      return append(rec, correct, info?.detail, info?.wordKey);
+    },
+    note(id, correct, detail) {
+      const rec = open.get(id);
+      return rec ? append(rec, correct, detail) : undefined;
+    },
+    log: () => logged.map((e) => ({ ...e })),
+    onLog(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
     hint: (id) => bump(id, 'hints'),
     replay: (id) => bump(id, 'replays'),
     complete: (id) => finish(id, true),
@@ -117,6 +198,7 @@ export function createResultsStore(options: ResultsStoreOptions = {}): ResultsSt
     all: () => results.map((r) => ({ ...r, assistance: { ...r.assistance } })),
     clear() {
       open.clear();
+      logged.length = 0;
       results = [];
     },
     save(bookId, pageId) {

@@ -174,6 +174,9 @@ export function Ready() {
       )}
 
       <div className="row">
+        <Link to="/progress">See vocabulary progress</Link>
+      </div>
+      <div className="row">
         <Button onClick={makeAnother}>Make another story</Button>
         {hasImage && !imageGone && (
           <Button variant="danger" onClick={deletePhoto} disabled={deleting}><TrashIcon />Delete my page photo</Button>

@@ -173,7 +173,7 @@ export function createColorController(): ActivityController {
         const color = selected!;
         const correct = color === correctColor;
         busy = true;
-        controller.onAttempt?.(correct);
+        controller.onAttempt?.(correct, { detail: color });
         for (const m of materials) m.tint(PALETTE_HEX[color], TINT_MS);
         if (!ctx.reducedMotion) paintBurst.spawn(touchPoint(instanceId), PALETTE_HEX[color]);
 

@@ -37,4 +37,10 @@ export interface ActivityResult {
   startedAt: string;
   /** ISO 8601 */
   endedAt: string;
+  /** Optional (Spec 9); older stored results lack these. */
+  sessionId?: string;
+  /** Whether the first judged answer was correct; absent when nothing was judged. */
+  firstAttemptCorrect?: boolean;
+  /** Judged answers that were incorrect. */
+  incorrectAttempts?: number;
 }

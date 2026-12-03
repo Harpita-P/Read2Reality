@@ -4,6 +4,10 @@ import type {
 } from './types';
 
 import { createPairing, extractPairParam } from './pairing';
+import type { TrackedSkill } from '@wonderpages/shared';
+export interface WordSkill { skill: TrackedSkill; status: 'mastered' | 'needs-practice'; detail?: string; lastPracticedAt?: string; source: { bookId: string; pageId: string } }
+export interface ProgressWord { word: string; label: string; skills: WordSkill[] }
+export interface ProgressWords { words: ProgressWord[] }
 // ---- Pairing token ------------------------------------------------------------------------------------
 /** Fired when any authenticated request gets a 401. The pairing store re-checks the token before dropping it. */
 export const UNAUTHORIZED_EVENT = 'r2r:unauthorized';
@@ -113,6 +117,8 @@ export const api = {
   fallbackDirect: (id: string) => json<JobSnapshot>('POST', `/api/jobs/${seg(id)}/fallback-direct`, {}),
   /** Only `mark-failed` needs no task id; adopt-* decisions are not offered in the UI. */
   reconcile: (id: string, requirementKey: string) => json<unknown>('POST', `/api/jobs/${seg(id)}/reconcile`, { requirementKey, decision: 'mark-failed' }),
+  progressWords: () => request<ProgressWords>('GET', '/api/progress/words'),
+  clearProgress: () => request<{ deleted: number }>('DELETE', '/api/progress/words'),
   signPreview: (path: string) => request<{ url: string; expiresAt?: string }>('GET', `/api/previews/sign?path=${seg(path)}`),
   listJobs: () => request<JobSnapshot[]>('GET', '/api/jobs'),
   voices: (kind: 'narrator' | 'character') => request<VoiceInfo[] | { voices: VoiceInfo[] }>('GET', `/api/voices?for=${kind}`)

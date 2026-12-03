@@ -377,3 +377,20 @@ Uploads are stored only under the gitignored `.generation/<book>/pages/<page>/` 
 - Conversation answers can mention details that are not in the story (prompt grounding is a follow-up).
 - No wireless launch; the pairing token appears in the terminal.
 Live validation, with real spend numbers: `docs/hackathon/spec8-live-validation.md`.
+
+## Vocabulary tracking and parent flashcards (Spec 9)
+The Quest records how the child does in each vocabulary activity, and the companion shows it to the parent as a Learning Dashboard at `/progress` (overview metrics, skill-composition donut, per-skill mastery bars, simple insights, and a word collection with 3D previews and flashcards for words that need practice). No AI calls, accounts or cloud database are involved; words and skills are derived at read time from each package's `experience.json` plan.
+### API routes
+- `POST /api/progress/:book/:page`: Quest outcomes. Open (the headset has no token), but behind the Origin/Host allowlist, a per-IP rate limit, a 16 KB body limit and strict validation against the stored plan; one invalid item rejects the whole batch.
+- Bearer-token routes: `GET /api/progress` (per-page counts), `GET /api/progress/:book/:page`, `DELETE /api/progress/:book/:page`, `GET /api/progress/words` (practiced words across parent-generated experiences) and `DELETE /api/progress/words`.
+### Storage
+Append-only JSON Lines at `.generation/<book>/progress/<page>.jsonl` (gitignored, local to the machine running the API).
+### Mastery rules
+A word and skill is `mastered` when the first attempt of its activity item, in the most recent session that has an attempt, is correct; otherwise it is `needs-practice`; unattempted pairs are `not-practiced`. The latest session decides, so a word can move back to needs practice. Percentages use distinct practiced word-skill pairs, not attempts.
+### Not a clinical tool
+The dashboard is a practice overview for parents. It is not a formal learning assessment or a clinical intervention.
+### Privacy
+Progress stays on your machine in the gitignored `.generation/` folder and is never shared with third parties. "Clear practice history" on the dashboard deletes the progress files of parent-generated pages (`DELETE /api/progress/words`), and a single page's file can be deleted with `DELETE /api/progress/:book/:page`.
+### Limitations
+- The Quest `POST` is unauthenticated (accepted for the MVP). Another device on the same LAN that can reach the API could post fake outcomes. They are validated against the plan, so they can only change labels on that page, and the parent can delete a page's progress at any time.
+- Progress is local only; there is no cross-device sync or cross-book analytics.

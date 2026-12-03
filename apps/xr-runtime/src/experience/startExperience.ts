@@ -34,6 +34,7 @@ import { StageMotion, setActiveStageMotion } from '../stage/StageMotion';
 import { createStageRoot } from '../stage/StageRoot';
 import { setInstanceCountProvider } from '../systems/PerformanceSystem';
 import { createActivityBridge } from '../activities/activityBridge';
+import { createProgressReporter } from '../activities/reporter';
 import { createActivityRunner, type ActivityRunner } from '../activities/ActivityRunner';
 import { createActivityScene } from '../activities/ActivityScene';
 import { createDiscoveryBridge } from '../discovery/discoveryBridge';
@@ -281,6 +282,13 @@ export async function startExperience(
       getPackage: () => loadedPkg,
     });
     const activityBridge = createActivityBridge({ bookId, pageId });
+    const progressReporter = createProgressReporter({ bookId, pageId });
+    const flushProgress = (): void => void progressReporter.flush();
+    world.renderer.xr.addEventListener('sessionend', flushProgress);
+    cleanups.push(() => {
+      world.renderer.xr.removeEventListener('sessionend', flushProgress);
+      progressReporter.dispose();
+    });
     activities = createActivityRunner({
       world,
       stageRoot,
@@ -299,6 +307,7 @@ export async function startExperience(
       camera: world.camera,
       getPackage: () => loadedPkg,
       results: activityBridge,
+      reporter: progressReporter,
       zone,
       reducedMotion,
     });

@@ -5,6 +5,7 @@ import { usePairing } from './api/usePairing';
 import { JobProvider, useJob } from './state/JobContext';
 import { Pair } from './screens/Pair';
 import { Generate } from './screens/Generate';
+import { Progress } from './screens/Progress';
 import { Ready } from './screens/Ready';
 import { Review } from './screens/Review';
 import { Start } from './screens/Start';
@@ -56,6 +57,7 @@ export function App() {
               <Route path="/review" element={<Review />} />
               <Route path="/generate" element={<Generate />} />
               <Route path="/ready" element={<Ready />} />
+              <Route path="/progress" element={<Progress />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

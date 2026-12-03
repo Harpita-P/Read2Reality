@@ -2,6 +2,7 @@
 //
 // Threat model note: both Vite dev servers proxy `/api`, so every request reaches this server from
 // 127.0.0.1 and the API cannot tell the phone from the headset. Therefore:
+//  - POST /api/progress/:book/:page is open too (outcomes only; reads and deletes need the token);
 //  - GET /api/experiences/**, GET /api/conversation/audio/** and the Quest-side POSTs to /api/speech/token
 //    and /api/conversation/turn stay open exactly as before (the headset has no Pairing_Token);
 //  - everything that writes, every /api/jobs/** route (including SSE) and /api/previews/sign need the token;
@@ -35,6 +36,8 @@ export function requiresAuth(method: string, path: string): boolean {
   if (path === '/api/jobs' || path.startsWith('/api/jobs/')) return true;
   if (path === '/api/previews/sign' || path === '/api/voices' || path === '/api/session') return true; // /api/session: lets the companion check a stored token
   if (path === '/api/stories' || path.startsWith('/api/stories/')) return true; // story text and uploads are private, reads included
+  // Progress: the Quest POST is open (no token on the headset; known limitation, see progress/handler.ts); reads and deletes need it.
+  if (path === '/api/progress' || path.startsWith('/api/progress/')) return !(method === 'POST' && /^\/api\/progress\/[^/]+\/[^/]+$/.test(path));
   if (OPEN_POSTS.has(path)) return false;
   return isMutating(method);
 }
@@ -111,9 +114,9 @@ export class RateLimiter {
 }
 
 /** Per-minute limits by route group. */
-export const RATE_LIMITS: Record<string, number> = { jobs: 600, stories: 60, previews: 600, session: 120, write: 120, 'auth-fail': 20 };
+export const RATE_LIMITS: Record<string, number> = { jobs: 600, stories: 60, previews: 600, session: 120, write: 120, progress: 240, 'auth-fail': 20 };
 
 export function routeGroup(path: string): string {
   const g = path.split('/')[2] ?? '';
-  return g === 'jobs' || g === 'stories' || g === 'previews' || g === 'session' ? g : 'write';
+  return g === 'jobs' || g === 'stories' || g === 'previews' || g === 'session' || g === 'progress' ? g : 'write';
 }
