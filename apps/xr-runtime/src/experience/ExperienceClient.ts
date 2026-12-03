@@ -60,7 +60,7 @@ function normalizeUrls(
   let problem: string | undefined;
   const normalizeManifests = (holder: Rec, label: string): Rec => {
     const result: Rec = { ...holder };
-    for (const dir of ['assets', 'sounds', 'narration'] as const) {
+    for (const dir of ['assets', 'sounds', 'narration', 'pronunciations'] as const) {
       const manifest = holder[dir];
       if (!isRec(manifest)) continue;
       const next: Rec = {};

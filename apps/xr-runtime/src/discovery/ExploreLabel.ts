@@ -8,7 +8,10 @@
 // already sits above the same object, the label rises above it so the two never overlap.
 // The per-frame path allocates nothing: temporaries are module-level and reused.
 //
-// Grab safety: the plate is not raycastable, and the Explore pill is only pokeable while the object is
+// A round speaker button sits beside the plate (touch-to-hear): poking it asks the host to speak the name
+// (the object itself never plays anything). It is shown only when the host says the entity can speak.
+//
+// Grab safety: the plate is not raycastable, and the Explore pill and speaker button are only pokeable while the object is
 // NOT held (it becomes pokeable on release, then lingers). While a hand holds the object nothing of the
 // label can be hit by the touch or grab pointers, and no PokeInteractable is added mid-grab.
 import { Group, Mesh, MeshBasicMaterial, PlaneGeometry, Vector3, type Box3, type Object3D } from 'three';
@@ -18,10 +21,16 @@ import { createCanvasLabel, defaultCanvasFactory, type CanvasFactory, type Canva
 import { computeLocalBounds, worldTopAndCentre } from '../ui/followBounds';
 import { drawGlyph } from '../ui/glyphs';
 import { createPillButton, type PillButton } from '../ui/PillButton';
+import { NAME_SPEAK_ID } from '../touchToHear/TouchToHear';
 
 export const EXPLORE_ID = 'wp-explore';
 export const EXPLORE_PILL_WIDTH = 0.17;
 export const EXPLORE_PILL_HEIGHT = 0.055;
+/** Round speaker button beside the plate: same height as the Explore pill (5.5 cm hit area). */
+export const SPEAKER_SIZE = EXPLORE_PILL_HEIGHT;
+const SPEAKER_GAP = 0.008;
+const SPEAKER_IDLE = { text: '', glyph: 'speaker', glyphSide: 'left', fill: '#1f7a8c', ink: '#ffffff' } as const;
+const SPEAKER_PLAYING = { text: '', glyph: 'speaker', glyphSide: 'left', fill: '#f2b84a', ink: '#2f3a56' } as const;
 const PLATE_WIDTH = 0.2;
 const PLATE_HEIGHT = 0.052;
 const PLATE_PPM = 1900;
@@ -40,6 +49,8 @@ export interface ExploreTarget {
   key: string;
   object: Object3D;
   word: string;
+  /** False for a name-only panel (touch-to-hear on an entity without a Discovery): no Explore pill. Default true. */
+  explore?: boolean;
 }
 
 export interface ExploreLabelOptions {
@@ -50,6 +61,12 @@ export interface ExploreLabelOptions {
   clearanceFor?(object: Object3D): number;
   /** Called when the Explore pill is pressed. */
   onExplore(key: string): void;
+  /** Touch-to-hear speaker button. Absent: no button. `key` is the shown instance id. */
+  speaker?: {
+    canSpeak(key: string): boolean;
+    speaking(key: string): boolean;
+    onSpeak(key: string): void;
+  };
   createCanvas?: CanvasFactory;
   subscribe?: (listener: (event: InteractionEvent) => void) => () => void;
 }
@@ -119,6 +136,34 @@ export function createExploreLabel(options: ExploreLabelOptions): ExploreLabel {
   pill.mesh.position.set(0, 0, 0.002);
   pill.setVisible(false);
 
+  const speaker: PillButton | undefined = options.speaker
+    ? createPillButton({
+        world: options.world,
+        mount,
+        id: NAME_SPEAK_ID,
+        widthMeters: SPEAKER_SIZE,
+        heightMeters: SPEAKER_SIZE,
+        face: SPEAKER_IDLE,
+        createCanvas: options.createCanvas,
+      })
+    : undefined;
+  if (speaker) {
+    speaker.mesh.position.set(PLATE_WIDTH / 2 + SPEAKER_GAP + SPEAKER_SIZE / 2, EXPLORE_PILL_HEIGHT / 2 + PLATE_GAP + PLATE_HEIGHT / 2, 0.002);
+    speaker.setVisible(false);
+  }
+  let speakerPlaying = false;
+  /** Shows the button only when the held/gating rules allow it, and lights it while the clip plays. */
+  const syncSpeaker = (): void => {
+    if (!speaker || !options.speaker) return;
+    const key = active?.key;
+    const show = key !== undefined && !held && options.speaker.canSpeak(key);
+    speaker.setVisible(show);
+    const playing = show && options.speaker.speaking(key);
+    if (playing !== speakerPlaying) {
+      speakerPlaying = playing;
+      speaker.setFace(playing ? SPEAKER_PLAYING : SPEAKER_IDLE);
+    }
+  };
   const plateLabel: CanvasLabel = createCanvasLabel(
     Math.round(PLATE_WIDTH * PLATE_PPM),
     Math.round(PLATE_HEIGHT * PLATE_PPM),
@@ -152,11 +197,16 @@ export function createExploreLabel(options: ExploreLabelOptions): ExploreLabel {
     hideIn = undefined;
     group.visible = false;
     pill.setVisible(false);
+    speaker?.setVisible(false);
   };
 
   const unsubscribe = subscribe((e) => {
     if (e.type !== 'poke' || e.entityId !== EXPLORE_ID || !active || !pill.visible) return;
     options.onExplore(active.key);
+  });
+  const unsubscribeSpeak = subscribe((e) => {
+    if (e.type !== 'poke' || e.entityId !== NAME_SPEAK_ID || !active || !speaker?.visible) return;
+    options.speaker?.onSpeak(active.key);
   });
 
   return {
@@ -180,14 +230,16 @@ export function createExploreLabel(options: ExploreLabelOptions): ExploreLabel {
         drawnWord = next.word;
         plateLabel.redraw((ctx, w, h) => drawPlate(ctx, w, h, next.word));
       }
-      pill.setVisible(!held);
+      pill.setVisible(!held && next.explore !== false);
+      syncSpeaker();
       if (!same) group.visible = false; // until its first placement, so it never flashes at the origin
     },
     release() {
       if (!active) return;
       held = false;
       hideIn = EXPLORE_LINGER_SECONDS;
-      pill.setVisible(true);
+      pill.setVisible(active.explore !== false);
+      syncSpeaker();
     },
     hide,
     update(dt) {
@@ -196,6 +248,7 @@ export function createExploreLabel(options: ExploreLabelOptions): ExploreLabel {
         hideIn -= Math.max(0, dt);
         if (hideIn <= 0) return hide();
       }
+      syncSpeaker();
       const object = active.object;
       if (!bounds || bounds.isEmpty()) return;
       const top = worldTopAndCentre(object, bounds, centre);
@@ -215,8 +268,10 @@ export function createExploreLabel(options: ExploreLabelOptions): ExploreLabel {
       if (disposed) return;
       disposed = true;
       unsubscribe();
+      unsubscribeSpeak();
       hide();
       pill.dispose();
+      speaker?.dispose();
       try {
         entity.destroy();
       } catch (err) {

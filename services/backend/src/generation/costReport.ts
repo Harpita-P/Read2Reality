@@ -18,6 +18,7 @@ import { conversationPlanned, readPersonas } from './conversationRequirements';
 import { planFeatures } from './features';
 import { decide, totals, type Ledger } from './ledger';
 import { pageNarration } from './narration';
+import { pagePronunciations } from './pronunciation';
 import { readPlan } from './page';
 import type { Paths } from './paths';
 import { requirementId, requirementsFromPlan, type PlannedRequirement } from './requirements';
@@ -37,7 +38,9 @@ function plannedRequirements(paths: Paths, bookId: string, pageId: string, featu
   const n = features.narration ? pageNarration(paths, bookId, pageId, plan) : undefined;
   const stored = features.conversations ? readPersonas(paths, pageId) : undefined;
   const conv = stored ? conversationPlanned(bookId, stored.personas) : [];
-  return [...base, ...(n ? n.generated : []), ...conv];
+  // Touch-to-hear name clips are narrator speech: planned (and priced) whenever the page has Read Aloud.
+  const pron = features.narration ? pagePronunciations(paths, bookId, pageId, plan) : undefined;
+  return [...base, ...(n ? n.generated : []), ...(pron ? pron.generated : []), ...conv];
 }
 
 export function buildCostReport(paths: Paths, pageId: string, ledger: Ledger, warnings: string[] = [], now: Date = new Date()): CostReport {
@@ -59,6 +62,7 @@ export function buildCostReport(paths: Paths, pageId: string, ledger: Ledger, wa
   let reusedAssets = 0;
   let newSounds = 0;
   let narrationChars = 0;
+  let pronunciationChars = 0;
   let greetingChars = 0;
   let credits = 0;
 
@@ -96,6 +100,7 @@ export function buildCostReport(paths: Paths, pageId: string, ledger: Ledger, wa
       const chars = reused ? 0 : inputs.text.length;
       const c = chars * creditsPerCharacter(inputs.modelId);
       if (r.role === 'greeting' || r.role === 'fallback') greetingChars += chars;
+      else if (inputs.pronunciation) pronunciationChars += chars;
       else narrationChars += chars;
       credits += c;
       requirements.push({ key: r.key, kind: 'narration', role, label, status: reused ? 'reused' : 'new', estCredits: c, estChars: chars });
@@ -138,14 +143,15 @@ export function buildCostReport(paths: Paths, pageId: string, ledger: Ledger, wa
       meshyCredits,
       newSounds,
       narrationCharacters: narrationChars,
+      ...(pronunciationChars > 0 ? { pronunciationCharacters: pronunciationChars } : {}),
       greetingCharacters: greetingChars,
       elevenLabsCredits: credits,
       conversationRuntimeAllowance: allowance,
     },
-    estimatedMinutes: rounds * MINUTES_PER_ASSET_PAIR + (newSounds + narrationChars + greetingChars > 0 ? 1 : 0),
+    estimatedMinutes: rounds * MINUTES_PER_ASSET_PAIR + (newSounds + narrationChars + pronunciationChars + greetingChars > 0 ? 1 : 0),
     alreadySpent,
     ...(cover ? { cover } : {}),
-    suggestedCaps: { maxMeshyCredits: meshyCredits, maxElevenLabsCharacters: narrationChars, maxSounds: newSounds, conversationCharacters: hasPersonas ? greetingChars + allowance : 0 },
+    suggestedCaps: { maxMeshyCredits: meshyCredits, maxElevenLabsCharacters: narrationChars + pronunciationChars, maxSounds: newSounds, conversationCharacters: hasPersonas ? greetingChars + allowance : 0 },
     note: CUMULATIVE_NOTE,
     ...(notes.length > 0 ? { warnings: notes } : {}),
   };

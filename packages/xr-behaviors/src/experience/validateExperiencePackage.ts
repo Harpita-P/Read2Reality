@@ -21,7 +21,7 @@ export function isSafeId(s: unknown): s is string {
 }
 
 /** `<dir>/<name>` with a plain file name: no separators, no `..`, no NUL, no absolute or drive paths. */
-export function isSafeFileRef(ref: unknown, dir: 'assets' | 'sounds' | 'narration' | 'characters'): ref is string {
+export function isSafeFileRef(ref: unknown, dir: 'assets' | 'sounds' | 'narration' | 'characters' | 'pronunciations'): ref is string {
   if (typeof ref !== 'string') return false;
   const prefix = `${dir}/`;
   if (!ref.startsWith(prefix)) return false;
@@ -43,6 +43,7 @@ export type PackageIssueCode =
   | 'INVALID_DISCOVERY'
   | 'INVALID_NARRATION'
   | 'INVALID_CHARACTER'
+  | 'INVALID_PRONUNCIATION'
   | 'INVALID_FIELD'
   | 'TOO_MANY_ISSUES';
 
@@ -92,7 +93,7 @@ function checkId(out: Issues, path: string, v: unknown): boolean {
   return false;
 }
 
-function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'sounds' | 'narration' | 'characters'): void {
+function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'sounds' | 'narration' | 'characters' | 'pronunciations'): void {
   if (typeof url !== 'string') {
     out.add('MISSING_FIELD', path, 'url must be a string.');
   } else {
@@ -104,6 +105,26 @@ function checkUrl(out: Issues, path: string, url: unknown, dir: 'assets' | 'soun
   }
 }
 
+const MAX_PRONUNCIATIONS = 64;
+/** Optional touch-to-hear manifest: per entity slug a short clip with the spoken word. Absent in older packages. */
+function checkPronunciations(out: Issues, input: Rec): void {
+  if (input.pronunciations === undefined) return;
+  const m = input.pronunciations;
+  if (!isRec(m) || Object.keys(m).length > MAX_PRONUNCIATIONS) {
+    return out.add('INVALID_PRONUNCIATION', 'pronunciations', `pronunciations must be an object of at most ${MAX_PRONUNCIATIONS} entries keyed by entity slug.`);
+  }
+  for (const [slug, entry] of Object.entries(m)) {
+    const p = `pronunciations.${slug}`;
+    checkId(out, p, slug);
+    if (!isRec(entry)) {
+      out.add('INVALID_PRONUNCIATION', p, 'Pronunciation entry must be an object.');
+      continue;
+    }
+    checkUrl(out, `${p}.url`, entry.url, 'pronunciations');
+    if (typeof entry.word !== 'string' || entry.word.trim() === '' || entry.word.length > 80) out.add('INVALID_PRONUNCIATION', `${p}.word`, 'word must be text of 1 to 80 characters.');
+    if (!isFiniteNum(entry.durationSeconds) || entry.durationSeconds < 0) out.add('INVALID_PRONUNCIATION', `${p}.durationSeconds`, 'Must be a finite number of at least 0.');
+  }
+}
 const MAX_NARRATION_WORDS = 400;
 /** Optional Read Aloud manifest: per sentence a safe audio file and ordered word timings. */
 function checkNarration(out: Issues, input: Rec, plan: Rec): void {
@@ -374,6 +395,7 @@ export function validateExperiencePackage(input: unknown): PackageValidationResu
   checkDiscoveries(out, input, plan, storyAssetIds);
   checkNarration(out, input, plan);
   checkCharacters(out, input);
+  checkPronunciations(out, input);
   if (Array.isArray(plan.soundRequirements)) {
     plan.soundRequirements.forEach((req: unknown, i: number) => {
       if (isRec(req)) checkId(out, `plan.soundRequirements[${i}].soundId`, req.soundId);

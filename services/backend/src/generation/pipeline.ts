@@ -11,6 +11,7 @@ import { conductorSeed, type CrewPhase, crewOutcome, type CrewOutcome, runConduc
 import { assertNoSpendApprovals, finalizePlan } from './planPhase';
 import { generateDirect, type DirectOptions, type DirectResult } from './direct';
 import { buildPackage, type PackageResult } from './packaging';
+import { pronunciationsQuietly } from './pronunciation';
 import { pageFiles, recordStory, writeRunMarker } from './page';
 import { bookPaths, GenerationError } from './paths';
 import { readRunConfig, revokeAllApprovals } from './runConfig';
@@ -92,6 +93,7 @@ export async function generateExperience(o: GenerateExperienceOptions): Promise<
   }
   const ctx = createContext(paths.root, o.bookId);
   const warnings = outcome.ok ? [] : [`Crew run ended with ${outcome.code}: ${outcome.message}`];
+  await pronunciationsQuietly(ctx, o.pageId); // touch-to-hear names: deterministic TypeScript, no agent, optional and non-fatal
   const pkg = buildPackage(paths, o.pageId, ctx.ledger, {
     mode: 'crew',
     startedAt,

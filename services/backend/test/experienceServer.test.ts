@@ -203,6 +203,31 @@ describe('discovery manifests', () => {
     expect((await get(`${BASE}/farm-book/page-3/files/assets/stray.glb`)).status).toBe(404);
   });
 });
+describe('pronunciations manifest', () => {
+  beforeAll(() => {
+    writePackage('farm-book', 'page-5');
+    const dir = join(root, 'experiences', 'farm-book', 'page-5');
+    const file = join(dir, 'experience.json');
+    const pkg = JSON.parse(readFileSync(file, 'utf8'));
+    pkg.pronunciations = { hen: { word: 'hen', url: 'pronunciations/hen.mp3', durationSeconds: 0.7, sha256: 'abc', bytes: 9 } };
+    mkdirSync(join(dir, 'pronunciations'), { recursive: true });
+    writeFileSync(join(dir, 'pronunciations', 'hen.mp3'), 'ID3-hen');
+    writeFileSync(join(dir, 'pronunciations', 'stray.mp3'), 'ID3-stray');
+    writeFileSync(file, JSON.stringify(pkg));
+  });
+  it('resolves clip URLs and serves only files named in the manifest', async () => {
+    const pkg = JSON.parse((await get(`${BASE}/farm-book/page-5`)).body);
+    expect(pkg.pronunciations.hen.url).toBe(`${BASE}/farm-book/page-5/files/pronunciations/hen.mp3`);
+    const ok = await get(`${BASE}/farm-book/page-5/files/pronunciations/hen.mp3`);
+    expect(ok.status).toBe(200);
+    expect(ok.body).toBe('ID3-hen');
+    expect((await get(`${BASE}/farm-book/page-5/files/pronunciations/stray.mp3`)).status).toBe(404);
+    expect((await get(`${BASE}/farm-book/page-5/files/pronunciations/..%2Fexperience.json`)).status).toBe(400);
+  });
+  it('packages without the field are unchanged', async () => {
+    expect(JSON.parse((await get(`${BASE}/farm-book/page-4`)).body).pronunciations).toBeUndefined();
+  });
+});
 describe('narration manifest', () => {
   beforeAll(() => {
     writePackage('farm-book', 'page-4');

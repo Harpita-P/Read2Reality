@@ -415,7 +415,7 @@ export async function runNarrationStep(ctx: StepContext, key: string): Promise<S
   if (!claimSubmit(ctx, key, 'reserved', 'generate', () => true, true)) return finish(ctx, entry, 'busy', false, false, 'Claimed by another worker.');
   let out: Awaited<ReturnType<NarrationProvider['synthesize']>>;
   try {
-    const { kind: _k, sentenceId: _s, role: _r, characterId: _c, ...req } = inputs;
+    const { kind: _k, sentenceId: _s, role: _r, characterId: _c, pronunciation: _p, ...req } = inputs;
     out = await ctx.narration().synthesize(req);
   } catch (err) {
     const e = failFromProvider(ctx, key, err);

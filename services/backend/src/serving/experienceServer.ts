@@ -22,7 +22,7 @@ export interface ExperienceHandlerOptions {
 
 export type ExperienceHandler = (req: IncomingMessage, res: ServerResponse, next?: () => void) => Promise<void>;
 
-type FileDir = 'assets' | 'sounds' | 'narration' | 'characters';
+type FileDir = 'assets' | 'sounds' | 'narration' | 'characters' | 'pronunciations';
 
 const CONTENT_TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary',
@@ -217,6 +217,7 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
       assets: rewrite(pkg.assets, 'assets'),
       sounds: rewrite(pkg.sounds, 'sounds'),
       ...(pkg.narration ? { narration: rewriteNarration(pkg.narration) } : {}),
+      ...(pkg.pronunciations ? { pronunciations: rewrite(pkg.pronunciations, 'pronunciations') } : {}),
       ...(pkg.characters
         ? {
             characters: pkg.characters.map((c) => ({
@@ -254,6 +255,8 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
         ? [loaded.pkg.assets, ...(disc ? [disc.assets] : [])]
         : dir === 'narration'
           ? [loaded.pkg.narration ?? {}]
+          : dir === 'pronunciations'
+            ? [loaded.pkg.pronunciations ?? {}]
           : dir === 'characters'
             ? // Character greeting and fallback audio (Talk to the Story).
               [Object.fromEntries((loaded.pkg.characters ?? []).flatMap((c) => [c.greeting, c.fallback]).map((a, i) => [String(i), { url: a.audioPath }]))]
@@ -379,7 +382,7 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
         await serveCover(req, res, bookId, head);
         return;
       }
-      if (files === 'files' && (dir === 'assets' || dir === 'sounds' || dir === 'narration' || dir === 'characters') && rawName !== undefined) {
+      if (files === 'files' && (dir === 'assets' || dir === 'sounds' || dir === 'narration' || dir === 'characters' || dir === 'pronunciations') && rawName !== undefined) {
         // Extra segments stay in the name so that a literal "/" or ".." is rejected with 400, not routed away.
         await serveFile(req, res, bookId, pageId, dir, [rawName, ...rest].join('/'), head);
         return;

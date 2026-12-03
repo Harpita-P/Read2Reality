@@ -7,6 +7,7 @@ import { buildPackage, type PackageResult } from './packaging';
 import { pageFiles, readAnalysis, readStory, readVisualContext, recordAnalysis, recordPlan, recordStory } from './page';
 import { GenerationError } from './paths';
 import { pageRequirements } from './narration';
+import { pronunciationsQuietly } from './pronunciation';
 import { runAssetStep, runNarrationStep, runSoundStep, type StepContext, type StepResult } from './steps';
 
 export interface DirectOptions {
@@ -76,6 +77,7 @@ export async function generateDirect(o: DirectOptions): Promise<DirectResult> {
       }
     };
     await Promise.all(Array.from({ length: Math.min(ctx.config.budget.maxConcurrency, Math.max(1, queue.length)) }, worker));
+    await pronunciationsQuietly(ctx, o.pageId); // touch-to-hear names: after narration, optional and non-fatal
     const pkg = buildPackage(paths, o.pageId, ledger, { mode: 'direct', startedAt, kiroCredits });
     return { package: pkg, steps, kiroCredits };
   } finally {

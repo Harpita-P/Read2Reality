@@ -18,6 +18,7 @@ import { DEFAULT_STAGE_CONFIG, toSceneGraph } from '@wonderpages/generation-engi
 import {
   comfortZoneFromReachBox,
   computeStagePose,
+  entityDisplayName,
   DEFAULT_STAGE_POSE_CONFIG,
   relevantEntitySlugs,
   yawFromQuaternion,
@@ -41,6 +42,8 @@ import { createActivityScene } from '../activities/ActivityScene';
 import { createDiscoveryBridge } from '../discovery/discoveryBridge';
 import { createConversationController } from '../conversation/ConversationController';
 import { createDiscoveryController } from '../discovery/DiscoveryController';
+import { createTouchToHear } from '../touchToHear/TouchToHear';
+import { touchToHearAllowed } from '@wonderpages/xr-behaviors';
 import { createStatusPanel, NEUTRAL_CONTINUE_MESSAGE, NEUTRAL_READY_MESSAGE } from '../ui/StatusPanel';
 import { createListenButtons } from '../ui/ListenButtons';
 import { createMicButton } from '../ui/MicButton';
@@ -348,6 +351,12 @@ export async function startExperience(
       },
     });
     cleanups.push(() => conversation.dispose());
+    // Touch-to-hear: a poke on any shown entity shows its name panel (the label below) and speaks its name.
+    // Its own audio context, so Listen sounds, Read Aloud and conversation audio are never touched.
+    const pronunciationPlayer = createSoundPlayer();
+    pronunciationPlayer.setGain(0.85);
+    cleanups.push(() => pronunciationPlayer.dispose());
+    let touchToHear: ReturnType<typeof createTouchToHear> | undefined;
     const discovery = createDiscoveryController({
       world,
       stageRoot,
@@ -378,11 +387,31 @@ export async function startExperience(
       getPackage: () => loadedPkg,
       getInstanceObject: (id) => sentenceStage.getInstanceObject(id),
       isBlocked: () => activityRunner.view !== 'idle',
+      nameFor: (slug) => (loadedPkg ? entityDisplayName(loadedPkg.plan, slug) : undefined),
+      speaker: {
+        canSpeak: (id) => touchToHear?.canSpeak(id) ?? false,
+        speaking: (id) => touchToHear?.speaking(id) ?? false,
+        onSpeak: (id) => touchToHear?.speak(id),
+      },
       bridge: createDiscoveryBridge({ bookId, pageId }),
       conversation,
       reducedMotion,
     });
     cleanups.push(() => discovery.dispose());
+    touchToHear = createTouchToHear({
+      player: pronunciationPlayer,
+      getPackage: () => loadedPkg,
+      slugOf: (instanceId) => director.getState().entities.find((e) => e.instanceIds.includes(instanceId))?.slug,
+      // Off while an assessed activity runs (so a name is never spoken as a hint), and while Discovery owns the stage.
+      enabled: () => touchToHearAllowed(activityRunner.view, { discoveryOpen: discovery.state !== 'idle', directorSuspended: director.suspended }),
+      activeVoices: () => ({
+        narration: narration.state !== 'idle',
+        conversation: conversation.state !== 'idle',
+        sound: soundPlayer.isPlaying(),
+        recognition: progression?.state === 'listening' || progression?.state === 'connecting',
+      }),
+    });
+    cleanups.push(() => touchToHear?.dispose());
 
     // --- Head anchoring and session start ------------------------------------------------------
     const xr = world.renderer.xr;
@@ -409,6 +438,7 @@ export async function startExperience(
     const onSessionStart = (): void => {
       // This handler runs inside the XR entry gesture: create and resume the audio context now.
       void soundPlayer.unlock();
+      void pronunciationPlayer.unlock();
       anchorPending = true; // place the stage once, after the first valid viewer pose
     };
     xr.addEventListener('sessionstart', onSessionStart);
@@ -423,6 +453,7 @@ export async function startExperience(
       narration.update(delta);
       activityRunner.update(delta);
       discovery.update(delta);
+      touchToHear?.update();
       if (anchorPending && recenter()) anchorPending = false;
     });
     cleanups.push(() => setExperienceTick(undefined));
@@ -488,6 +519,7 @@ export async function startExperience(
       return { director, panel, soundPlayer, activities, setInteractionMode: setMode, recenter, teardown: teardownAll };
     }
     loadedPkg = loaded.pkg;
+    touchToHear?.refresh();
     soundPlayer.load({ ...loaded.pkg.sounds, ...narrationAsSounds(loaded.pkg) });
     activityRunner.refresh();
     const count = loaded.pkg.plan.sentences.length;

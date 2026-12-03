@@ -106,6 +106,8 @@ export interface CostReport {
     newSounds: number;
     /** Read Aloud characters still to generate. */
     narrationCharacters: number;
+    /** Touch-to-hear name characters still to generate (counted in the narration cap and in elevenLabsCredits). Absent in older reports. */
+    pronunciationCharacters?: number;
     /** Greeting and fallback characters still to generate (Talk to the Story). */
     greetingCharacters: number;
     /** Estimated ElevenLabs credits for narration, greetings and fallbacks. */

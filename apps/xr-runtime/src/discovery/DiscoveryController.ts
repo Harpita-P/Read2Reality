@@ -60,6 +60,10 @@ export interface DiscoveryControllerOptions {
   getInstanceObject(instanceId: string): Object3D | undefined;
   /** True while something else owns the stage (the vocabulary activities). */
   isBlocked(): boolean;
+  /** The name to show for an entity without a Discovery (touch-to-hear). Absent: only Discovery entities get a label. */
+  nameFor?(slug: string): string | undefined;
+  /** Touch-to-hear speaker button on the name panel (instance ids). Absent: no button. */
+  speaker?: { canSpeak(instanceId: string): boolean; speaking(instanceId: string): boolean; onSpeak(instanceId: string): void };
   bridge: DiscoveryBridge;
   /** Talk to Me. Absent when the experience has no conversations. */
   conversation?: ConversationController;
@@ -128,6 +132,7 @@ export function createDiscoveryController(options: DiscoveryControllerOptions): 
       label.hide();
       if (slug) void open(slug);
     },
+    speaker: options.speaker,
     createCanvas: options.createCanvas,
   });
 
@@ -141,9 +146,11 @@ export function createDiscoveryController(options: DiscoveryControllerOptions): 
     const slug = slugOf(e.entityId);
     const pkg = options.getPackage();
     const discovery = slug && pkg ? findDiscovery(pkg, slug) : undefined;
-    const object = discovery ? options.getInstanceObject(e.entityId) : undefined;
-    if (!discovery || !object) return;
-    label.show({ key: e.entityId, object, word: discovery.word }, e.type === 'grab');
+    // An entity without a Discovery still gets its name panel (no Explore pill) when the host provides a name.
+    const word = discovery?.word ?? (slug ? options.nameFor?.(slug) : undefined);
+    const object = word ? options.getInstanceObject(e.entityId) : undefined;
+    if (!word || !object) return;
+    label.show({ key: e.entityId, object, word, ...(discovery ? {} : { explore: false }) }, e.type === 'grab');
   });
   const offEnd = subscribeEnd((e) => {
     if (label.key !== e.entityId) return;

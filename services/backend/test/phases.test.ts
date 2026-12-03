@@ -184,7 +184,10 @@ describe('CostReport', () => {
     updatePageFeatures(paths, PAGE, { narration: true, discoveries: false });
     const on = (await finalizePlan(paths, PAGE, ledger)).report;
     expect(on.totals.narrationCharacters).toBe(farmPlan.sentences.reduce((n, s) => n + s.text.length, 0));
-    expect(on.requirements.filter((r) => r.kind === 'narration')).toHaveLength(farmPlan.sentences.length);
+    expect(on.requirements.filter((r) => r.kind === 'narration' && !r.label.startsWith('pron-'))).toHaveLength(farmPlan.sentences.length);
+    // Touch-to-hear names are a separate small line, counted inside the narration cap.
+    expect(on.totals.pronunciationCharacters).toBeGreaterThan(0);
+    expect(on.suggestedCaps.maxElevenLabsCharacters).toBe(on.totals.narrationCharacters + on.totals.pronunciationCharacters!);
     const { paths: p2, ledger: l2 } = (() => {
       const paths2 = bookPaths(join(dir, 'b'), BOOK);
       const ledger2 = new Ledger(paths2.ledger, paths2.lock, BOOK);

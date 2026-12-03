@@ -2,7 +2,7 @@
 // scripts/generation/build.mjs). The `mcp` subcommand is the stdio MCP server that Crew agents
 // launch; every other subcommand is run by a person. stdout carries JSON (or MCP frames).
 import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { createContext } from './context';
 import { generationBin, installAgents } from './crew';
 import { generateExperience } from './pipeline';
@@ -22,6 +22,7 @@ import { writeBookTitle } from './bookMeta';
 import { buildCoverPrompt, checkCoverModels, coverModels, COVER_PIXELS, estimateCover, hasGeminiKey, promptHash, runCoverStep } from './cover';
 import { coverEstimateUsd, COVER_ESTIMATE_USD } from '@wonderpages/shared';
 import { coverQuietly } from './pipeline';
+import { addPronunciationsToPackage, estimatePronunciations, formatPronunciationReport, runPronunciationStep } from './pronunciation';
 import { DEFAULT_CONVERSATION_RUN_CONFIG } from '@wonderpages/shared';
 import { reconcile } from './steps';
 import { packageOnly, recoverPage } from './recover';
@@ -110,6 +111,12 @@ const USAGE = `usage: generation <command> [flags]
                                                     planning, no asset regeneration). --dry-run prints the prompt, model, size and estimated cost
                                                     with no network call. --check-model does a free GET of the model metadata (no generation).
                                                     Running it without --dry-run is the approval for that one image.
+  pronunciations --book <id> [--page <id>] [--dry-run]
+                                                    generate ONLY the missing touch-to-hear name clips of an existing page (narrator voice,
+                                                    speed 0.8; cached, one clip per distinct name) and add the "pronunciations" field and the
+                                                    clip files to its experience package; nothing else is regenerated or changed.
+                                                    --dry-run lists the entities, clips, characters and estimated credits with no network call.
+                                                    Running it without --dry-run is the approval for exactly those characters.
   status --book <id> [--page <id>]
   reconcile --book <id> --key <key> (--adopt-preview <id> | --adopt-refine <id> | --mark-failed)
 common: --root <dir> (default: current directory)`;
@@ -327,6 +334,29 @@ export async function main(argv: string[]): Promise<number> {
       const r = await runCoverStep(paths, { pageId, approved: true, ...(flags.force === true ? { force: true } : {}) });
       out({ ok: r.status === 'generated' || r.status === 'reused', cover: r });
       return r.status === 'generated' || r.status === 'reused' ? 0 : 1;
+    }
+    case 'pronunciations': {
+      const pageId = typeof flags.page === 'string' ? page() : 'page-1';
+      const paths = bookPaths(root, book());
+      if (!existsSync(pageFiles(paths, pageId).plan)) throw new GenerationError('MISSING_PLAN', 'This page has no plan yet.');
+      const ledger = new Ledger(paths.ledger, paths.lock, book());
+      const report = estimatePronunciations(paths, pageId, ledger);
+      if (!report) throw new GenerationError('NO_NARRATOR', 'This page has no narrator; run plan-narration first (pronunciations use the narrator voice).');
+      process.stderr.write(formatPronunciationReport(report) + '\n');
+      const summary = { book: book(), page: pageId, voiceId: report.voiceId, modelId: report.modelId, speed: report.speed, entities: report.entities.length, clips: report.clips, clipsToGenerate: report.clipsToGenerate, characters: report.charactersToGenerate, estimatedCredits: report.estimatedCredits, words: report.entities.map((e) => ({ slug: e.slug, word: e.word, cached: e.cached })) };
+      if (flags['dry-run'] === true) {
+        out({ ok: true, dryRun: true, ...summary });
+        return 0;
+      }
+      const ctx = createContext(root, book());
+      try {
+        const r = await runPronunciationStep(ctx, pageId, { approved: true });
+        const added = r.status === 'done' && existsSync(join(paths.experience(pageId), 'experience.json')) ? addPronunciationsToPackage(paths, pageId, ctx.ledger) : 0;
+        out({ ok: r.status === 'done' && r.failed.length === 0, ...summary, result: r, listedInPackage: added });
+        return r.status === 'done' && r.failed.length === 0 ? 0 : 1;
+      } finally {
+        await ctx.close();
+      }
     }
     case 'status': {
       const ctx = createContext(root, book());

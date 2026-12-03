@@ -7,3 +7,4 @@ export * from './experience';
 export * from './reading';
 export * from './activities';
 export * from './progress';
+export * from './touchToHear';

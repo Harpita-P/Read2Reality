@@ -551,3 +551,9 @@ Tag format for each test file: `// Feature: xr-runtime-foundation, Property N: <
 - IWSDK's own `Pressed` tag deduplication (tested by IWSDK itself).
 - Supabase sync, Meshy, OCR, speech — all deferred to later milestones.
 - Visual fidelity of glow/particle cues — manual review only.
+
+## Touch-to-hear names (addendum)
+- `InteractionSystem` 'poke' (IWSDK `Pressed`, once per contact) is the touch-enter edge; `onInteractionEnd` is the finger leaving. The existing Explore name panel (`ExploreLabel`) is shown for any shown entity (name only, no Explore pill, when it has no Discovery).
+- `TouchToHear` (xr-runtime) plays `package.pronunciations[slug]` on its own `SoundPlayer`. Rules live in `xr-behaviors/touchToHear`: touch gate (enter edge, 1.2 s cooldown, re-arm after the finger leaves with 200 ms hysteresis, held entities skipped), voice lock (a pronunciation never starts over narration, conversation, a sound effect or listening, and any of them starting stops it) and `touchToHearAllowed` (only while the activity runner view is `idle`, Discovery closed and the director running).
+- Trigger: touching or grabbing the entity only shows the name panel. The panel has a round speaker button (`wp-name-speak`, 5.5 cm, a `PokeInteractable` PillButton beside the plate, hidden while held, gated or without a clip); its poke enter edge calls `TouchToHear.speak`, and the icon turns amber while the clip plays.
+- `pronunciations` is an optional package field (`{ word, url, durationSeconds, sha256, bytes }` per entity slug, files in `pronunciations/`); older packages validate and behave unchanged.

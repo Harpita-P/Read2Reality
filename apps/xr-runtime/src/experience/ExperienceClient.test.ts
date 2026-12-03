@@ -76,6 +76,12 @@ describe('ExperienceClient.load', () => {
     expect(bad).toMatchObject({ ok: false, error: { code: 'INVALID_PACKAGE' } });
     expect((await createExperienceClient({ fetch: respond(200, makePackage()) }).load(B, P)).ok).toBe(true);
   });
+  it('re-checks pronunciation URLs; packages without the field still load', async () => {
+    const make = (url: string) => ({ ...makePackage(), pronunciations: { hen: { word: 'hen', url, durationSeconds: 0.7, sha256: 'x', bytes: 1 } } });
+    expect((await createExperienceClient({ fetch: respond(200, make(`${FILES}/pronunciations/hen.mp3`)) }).load(B, P)).ok).toBe(true);
+    const bad = await createExperienceClient({ fetch: respond(200, make('https://evil.example/hen.mp3')) }).load(B, P);
+    expect(bad).toMatchObject({ ok: false, error: { code: 'INVALID_PACKAGE' } });
+  });
   it('maps 404 to NOT_FOUND', async () => {
     const r = await createExperienceClient({ fetch: respond(404, {}) }).load(B, P);
     expect(r).toMatchObject({ ok: false, error: { code: 'NOT_FOUND' } });

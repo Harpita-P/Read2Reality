@@ -27,7 +27,7 @@ export type RequirementInputs =
   | { kind: 'asset'; assetId: string; prompt: string; heightMeters: number }
   | { kind: 'sound'; soundId: string; prompt: string; durationSeconds: number }
   /** Read Aloud narration of one sentence; `text` is exactly the plan sentence text. */
-  | ({ kind: 'narration'; sentenceId: string; text: string; /** Talk to the Story: a character's greeting or fallback line (absent for Read Aloud). */ role?: 'greeting' | 'fallback'; characterId?: string } & NarrationConfig);
+  | ({ kind: 'narration'; sentenceId: string; text: string; /** Talk to the Story: a character's greeting or fallback line (absent for Read Aloud). */ role?: 'greeting' | 'fallback'; characterId?: string; /** Touch-to-hear: the spoken name of one entity (narrator voice). Counts as narration spend. */ pronunciation?: true } & NarrationConfig);
 
 /** A downloaded GLB that was too large and was reduced locally (textures resized, geometry simplified). */
 export interface GlbOptimization {
@@ -146,6 +146,28 @@ export const NARRATION_CREDITS_PER_CHARACTER: Record<string, number> = {
   eleven_v4_turbo: 0.5,
 };
 export const creditsPerCharacter = (modelId: string): number => NARRATION_CREDITS_PER_CHARACTER[modelId] ?? 1;
+/**
+ * Touch-to-hear vocabulary: one short clip per unique entity (by slug), spoken by the book's narrator at a gentle
+ * speed (`voice_settings.speed`, documented range 0.7 to 1.2; 1 is normal).
+ */
+export const PRONUNCIATION_CONFIG = {
+  speed: 0.8,
+  /** Longest name sent to text to speech. */
+  maxCharacters: 40,
+  /** Hard cap of one backfill run (characters); a page has a handful of short names. */
+  maxBackfillCharacters: 600,
+} as const;
+/** One pronunciation clip. */
+export interface PronunciationEntry {
+  /** The spoken text: the name the panel shows. */
+  word: string;
+  url: string; // `pronunciations/<slug>.mp3`
+  durationSeconds: number;
+  sha256: string;
+  bytes: number;
+}
+/** Per entity slug. */
+export type PronunciationManifest = Record<string, PronunciationEntry>;
 /** One spoken word: seconds from the start of the audio and the character span in the sentence text. */
 export interface NarrationWord {
   text: string;
@@ -219,4 +241,6 @@ export interface ExperiencePackage {
   narration?: NarrationManifest;
   /** Talk to the Story: personas with greeting and fallback audio. Absent without conversations. */
   characters?: CharacterPackageEntry[];
+  /** Touch-to-hear name clips per entity slug. Optional: older packages have none and behave unchanged. */
+  pronunciations?: PronunciationManifest;
 }

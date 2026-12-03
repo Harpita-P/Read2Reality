@@ -19,6 +19,7 @@ import type { Ledger } from './ledger';
 import type { Paths } from './paths';
 import { readPlan } from './page';
 import { pageNarration } from './narration';
+import { collectPronunciations } from './pronunciation';
 import { characterRequirements, readPersonas } from './conversationRequirements';
 import { isConversationEnabled } from './runConfig';
 import { requirementsFromPlan } from './requirements';
@@ -160,6 +161,8 @@ export function buildPackage(
       if (audio.greeting && audio.fallback) characters.push({ persona, greeting: audio.greeting, fallback: audio.fallback, enabled });
     }
   }
+  // Touch-to-hear (optional): the cached name clips of the page's entities. A missing clip is only a warning.
+  const pronunciations = collectPronunciations(paths, pageId, ledger, dir, plan, warnings);
   const hasDiscoveries = (plan.discoveries?.length ?? 0) > 0;
   for (const r of reqs.generated) {
     const e = l.entries[r.key];
@@ -186,7 +189,7 @@ export function buildPackage(
     warnings,
     ...(run.crew ? { crew: run.crew } : {}),
   };
-  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, ...(readBookTitle(paths) ? { title: readBookTitle(paths)! } : {}), plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}), ...(characters.length > 0 ? { characters } : {}) };
+  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, ...(readBookTitle(paths) ? { title: readBookTitle(paths)! } : {}), plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}), ...(characters.length > 0 ? { characters } : {}), ...(Object.keys(pronunciations).length > 0 ? { pronunciations } : {}) };
   writeFileSync(join(dir, 'scene-plan.json'), JSON.stringify(plan, null, 2) + '\n');
   writeFileSync(join(dir, 'asset-manifest.json'), JSON.stringify(assets, null, 2) + '\n');
   writeFileSync(join(dir, 'sound-manifest.json'), JSON.stringify(sounds, null, 2) + '\n');
