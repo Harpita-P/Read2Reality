@@ -31,6 +31,7 @@ export function CostApproval({ job, busy, error, onApprove, onCancel, onDirect }
 }) {
   const r: CostReport | undefined = job.costReport;
   const [caps, setCaps] = useState<Caps>({ maxMeshyCredits: 0, maxElevenLabsCharacters: 0, maxSounds: 0 });
+  const [coverOn, setCoverOn] = useState(true);
   // A new report (or a re-minted nonce after a refusal) resets the caps to the server's suggestion.
   useEffect(() => {
     if (r) setCaps({ maxMeshyCredits: r.suggestedCaps.maxMeshyCredits, maxElevenLabsCharacters: r.suggestedCaps.maxElevenLabsCharacters, maxSounds: r.suggestedCaps.maxSounds });
@@ -66,7 +67,10 @@ export function CostApproval({ job, busy, error, onApprove, onCancel, onDirect }
           <tr><td>Read Aloud narration</td><td>{n(t.narrationCharacters)} characters</td></tr>
           {conv && <tr><td>Character greetings<br /><span className="muted small">Talk to the Story</span></td><td>{n(t.greetingCharacters)} characters</td></tr>}
           {conv && <tr><td>Conversation allowance<br /><span className="muted small">Reserved for spoken answers</span></td><td>{n(t.conversationRuntimeAllowance)} characters</td></tr>}
-          <tr className="total"><td>Estimated total</td><td>{n(t.meshyCredits)} Meshy credits<br />{n(t.elevenLabsCredits)} voice credits</td></tr>
+          {r.cover && (
+            <tr><td>Cover image (Gemini)<br /><span className="muted small">{r.cover.status === 'new' ? 'One picture for your story, made after approval. If it fails, a placeholder is used.' : 'Already made for this story'}</span></td><td>{r.cover.status === 'new' && coverOn ? `about $${r.cover.estUsd.toFixed(2)}` : r.cover.status === 'new' ? 'skipped' : 'free'}</td></tr>
+          )}
+          <tr className="total"><td>Estimated total</td><td>{n(t.meshyCredits)} Meshy credits<br />{n(t.elevenLabsCredits)} voice credits{r.cover?.status === 'new' && coverOn && <><br />about ${r.cover.estUsd.toFixed(2)} cover image</>}</td></tr>
           <tr><td>Estimated time</td><td>about {r.estimatedMinutes} min</td></tr>
         </tbody>
       </table>
@@ -84,6 +88,12 @@ export function CostApproval({ job, busy, error, onApprove, onCancel, onDirect }
           estimate={t.newSounds} disabled={busy} onChange={(v) => setCaps((c) => ({ ...c, maxSounds: v }))} />
       </div>
 
+      {r.cover?.status === 'new' && (
+        <label className="row" style={{ gap: 8 }}>
+          <input type="checkbox" checked={coverOn} disabled={busy} onChange={(e) => setCoverOn(e.target.checked)} />
+          <span>Create a cover image (about ${r.cover.estUsd.toFixed(2)})</span>
+        </label>
+      )}
       <div className="stack">
         <h3 style={{ margin: 0 }}>Included</h3>
         <ul className="small" style={{ margin: 0, paddingLeft: 20 }}>
@@ -99,7 +109,7 @@ export function CostApproval({ job, busy, error, onApprove, onCancel, onDirect }
 
       {error && <Banner tone="error">{error}</Banner>}
       <div className="gen-actions">
-        <Button disabled={busy} onClick={() => onApprove({ nonce: job.approvalNonce!, ...caps, conversations: conv })}>{busy ? 'Working…' : 'Approve & generate'}</Button>
+        <Button disabled={busy} onClick={() => onApprove({ nonce: job.approvalNonce!, ...caps, conversations: conv, ...(r.cover?.status === 'new' && coverOn ? { cover: true } : {}) })}>{busy ? 'Working…' : 'Approve & generate'}</Button>
         <Button variant="ghost" disabled={busy} onClick={onCancel}>Cancel</Button>
       </div>
     </Card>

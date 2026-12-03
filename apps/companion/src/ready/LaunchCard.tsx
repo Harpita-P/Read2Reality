@@ -54,34 +54,35 @@ export function LaunchCard({ bookId, pageId }: { bookId: string; pageId: string 
       <h2>Open on your Meta Quest 3S</h2>
       {infoFailed && <Banner tone="warn">Couldn't read the headset address from the server. The standard values are shown.</Banner>}
       <div className="rd-launch-grid">
-        <ol className="rd-steps">
-          <li>Connect the headset to this computer by USB.</li>
-          <li>
-            On the computer, run this command:
-            <div className="rd-code"><code>{adb}</code><CopyBtn id="adb" text={adb} /></div>
-          </li>
-          <li>
-            In Quest Browser, open the lobby address:
-            <div className="rd-code"><code>{lobbyUrl}</code><CopyBtn id="lobby" text={lobbyUrl} /></div>
-          </li>
-          <li>Tap <strong>Open your story</strong>.</li>
-          <li>Tap <strong>Enter XR</strong> in the headset.</li>
-        </ol>
+        <div className="rd-launch-steps">
+          <div className="rd-step"><span className="n">1</span>
+            <div>Connect the headset by USB, then run this on the computer:
+              <div className="rd-code"><code>{adb}</code><CopyBtn id="adb" text={adb} /></div>
+            </div>
+          </div>
+          <div className="rd-step"><span className="n">2</span>
+            <div>In Quest Browser, open:
+              <div className="rd-code"><code>{lobbyUrl}</code><CopyBtn id="lobby" text={lobbyUrl} /></div>
+            </div>
+          </div>
+          <div className="rd-step"><span className="n">3</span><div>Tap <strong>Open your story</strong>, then <strong>Enter XR</strong> in the headset.</div></div>
+        </div>
         {qr && (
           <figure className="rd-qr">
-            <img src={qr} width={220} height={220} alt={`QR code for ${lobbyUrl}`} />
-            <figcaption className="small muted">Handy for typing the address on the headset.</figcaption>
+            <img src={qr} width={150} height={150} alt={`QR code for ${lobbyUrl}`} />
+            <figcaption className="small muted">Scan to type less</figcaption>
           </figure>
         )}
       </div>
-      <div>
+      <details className="collapse">
+        <summary>Direct link and notes</summary>
         <div className="label">Direct link to this story</div>
         <div className="rd-code"><code>{deepLink}</code><CopyBtn id="deep" text={deepLink} /></div>
-      </div>
-      <p className="small muted">
-        Enter XR has to be tapped inside the headset; it can't be started from here. Launching wirelessly isn't supported yet.
-        {info?.lobbyUrls?.length ? ' The lobby over Wi-Fi may work if your network allows it, but USB is the tested path.' : ''}
-      </p>
+        <p className="small muted" style={{ marginTop: 8 }}>
+          Enter XR has to be tapped inside the headset; it can't be started from here. Launching wirelessly isn't supported yet.
+          {info?.lobbyUrls?.length ? ' The lobby over Wi-Fi may work if your network allows it, but USB is the tested path.' : ''}
+        </p>
+      </details>
     </Card>
   );
 }

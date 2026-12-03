@@ -4,7 +4,7 @@ import { pairing } from '../api/client';
 import { usePairing } from '../api/usePairing';
 import { Banner, Button, Card } from '../ui/components';
 import { LockIcon } from '../ui/icons';
-import { LogoMark } from '../ui/Logo';
+import { Wordmark } from '../ui/Logo';
 export function Pair() {
   const [manual, setManual] = useState('');
   const [problem, setProblem] = useState<string>();
@@ -23,7 +23,7 @@ export function Pair() {
   }
   return (
     <div className="center fade-in">
-      <div className="logo-big"><LogoMark /></div>
+      <div style={{ marginBottom: 16 }}><Wordmark large /></div>
       <h1>Scan the pairing code shown in your terminal</h1>
       <p className="muted">
         {reason === 'expired'

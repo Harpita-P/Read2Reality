@@ -39,3 +39,16 @@ export async function signPreview(path: string): Promise<string> {
   if (typeof body.url !== 'string') throw new Error('bad sign response');
   return body.url;
 }
+
+/** Cover image URL (from the open experiences list) when the story has one; undefined otherwise. */
+export async function fetchCoverUrl(bookId: string, pageId: string): Promise<string | undefined> {
+  try {
+    const res = await fetch('/api/experiences');
+    if (!res.ok) return undefined;
+    const list = (await res.json()) as Array<{ bookId?: string; pageId?: string; coverUrl?: unknown }>;
+    const e = list.find((x) => x.bookId === bookId && x.pageId === pageId);
+    return typeof e?.coverUrl === 'string' && e.coverUrl.startsWith('/api/experiences/') ? e.coverUrl : undefined;
+  } catch {
+    return undefined;
+  }
+}

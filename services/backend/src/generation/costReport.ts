@@ -23,6 +23,7 @@ import type { Paths } from './paths';
 import { requirementId, requirementsFromPlan, type PlannedRequirement } from './requirements';
 import { defaultRunConfig, effectiveConcurrency, readRunConfig } from './runConfig';
 import { cachedFileOk } from './steps';
+import { estimateCover } from './cover';
 
 export const costReportFile = (paths: Paths, pageId: string): string => join(paths.book, `cost-report-${pageId}.json`);
 
@@ -117,6 +118,7 @@ export function buildCostReport(paths: Paths, pageId: string, ledger: Ledger, wa
   const meshyCredits = newAssets * MESHY_CREDITS_PER_ASSET;
   const hasPersonas = features.conversations && requirements.some((r) => r.role === 'greeting');
   const allowance = hasPersonas ? CONVERSATION_CONFIG.defaultBudgets.maxConversationTtsCharacters : 0;
+  const cover = estimateCover(paths, pageId);
   const cap = effectiveConcurrency(paths, bookId);
   const rounds = Math.ceil((newAssets + resumingAssets) / cap); // one Meshy asset per worker at a time
 
@@ -142,6 +144,7 @@ export function buildCostReport(paths: Paths, pageId: string, ledger: Ledger, wa
     },
     estimatedMinutes: rounds * MINUTES_PER_ASSET_PAIR + (newSounds + narrationChars + greetingChars > 0 ? 1 : 0),
     alreadySpent,
+    ...(cover ? { cover } : {}),
     suggestedCaps: { maxMeshyCredits: meshyCredits, maxElevenLabsCharacters: narrationChars, maxSounds: newSounds, conversationCharacters: hasPersonas ? greetingChars + allowance : 0 },
     note: CUMULATIVE_NOTE,
     ...(notes.length > 0 ? { warnings: notes } : {}),

@@ -32,6 +32,7 @@ import { addStageLighting } from '../stage/addStageLighting';
 import { createSentenceStage, type InteractionMode } from '../stage/SentenceStage';
 import { StageMotion, setActiveStageMotion } from '../stage/StageMotion';
 import { createStageRoot } from '../stage/StageRoot';
+import { createPreviewFramer } from '../preview/PreviewFramer';
 import { setInstanceCountProvider } from '../systems/PerformanceSystem';
 import { createActivityBridge } from '../activities/activityBridge';
 import { createProgressReporter } from '../activities/reporter';
@@ -143,6 +144,10 @@ export async function startExperience(
     cleanups.push(removeLighting);
     const stageRoot = createStageRoot(world, { plannedSurfaceHeightMeters: surface });
     cleanups.push(() => stageRoot.dispose());
+    // Non-immersive page only (before Enter VR): neutral background and a camera framed on the stage. It undoes
+    // itself the moment an immersive session starts; see preview/PreviewFramer.ts.
+    const previewFramer = createPreviewFramer(world, stageRoot.group);
+    cleanups.push(() => previewFramer.dispose());
     const motion = new StageMotion({ reducedMotion });
     setActiveStageMotion(motion);
     cleanups.push(() => {
@@ -411,6 +416,7 @@ export async function startExperience(
     if (xr.isPresenting) onSessionStart(); // the session may have started before this ran
 
     setExperienceTick((delta) => {
+      previewFramer.update(delta);
       statusPanel.update(delta);
       panel.update(delta);
       listen.update();

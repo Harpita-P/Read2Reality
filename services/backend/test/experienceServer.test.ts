@@ -101,8 +101,8 @@ describe('createExperienceHandler', () => {
     const res = await get(`${BASE}/`);
     expect(res.status).toBe(200);
     expect(JSON.parse(res.body)).toEqual([
-      { bookId: 'farm-book', pageId: 'page-1', generatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
-      { bookId: 'farm-book', pageId: 'page-2', generatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) },
+      { bookId: 'farm-book', pageId: 'page-1', generatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), title: 'My story' },
+      { bookId: 'farm-book', pageId: 'page-2', generatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/), title: 'My story' },
     ]);
   });
 

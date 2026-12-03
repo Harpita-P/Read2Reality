@@ -117,6 +117,9 @@ export const api = {
   fallbackDirect: (id: string) => json<JobSnapshot>('POST', `/api/jobs/${seg(id)}/fallback-direct`, {}),
   /** Only `mark-failed` needs no task id; adopt-* decisions are not offered in the UI. */
   reconcile: (id: string, requirementKey: string) => json<unknown>('POST', `/api/jobs/${seg(id)}/reconcile`, { requirementKey, decision: 'mark-failed' }),
+  /** Adds or edits the title of a finished story without regenerating it. An empty title clears it. */
+  setExperienceTitle: (b: string, p: string, title: string) =>
+    json<{ bookId: string; pageId: string; title: string; hasTitle: boolean }>('PATCH', `/api/experiences/${seg(b)}/${seg(p)}/meta`, { title }),
   progressWords: () => request<ProgressWords>('GET', '/api/progress/words'),
   clearProgress: () => request<{ deleted: number }>('DELETE', '/api/progress/words'),
   signPreview: (path: string) => request<{ url: string; expiresAt?: string }>('GET', `/api/previews/sign?path=${seg(path)}`),

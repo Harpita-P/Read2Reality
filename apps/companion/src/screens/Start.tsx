@@ -165,13 +165,11 @@ export function Start() {
 
   return (
     <div className="stack fade-in">
-      <ResumeCard />
-      <ProgressEntry />
       <section className="hero">
-        <h1>Bring a story page to life</h1>
-        <p>Start with a photo of a page, a picture from your device, or just type the words. You'll check everything before anything is made.</p>
+        <h1>Bring the words they read to life.</h1>
+        <p>Empowering parents to make reading more engaging for neurodivergent children through dynamic, multisensory 3D experiences powered by a specialized crew of Kiro AI agents.</p>
       </section>
-
+      <ResumeCard />
       {readerOff && (
         <Banner tone="warn" title="Reading pages from photos isn't set up yet">
           Scanning and uploading need a vision service key on the server. You can still type your story below.
@@ -186,24 +184,25 @@ export function Start() {
           onClick={() => !readerOff && scanRef.current?.click()}
           onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !readerOff) { e.preventDefault(); scanRef.current?.click(); } }}
           style={readerOff ? { opacity: 0.55 } : undefined}>
-          <span className="icon"><CameraIcon /></span>
+          <span className="icon c-red"><CameraIcon /></span>
           <div><h3>Scan a page</h3><p>Use your camera to photograph a book page.</p></div>
         </Card>
         <Card className="card-choice" role="button" tabIndex={0} aria-disabled={readerOff} aria-pressed={option === 'upload'}
           onClick={() => !readerOff && setOption('upload')}
           onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !readerOff) { e.preventDefault(); setOption('upload'); } }}
           style={readerOff ? { opacity: 0.55 } : undefined}>
-          <span className="icon"><UploadIcon /></span>
+          <span className="icon c-gold"><UploadIcon /></span>
           <div><h3>Upload an image</h3><p>Pick a photo or screenshot you already have.</p></div>
         </Card>
         <Card className="card-choice" role="button" tabIndex={0} aria-pressed={option === 'text'}
           onClick={() => setOption('text')}
           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOption('text'); } }}>
-          <span className="icon"><TextIcon /></span>
+          <span className="icon c-blue"><TextIcon /></span>
           <div><h3>Enter text</h3><p>Type or paste the sentences, and add notes about the pictures.</p></div>
         </Card>
       </div>
 
+      <ProgressEntry />
       <input ref={scanRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void choose(e.target.files?.[0], 'scan'); e.target.value = ''; }} />
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void choose(e.target.files?.[0], 'upload'); e.target.value = ''; }} />
 

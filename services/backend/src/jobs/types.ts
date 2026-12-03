@@ -15,6 +15,8 @@ export interface JobState {
   status: JobStatus;
   phase: JobPhase;
   input: { kind: JobInputKind };
+  /** Parent-given book title (also stored in .generation/<book>/meta.json). */
+  title?: string;
   /** Parent feature toggles (narration, discoveries, activities, conversations); persisted to features.json before a run. */
   features: Record<string, boolean>;
   /** Kiro credit budget for Crew runs (optional; falls back to run.json, then the pipeline default). */
@@ -39,4 +41,4 @@ export interface JobState {
 }
 
 /** What the API returns: no pid, and the nonce only while approval is pending. */
-export type JobSnapshot = Omit<JobState, 'pid' | 'approvalNonce'> & Pick<WireSnapshot, 'activity'> & { approvalNonce?: string };
+export type JobSnapshot = Omit<JobState, 'pid' | 'approvalNonce'> & Pick<WireSnapshot, 'activity' | 'cover'> & { approvalNonce?: string };

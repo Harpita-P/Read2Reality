@@ -14,6 +14,7 @@ import { createStoriesHandler } from '../stories/handler';
 import { IMAGE_LIMIT } from './router';
 import { createExperienceHandler } from '../serving/experienceServer';
 import { createSpeechTokenHandler } from '../serving/speechToken';
+import { registerExperienceMetaRoutes } from '../serving/meta';
 import { createPreviewSigner, sendPreviewFile, type PreviewSigner } from './previews';
 import { ApiError, JSON_LIMIT, readJson, Router, sendError, sendJson } from './router';
 import { allowedHosts, checkBearer, checkOriginHost, COMPANION_PORT, isMutating, lanAddresses, RATE_LIMITS, RateLimiter, requiresAuth, routeGroup, RUNTIME_PORT } from './security';
@@ -115,6 +116,7 @@ export function registerRoutes(router: Router, deps: ApiDeps): void {
     await sendPreviewFile(c.req, c.res, file, ext);
   });
 
+  registerExperienceMetaRoutes(router, deps.root); // PATCH title; GET stays with the experience handler
   registerProgressRoutes(router, { root: deps.root }); // Spec 9: POST is open (see progress/handler.ts), GET/DELETE need the token
   registerJobRoutes(router, deps.jobs, deps.hub);
   registerEventRoutes(router, deps.hub, deps.jobs); // SSE: GET /api/jobs/:id/events

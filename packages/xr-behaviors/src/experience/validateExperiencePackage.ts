@@ -43,6 +43,7 @@ export type PackageIssueCode =
   | 'INVALID_DISCOVERY'
   | 'INVALID_NARRATION'
   | 'INVALID_CHARACTER'
+  | 'INVALID_FIELD'
   | 'TOO_MANY_ISSUES';
 
 export interface PackageIssue {
@@ -290,6 +291,10 @@ export function validateExperiencePackage(input: unknown): PackageValidationResu
   if (!isRec(assets)) out.add('MISSING_FIELD', 'assets', 'assets must be an object.');
   if (!isRec(sounds)) out.add('MISSING_FIELD', 'sounds', 'sounds must be an object.');
   if (!isRec(input.report)) out.add('MISSING_FIELD', 'report', 'report must be an object.');
+  // Optional parent-given title: absent in older packages.
+  if (input.title !== undefined && (typeof input.title !== 'string' || [...input.title].length > 80)) {
+    out.add('INVALID_FIELD', 'title', 'title must be text of at most 80 characters.');
+  }
   if (!isRec(plan)) {
     out.add('MISSING_FIELD', 'plan', 'plan must be an object.');
     return { ok: false, issues: out.list };

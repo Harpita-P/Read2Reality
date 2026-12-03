@@ -136,6 +136,9 @@ export function pipelineOptions(root: string, ref: PipelineRef): Pick<JobManager
       c.approvals.meshy = caps.newSpend.meshyCredits > 0;
       c.approvals.elevenlabs = caps.newSpend.sounds > 0;
       c.approvals.narration = caps.newSpend.narrationCharacters > 0;
+      if (req.cover && report.cover?.status !== 'new') throw new ApiError(400, 'COVER_NOT_AVAILABLE', 'There is no new cover to approve for this story.');
+      c.approvals.cover = req.cover === true;
+      if (req.cover) c.budget.maxCoverUsd = report.cover!.estUsd;
       if (req.conversations) {
         setConversationApproval(c, true);
         c.conversation = { ...c.conversation!, maxConversationTtsCharacters: caps.budget.maxConversationTtsCharacters };
@@ -155,7 +158,8 @@ function parseApproval(r: Record<string, unknown>): Omit<ApprovalRequest, 'nonce
     return v;
   };
   if (typeof r.conversations !== 'boolean') throw new ApiError(400, 'INVALID_REQUEST', 'conversations must be true or false.');
-  return { maxMeshyCredits: n(r.maxMeshyCredits, 'maxMeshyCredits'), maxElevenLabsCharacters: n(r.maxElevenLabsCharacters, 'maxElevenLabsCharacters'), maxSounds: n(r.maxSounds, 'maxSounds'), conversations: r.conversations };
+  if (r.cover !== undefined && typeof r.cover !== 'boolean') throw new ApiError(400, 'INVALID_REQUEST', 'cover must be true or false.');
+  return { ...(r.cover === true ? { cover: true } : {}), maxMeshyCredits: n(r.maxMeshyCredits, 'maxMeshyCredits'), maxElevenLabsCharacters: n(r.maxElevenLabsCharacters, 'maxElevenLabsCharacters'), maxSounds: n(r.maxSounds, 'maxSounds'), conversations: r.conversations };
 }
 
 // -------------------------------------------------------------------------------------------- routes
@@ -199,7 +203,7 @@ export function registerPipelineRoutes(router: Router, jobs: JobManager, deps: P
     if (body.voices !== undefined) saveVoices(job, body.voices);
     const f = body.features === undefined ? {} : asObject(body.features);
     for (const [k, v] of Object.entries(f)) if (!(FEATURE_KEYS as readonly string[]).includes(k) || typeof v !== 'boolean') throw new ApiError(400, 'INVALID_REQUEST', 'features must be booleans for narration, discoveries, activities and conversations.');
-    sendJson(c.res, 200, jobs.snapshot(jobs.startPlan(job.id, f as Record<string, boolean>)));
+    sendJson(c.res, 200, jobs.snapshot(jobs.startPlan(job.id, f as Record<string, boolean>, body.title)));
   });
   router.get('/api/voices', async (c) => {
     const role = c.url.searchParams.get('for') ?? 'narrator';

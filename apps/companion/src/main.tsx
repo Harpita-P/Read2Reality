@@ -2,6 +2,8 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { capturePairingToken } from './api/client';
+import '@fontsource/fredoka/500.css';
+import '@fontsource/fredoka/600.css';
 import './styles.css';
 
 // The pairing QR opens https://<lan-ip>:5174/?pair=<token>: store the token (replacing any older one) and remove it from the URL; App validates it against /api/session.

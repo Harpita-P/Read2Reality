@@ -17,6 +17,10 @@ export interface ExperienceListEntry {
   pageId: string;
   /** ISO 8601 time of the package file; absent from older servers. */
   generatedAt?: string;
+  /** Parent-given book title; the server falls back to a neutral name. Absent from older servers. */
+  title?: string;
+  /** Same-origin URL of the cached cover image; absent when the story has none. */
+  coverUrl?: string;
 }
 
 export interface ExperienceClient {

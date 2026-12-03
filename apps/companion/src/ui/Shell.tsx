@@ -31,6 +31,7 @@ export function Shell({ children }: { children: ReactNode }) {
     <div className={`shell${dashboard ? ' shell--ld' : ''}`}>
       <header className="topbar">
         <Link to="/" className="brand" aria-label="Read2Reality home"><Wordmark /></Link>
+        {!dashboard && pathname !== '/pair' && <nav className="topnav" aria-label="Main"><Link to="/progress">Vocabulary progress</Link></nav>}
       </header>
       <main className="main">
         {isMockActive() && (

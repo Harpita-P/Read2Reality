@@ -107,6 +107,8 @@ export interface CostReport {
   estimatedMinutes: number;
   /** What the book already spent: cumulative ledger accounting means the written caps include it. */
   alreadySpent: { meshyCredits: number; sounds: number; narrationCharacters: number; conversationCharacters: number };
+  /** Gemini cover image of the book. Absent when no Gemini key is configured. */
+  cover?: { status: 'new' | 'reused'; model: string; estUsd: number };
   /** Suggested per-run caps for NEW spend; the server writes `alreadySpent + cap` to run.json. */
   suggestedCaps: { maxMeshyCredits: number; maxElevenLabsCharacters: number; maxSounds: number; conversationCharacters: number };
   /** Human-readable explanation of the cumulative cap rule. */
@@ -149,18 +151,24 @@ export interface JobSnapshot {
   phase: JobPhase;
   input: { kind: JobInputKind };
   features: Record<string, boolean>;
+  /** Parent-given book title. */
+  title?: string;
   createdAt: string;
   updatedAt: string;
   startedAt?: string;
   costReport?: CostReport;
   /** Minted on entering awaiting-approval; single use. */
   approvalNonce?: string;
+  /** Present after the parent approved; `request.cover` is true when the cover was approved. */
+  approval?: { stagedAt: string; request: Record<string, unknown> };
   interrupted?: boolean;
   /** Set when Retry/Resume sent a generate-phase job back to approval (approvals are switched off after every run). */
   retryReason?: 'approvals-revoked';
   retryNote?: string;
   error?: JobError;
   activity?: JobActivity;
+  /** State of the book's Gemini cover as recorded on disk. Absent until a cover was attempted. */
+  cover?: { status: 'ok' | 'failed' };
 }
 
 export interface CreateJobRequest {
@@ -177,6 +185,8 @@ export interface CreateJobRequest {
   autoStart?: boolean;
 }
 export interface PlanJobRequest {
+  /** Book title edited on the Review screen (saved with the job and the book). */
+  title?: string;
   features?: Partial<JobFeatures>;
   voices?: VoiceChoices;
 }
@@ -192,6 +202,8 @@ export interface ApprovalRequest {
   maxSounds: number;
   /** Approve Talk to the Story spend (greetings, fallbacks, runtime allowance). Only valid when the feature is on. */
   conversations: boolean;
+  /** Approve the Gemini cover image (optional; absent means no). Only valid when the report prices a new cover. */
+  cover?: boolean;
 }
 
 // ------------------------------------------------------------------------------------------ voices

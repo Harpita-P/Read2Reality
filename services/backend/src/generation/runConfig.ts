@@ -26,6 +26,9 @@ export function readRunConfig(paths: Paths, bookId: string): GenerationRunConfig
   if (b.maxNarrationCharacters !== undefined && !finite(b.maxNarrationCharacters)) {
     throw new GenerationError('RUN_CONFIG_INVALID', 'run.json maxNarrationCharacters must be a non-negative number.');
   }
+  if (b.maxCoverUsd !== undefined && !finite(b.maxCoverUsd)) {
+    throw new GenerationError('RUN_CONFIG_INVALID', 'run.json maxCoverUsd must be a non-negative number.');
+  }
   if (b.maxKiroCredits !== undefined && !(finite(b.maxKiroCredits) && b.maxKiroCredits > 0)) {
     throw new GenerationError('RUN_CONFIG_INVALID', 'run.json maxKiroCredits must be a positive number.');
   }
@@ -104,7 +107,7 @@ export function setConversationApproval(c: GenerationRunConfig, on: boolean): vo
 /** Turns every generation-time spend approval off. Budgets, `conversation.enabled` and `enabledPages` stay (runtime conversations keep working). Used after a generate phase so approvals never outlive the run they were given for. */
 export function revokeAllApprovals(paths: Paths, bookId: string): void {
   const c = readRunConfig(paths, bookId);
-  c.approvals = { ...c.approvals, meshy: false, elevenlabs: false, narration: false, conversation: false };
+  c.approvals = { ...c.approvals, meshy: false, elevenlabs: false, narration: false, conversation: false, cover: false };
   if (c.conversation) c.conversation = { ...c.conversation, approved: false };
   writeRunConfig(paths, c);
 }

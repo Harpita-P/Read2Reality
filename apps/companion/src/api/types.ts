@@ -55,6 +55,8 @@ export interface VoiceChoices {
  * (created|review -> planning, starts the Plan phase) accepting this body and returning a JobSnapshot.
  */
 export interface PlanRequest {
+  /** Book title from the Review screen (optional, at most 80 characters). */
+  title?: string;
   features: FeatureToggles;
   voices: VoiceChoices;
 }

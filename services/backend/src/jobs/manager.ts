@@ -5,9 +5,10 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { CostReport } from '@wonderpages/shared';
+import { cleanBookTitle, type CostReport } from '@wonderpages/shared';
+import { readCoverInfo, writeBookTitle } from '../generation/bookMeta';
 import { requireSecret } from '../generation/env';
-import { assertId } from '../generation/paths';
+import { assertId, bookPaths } from '../generation/paths';
 import { ApiError } from '../server/router';
 import { safeEqual } from '../server/security';
 import { scrubLogFile, systemRunner, type JobRunner } from './runner';
@@ -168,7 +169,15 @@ export class JobManager {
     return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
   snapshot(job: JobState): JobSnapshot {
-    const { pid: _pid, approvalNonce, ...rest } = job;
+    const { pid: _pid, approvalNonce, ...base } = job;
+    let cover: JobSnapshot['cover'];
+    try {
+      const info = readCoverInfo(bookPaths(this.root, job.bookId));
+      if (info) cover = { status: info.status };
+    } catch {
+      /* the cover state is optional */
+    }
+    const rest = cover ? { ...base, cover } : base;
     return job.status === 'awaiting-approval' && approvalNonce ? { ...rest, approvalNonce } : rest;
   }
   get logPath(): (id: string) => string {
@@ -200,6 +209,7 @@ export class JobManager {
     if (input.kiroBudget !== undefined && !(Number.isFinite(input.kiroBudget) && input.kiroBudget >= 1 && input.kiroBudget <= 200)) {
       throw new ApiError(400, 'INVALID_REQUEST', 'kiroBudget must be between 1 and 200.');
     }
+    const title = this.parseTitle(input.title);
     const bookId = input.bookId !== undefined ? assertId('book', String(input.bookId)) : slugBookId(typeof input.title === 'string' ? input.title : undefined);
     const pageId = assertId('page', input.pageId !== undefined ? String(input.pageId) : 'page-1');
     if (this.list().some((j) => j.bookId === bookId && RUNNING.includes(j.status))) {
@@ -215,11 +225,13 @@ export class JobManager {
       phase: 'plan',
       input: { kind },
       features,
+      ...(title ? { title } : {}),
       ...(input.kiroBudget !== undefined ? { kiroBudget: input.kiroBudget } : {}),
       createdAt: t,
       updatedAt: t,
     };
     this.write(job);
+    if (title) writeBookTitle(bookPaths(this.root, bookId), title);
     if (input.autoStart === false) return job;
     try {
       return this.startRun(job, 'plan');
@@ -233,13 +245,28 @@ export class JobManager {
    * review -> planning: saves the feature toggles on the job and starts the Plan phase. The story must already be
    * stored through the stories endpoints (the pipeline's beforeRun hook checks).
    */
-  startPlan(id: string, features: Record<string, boolean> = {}): JobState {
+  startPlan(id: string, features: Record<string, boolean> = {}, rawTitle?: unknown): JobState {
     const job = this.load(id);
     if (job.status !== 'created' && job.status !== 'review') throw new ApiError(409, 'INVALID_TRANSITION', `A ${job.status} job cannot start planning.`);
     job.features = { ...job.features, ...features };
+    if (rawTitle !== undefined) this.setTitle(job, rawTitle);
     return this.startRun(job, 'plan');
   }
 
+  private parseTitle(raw: unknown): string | undefined {
+    try {
+      return cleanBookTitle(raw);
+    } catch (e) {
+      throw new ApiError(400, 'INVALID_REQUEST', e instanceof Error ? e.message : 'Invalid title.');
+    }
+  }
+  /** Saves the parent's title on the job and the book (an empty title clears it). */
+  setTitle(job: JobState, raw: unknown): void {
+    const title = this.parseTitle(raw);
+    writeBookTitle(bookPaths(this.root, job.bookId), title);
+    if (title) job.title = title;
+    else delete job.title;
+  }
   /** Validated status change; mints the Approval_Nonce when entering awaiting-approval. */
   transition(id: string, status: JobStatus, patch: Partial<JobState> = {}): JobState {
     return this.settle(this.load(id), status, patch);

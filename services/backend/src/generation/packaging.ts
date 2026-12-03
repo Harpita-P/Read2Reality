@@ -14,6 +14,7 @@ import {
   type RunReport,
   type SoundManifest,
 } from '@wonderpages/shared';
+import { readBookTitle } from './bookMeta';
 import type { Ledger } from './ledger';
 import type { Paths } from './paths';
 import { readPlan } from './page';
@@ -185,7 +186,7 @@ export function buildPackage(
     warnings,
     ...(run.crew ? { crew: run.crew } : {}),
   };
-  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}), ...(characters.length > 0 ? { characters } : {}) };
+  const pkg: ExperiencePackage = { schemaVersion: EXPERIENCE_PACKAGE_SCHEMA_VERSION, bookId: ledger.bookId, pageId, ...(readBookTitle(paths) ? { title: readBookTitle(paths)! } : {}), plan, assets, sounds, report, ...(hasDiscoveries ? { discoveries: { assets: discAssets, sounds: discSounds } } : {}), ...(Object.keys(narration).length > 0 ? { narration } : {}), ...(characters.length > 0 ? { characters } : {}) };
   writeFileSync(join(dir, 'scene-plan.json'), JSON.stringify(plan, null, 2) + '\n');
   writeFileSync(join(dir, 'asset-manifest.json'), JSON.stringify(assets, null, 2) + '\n');
   writeFileSync(join(dir, 'sound-manifest.json'), JSON.stringify(sounds, null, 2) + '\n');

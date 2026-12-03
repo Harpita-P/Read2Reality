@@ -1,11 +1,11 @@
-import { PAGE_READ_LIMITS } from '@wonderpages/shared';
+import { BOOK_TITLE_MAX, PAGE_READ_LIMITS, cleanBookTitle } from '@wonderpages/shared';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import type { FeatureToggles, VoiceInfo } from '../api/types';
 import { estimate } from '../lib/estimate';
 import { newId, useJob } from '../state/JobContext';
-import { Banner, Button, Card, Chip, Spinner, TextArea, Toggle } from '../ui/components';
+import { Banner, Button, Card, Chip, Field, Spinner, TextArea, Toggle } from '../ui/components';
 import { DownIcon, GripIcon, PlayIcon, PlusIcon, ResetIcon, StopIcon, TrashIcon, UpIcon } from '../ui/icons';
 import { VisualEditor, toEntries } from '../ui/VisualEditor';
 
@@ -118,7 +118,8 @@ export function Review() {
     setPlanning(true);
     try {
       await saveAll();
-      const snap = await api.planJob(jobId!, { features, voices: state.voices });
+      const cleanTitle = (() => { try { return cleanBookTitle(state.title); } catch { return undefined; } })();
+      const snap = await api.planJob(jobId!, { features, voices: state.voices, ...(cleanTitle ? { title: cleanTitle } : {}) });
       dispatch({ type: 'patch', patch: { snapshot: snap } });
       nav('/generate');
     } catch (e) {
@@ -156,8 +157,17 @@ export function Review() {
 
         <div className="stack">
           <Card className="stack">
+            <Field label="Book title">
+              {(id) => (
+                <input id={id} className="input" type="text" value={state.title} maxLength={BOOK_TITLE_MAX} placeholder="For example: The Little Red Hen"
+                  autoComplete="off" onChange={(e) => dispatch({ type: 'patch', patch: { title: e.target.value } })} />
+              )}
+            </Field>
+            <p className="hint">Shown on the ready screen and in your headset. You can change it later. {state.title.length}/{BOOK_TITLE_MAX}</p>
+          </Card>
+          <Card className="stack">
             <div className="row between">
-              <h2 style={{ margin: 0 }}>Sentences</h2>
+              <div className="step-title"><span className="num" aria-hidden="true">1</span><h2>Story sentences</h2></div>
               <span className="save-state" aria-live="polite">
                 {saveState === 'saving' && 'Saving…'}
                 {saveState === 'saved' && 'All changes saved'}
@@ -210,13 +220,13 @@ export function Review() {
           </Card>
 
           <Card className="stack">
-            <h2 style={{ margin: 0 }}>Picture notes</h2>
+            <div className="step-title"><span className="num" aria-hidden="true">2</span><h2>Picture notes</h2></div>
             <p className="hint">These only add detail to how things look. Your story text stays the source of truth.</p>
             <VisualEditor items={state.visuals} onChange={(v) => dispatch({ type: 'patch', patch: { visuals: v } })} />
           </Card>
 
           <Card className="stack">
-            <h2 style={{ margin: 0 }}>Customize</h2>
+            <div className="step-title"><span className="num" aria-hidden="true">3</span><h2>What to include</h2></div>
             <Toggle checked={features.narration} onChange={(v) => setFeature('narration', v)} title="Narration (Read Aloud)" description="A voice reads each sentence aloud." />
             <Toggle checked={features.discoveries} onChange={(v) => setFeature('discoveries', v)} title="Word discovery and fun facts" description="Tap words to hear what they mean, with a short fun fact." />
             <Toggle checked={features.activities} onChange={(v) => setFeature('activities', v)} title="Vocabulary activities" description="Games like naming things, placing objects, matching sounds and spelling." />
@@ -234,7 +244,7 @@ export function Review() {
           </Card>
 
           <Card className="stack">
-            <h2 style={{ margin: 0 }}>Voices</h2>
+            <div className="step-title"><span className="num" aria-hidden="true">4</span><h2>Voices</h2></div>
             {voiceError && <Banner tone="info">Voice previews aren't available right now. We'll pick friendly defaults.</Banner>}
             {!voiceError && narrators === null && <div className="row"><Spinner label="Loading voices" /> <span className="muted">Loading voices…</span></div>}
             {narrators && <VoicePicker label="Narrator" voices={narrators} value={state.voices.narratorVoiceId} onChange={(id) => dispatch({ type: 'patch', patch: { voices: { ...state.voices, narratorVoiceId: id } } })} defaultLabel="Let Read2Reality choose" />}

@@ -9,6 +9,8 @@ import { extname, join, resolve, sep } from 'node:path';
 import { pipeline } from 'node:stream';
 import type { ExperiencePackage } from '@wonderpages/shared';
 import { isSafeFileRef, isSafeId, validateExperiencePackage } from '@wonderpages/xr-behaviors';
+import { BOOK_TITLE_FALLBACK, cleanBookTitle } from '@wonderpages/shared';
+import { coverImageFile, coverVersion, readBookTitle } from '../generation/bookMeta';
 import { bookPaths } from '../generation/paths';
 
 export interface ExperienceHandlerOptions {
@@ -26,6 +28,7 @@ const CONTENT_TYPES: Record<string, string> = {
   '.glb': 'model/gltf-binary',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.webp': 'image/webp',
 };
 
 const MESSAGES: Record<string, string> = {
@@ -153,8 +156,28 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
       return '';
     }
   }
-  async function listPackages(): Promise<{ bookId: string; pageId: string; generatedAt?: string }[]> {
-    const out: { bookId: string; pageId: string; generatedAt?: string }[] = [];
+  /** The parent's title (sidecar, editable without regenerating) over the packaged one; undefined when neither exists. */
+  function titleOf(bookId: string, pkgTitle: unknown): string | undefined {
+    try {
+      return readBookTitle(bookPaths(options.root, bookId)) ?? cleanBookTitle(pkgTitle);
+    } catch {
+      return undefined;
+    }
+  }
+  const coverUrlOf = (bookId: string, pageId: string): string | undefined => {
+    const v = coverVersion(bookPaths(options.root, bookId));
+    return v === undefined ? undefined : `${basePath}/${bookId}/${pageId}/cover?v=${v}`;
+  };
+  interface ListEntry {
+    bookId: string;
+    pageId: string;
+    generatedAt?: string;
+    /** Always present: the parent's title or a neutral fallback. */
+    title: string;
+    coverUrl?: string;
+  }
+  async function listPackages(): Promise<ListEntry[]> {
+    const out: ListEntry[] = [];
     const subdirs = async (dir: string): Promise<string[]> => {
       try {
         const entries = await readdir(dir, { withFileTypes: true });
@@ -169,9 +192,11 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
     const experiencesDir = join(resolve(options.root), 'experiences');
     for (const bookId of await subdirs(experiencesDir)) {
       for (const pageId of await subdirs(`${experiencesDir}${sep}${bookId}`)) {
-        if (await loadPackage(bookId, pageId)) {
+        const loaded = await loadPackage(bookId, pageId);
+        if (loaded) {
           const generatedAt = await packageTime(bookId, pageId);
-          out.push(generatedAt ? { bookId, pageId, generatedAt } : { bookId, pageId });
+          const coverUrl = coverUrlOf(bookId, pageId);
+          out.push({ bookId, pageId, ...(generatedAt ? { generatedAt } : {}), title: titleOf(bookId, loaded.pkg.title) ?? BOOK_TITLE_FALLBACK, ...(coverUrl ? { coverUrl } : {}) });
         }
       }
     }
@@ -185,8 +210,10 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
         Object.entries(m).map(([id, entry]) => [id, isSafeFileRef(entry.url, dir) ? { ...entry, url: prefix + entry.url } : entry]),
       );
     const rewriteNarration = (m: NonNullable<ExperiencePackage['narration']>) => rewrite(m, 'narration');
+    const title = titleOf(pkg.bookId, pkg.title);
     return {
       ...pkg,
+      ...(title ? { title } : {}),
       assets: rewrite(pkg.assets, 'assets'),
       sounds: rewrite(pkg.sounds, 'sounds'),
       ...(pkg.narration ? { narration: rewriteNarration(pkg.narration) } : {}),
@@ -286,6 +313,37 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
     });
   }
 
+  /** GET /:book/:page/cover: the cached cover image of the book (a fixed file name, no client-supplied path). */
+  async function serveCover(req: IncomingMessage, res: ServerResponse, bookId: string, head: boolean): Promise<void> {
+    const paths = bookPaths(options.root, bookId);
+    if (coverVersion(paths) === undefined) throw notFound();
+    let fileReal: string;
+    let st: Awaited<ReturnType<typeof stat>>;
+    try {
+      const dirReal = await realpath(paths.book);
+      fileReal = await realpath(coverImageFile(paths));
+      if (!fileReal.startsWith(dirReal + sep)) throw notFound();
+      st = await stat(fileReal);
+      if (!st.isFile()) throw notFound();
+    } catch (e) {
+      throw e instanceof HttpError ? e : notFound();
+    }
+    const etag = `"${st.size.toString(16)}-${Math.floor(st.mtimeMs).toString(16)}"`;
+    const headers = { 'Content-Type': 'image/webp', 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', ETag: etag };
+    if (etagMatches(req.headers['if-none-match'], etag)) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
+    res.writeHead(200, { ...headers, 'Content-Length': st.size });
+    if (head) {
+      res.end();
+      return;
+    }
+    pipeline(createReadStream(fileReal), res, () => {
+      if (!res.writableEnded) res.destroy();
+    });
+  }
   return async (req, res, next) => {
     const url = req.url ?? '/';
     const rawPath = url.split(/[?#]/, 1)[0] ?? '';
@@ -314,6 +372,11 @@ export function createExperienceHandler(options: ExperienceHandlerOptions): Expe
         const loaded = await loadPackage(bookId, pageId);
         if (!loaded) throw notFound();
         sendJson(res, 200, resolvePackage(loaded.pkg), head);
+        return;
+      }
+      if (files === 'cover' && segments.length === 3) {
+        if (!(await loadPackage(bookId, pageId))) throw notFound();
+        await serveCover(req, res, bookId, head);
         return;
       }
       if (files === 'files' && (dir === 'assets' || dir === 'sounds' || dir === 'narration' || dir === 'characters') && rawName !== undefined) {

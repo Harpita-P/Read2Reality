@@ -77,6 +77,8 @@ export interface GenerationBudget {
   maxKiroCredits?: number;
   /** Read Aloud narration is budgeted by characters sent to text-to-speech. Absent means 0. */
   maxNarrationCharacters?: number;
+  /** Gemini cover image budget in USD (estimate), cumulative-free: one cover per book is cached. Absent means 0. */
+  maxCoverUsd?: number;
 }
 
 export interface GenerationRunConfig {
@@ -90,6 +92,8 @@ export interface GenerationRunConfig {
     narration?: boolean;
     /** Paid text-to-speech for character greetings, fallbacks and answers. Separate from narration. Absent means false. */
     conversation?: boolean;
+    /** Paid Gemini cover image. Absent means false. */
+    cover?: boolean;
   };
   /** Narrator override for this book (defaults to NARRATION_DEFAULTS). */
   narration?: Partial<NarrationConfig>;
@@ -200,6 +204,8 @@ export interface ExperiencePackage {
   schemaVersion: typeof EXPERIENCE_PACKAGE_SCHEMA_VERSION;
   bookId: string;
   pageId: string;
+  /** Parent-given book title (at most 80 characters). Optional: older packages have none. */
+  title?: string;
   plan: ScenePlan;
   assets: GeneratedAssetManifest;
   sounds: SoundManifest;

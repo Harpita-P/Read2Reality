@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProcessRunner } from '@wonderpages/generation-engine';
 import { createContext } from './context';
+import { runCoverStep } from './cover';
 import type { CostReport } from '@wonderpages/shared';
 import { conductorSeed, type CrewPhase, crewOutcome, type CrewOutcome, runConductor } from './crew';
 import { assertNoSpendApprovals, finalizePlan } from './planPhase';
@@ -44,9 +45,16 @@ export interface ExperienceResult extends Partial<Pick<DirectResult, 'steps'>> {
   costReport?: CostReport;
   costReportFile?: string;
 }
+/** The optional Gemini cover, after the parent's approval and before approvals are revoked. Never throws, never blocks. */
+export async function coverQuietly(paths: ReturnType<typeof bookPaths>, pageId: string): Promise<void> {
+  if (!existsSync(pageFiles(paths, pageId).plan)) return;
+  const r = await runCoverStep(paths, { pageId });
+  if (r.status === 'failed') process.stderr.write(`cover: ${r.code}: ${r.message}\n`);
+}
 export async function generateExperience(o: GenerateExperienceOptions): Promise<ExperienceResult> {
   if (o.mode === 'direct') {
     const r = await generateDirect(o);
+    await coverQuietly(bookPaths(o.root, o.bookId), o.pageId);
     return { mode: 'direct', package: r.package, steps: r.steps, kiroCredits: r.kiroCredits };
   }
   const startedAt = new Date().toISOString();
@@ -74,11 +82,12 @@ export async function generateExperience(o: GenerateExperienceOptions): Promise<
     const done = await finalizePlan(paths, o.pageId, ledger);
     return { mode: 'crew', kiroCredits, crew: outcome, costReport: done.report, costReportFile: done.file };
   }
-  const finish = () => {
+  const finish = async () => {
+    await coverQuietly(paths, o.pageId);
     if (c.phase === 'generate' && c.revokeApprovalsAfter) revokeAllApprovals(paths, o.bookId);
   };
   if (!existsSync(pageFiles(paths, o.pageId).plan)) {
-    finish();
+    await finish();
     return { mode: 'crew', kiroCredits, crew: outcome };
   }
   const ctx = createContext(paths.root, o.bookId);
@@ -91,6 +100,6 @@ export async function generateExperience(o: GenerateExperienceOptions): Promise<
     crew: { status: outcome.code, exitCode: run.exitCode, ...(outcome.slot ? { runId: outcome.slot } : {}), ...(outcome.items ? { items: outcome.items } : {}) },
   });
   await ctx.close();
-  finish();
+  await finish();
   return { mode: 'crew', package: pkg, kiroCredits, crew: outcome };
 }

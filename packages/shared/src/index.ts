@@ -44,3 +44,4 @@ export * from './conversation';
 export * from './page-reader';
 export * from './jobs';
 export * from './vocabulary-progress';
+export * from './book-meta';

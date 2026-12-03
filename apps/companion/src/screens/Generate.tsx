@@ -154,9 +154,10 @@ export function Generate() {
 
       <CrewVisualization
         vm={vm} connection={connection} mode={job.mode} status={job.status} snapshotStage={job.activity?.stage ?? null}
-        {...(job.costReport ? { report: job.costReport } : {})} mocked={mocked} requirementActions={reqActions}
+        {...(job.costReport ? { report: job.costReport } : {})} mocked={mocked} requirementActions={reqActions} personasOn={!!job.features.conversations}
       />
 
+      <CoverItem job={job} />
       {(working || failed) && (
         <div className="gen-actions">
           <Button variant="ghost" disabled={busy} onClick={() => void act(() => api.cancelJob(job.id))}>Cancel</Button>
@@ -164,4 +165,18 @@ export function Generate() {
       )}
     </div>
   );
+}
+
+/** The cover is a small, optional item. Its state is the one recorded on disk by the cover step, never a guess. */
+function CoverItem({ job }: { job: JobSnapshot }) {
+  const asked = !!job.costReport?.cover && job.costReport.cover.status === 'new';
+  const approved = job.approval?.request.cover === true || job.cover?.status === 'ok';
+  if (!asked && !job.cover) return null;
+  if (job.status === 'awaiting-approval' || job.status === 'planning') return null;
+  const text = job.cover?.status === 'ok' ? 'Ready.'
+    : job.cover?.status === 'failed' ? "Couldn't be made, so a placeholder is used. Your story is not affected."
+    : !approved ? 'Not approved, so a placeholder is used.'
+    : job.status === 'ready' || job.status === 'failed' ? 'Not made, so a placeholder is used.'
+    : 'Waiting. It is made after the 3D models and never blocks your story.';
+  return <p className="muted small" style={{ margin: 0 }}><strong>Cover image:</strong> {text}</p>;
 }

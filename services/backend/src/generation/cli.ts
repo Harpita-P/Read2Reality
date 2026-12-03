@@ -18,6 +18,10 @@ import { buildCostReport, writeCostReport } from './costReport';
 import { assertGenerateApprovals } from './resume';
 import { planPageDirect } from './planPhase';
 import { Ledger } from './ledger';
+import { writeBookTitle } from './bookMeta';
+import { buildCoverPrompt, checkCoverModels, coverModels, COVER_PIXELS, estimateCover, hasGeminiKey, promptHash, runCoverStep } from './cover';
+import { coverEstimateUsd, COVER_ESTIMATE_USD } from '@wonderpages/shared';
+import { coverQuietly } from './pipeline';
 import { DEFAULT_CONVERSATION_RUN_CONFIG } from '@wonderpages/shared';
 import { reconcile } from './steps';
 import { packageOnly, recoverPage } from './recover';
@@ -68,7 +72,7 @@ const USAGE = `usage: generation <command> [flags]
   story --book <id> --page <id> --file <path>       record the page's story text
   budget --book <id> [--meshy-credits N] [--sounds N] [--attempts N] [--concurrency 1|2] [--kiro-credits N] [--narration-characters N]
          [--conversation-characters N] [--conversation-turns-session N] [--conversation-turns-character N]
-  approve --book <id> [--meshy] [--elevenlabs] [--narration] [--conversation] [--revoke]
+  approve --book <id> [--meshy] [--elevenlabs] [--narration] [--conversation] [--cover] [--revoke]
          (--conversation approves only generation-time greeting and fallback speech; runtime talking needs 'conversation --enable', not this approval)
   recompile-plan --book <id> --page <id> (--intent <file> | --plan <file>) [--allow-new]
                                                     replace the page plan; fails if a requirement key is not succeeded
@@ -101,6 +105,11 @@ const USAGE = `usage: generation <command> [flags]
                                                     needs no approval), optimize oversize files locally, then rebuild the package
   package --book <id> --page <id>                   rebuild the experience package from the ledger (no Crew, no Kiro, no provider
                                                     spend; also re-downloads recoverable assets)
+  cover --book <id> [--page <id>] [--title <text>] [--dry-run] [--check-model] [--force]
+                                                    set the book title and create ONLY the Gemini cover of an existing page (no Crew, no
+                                                    planning, no asset regeneration). --dry-run prints the prompt, model, size and estimated cost
+                                                    with no network call. --check-model does a free GET of the model metadata (no generation).
+                                                    Running it without --dry-run is the approval for that one image.
   status --book <id> [--page <id>]
   reconcile --book <id> --key <key> (--adopt-preview <id> | --adopt-refine <id> | --mark-failed)
 common: --root <dir> (default: current directory)`;
@@ -161,6 +170,10 @@ export async function main(argv: string[]): Promise<number> {
         if (flags.elevenlabs === true) c.approvals.elevenlabs = on;
         if (flags.narration === true) c.approvals.narration = on;
         if (flags.conversation === true) setConversationApproval(c, on);
+        if (flags.cover === true) {
+          c.approvals.cover = on;
+          if (on) c.budget.maxCoverUsd = COVER_ESTIMATE_USD;
+        }
       }
       readRunConfigCheck(c);
       writeRunConfig(paths, c);
@@ -284,11 +297,36 @@ export async function main(argv: string[]): Promise<number> {
           return 1;
         }
         const pkg = packageOnly(ctx, page());
+        if (command === 'package') await coverQuietly(ctx.paths, page());
         out({ ok: true, recovered: r.recovered.map(summary), failed: r.failed.map(summary), ...(command === 'recover' && r.recovered.length === 0 ? { message: 'Nothing to recover.' } : {}), complete: pkg.complete, dir: pkg.dir });
         return pkg.complete ? 0 : 2;
       } finally {
         await ctx.close();
       }
+    }
+    case 'cover': {
+      const paths = bookPaths(root, book());
+      const pageId = typeof flags.page === 'string' ? page() : 'page-1';
+      if (flags['check-model'] === true) {
+        out({ ok: true, models: await checkCoverModels(root) });
+        return 0;
+      }
+      if (typeof flags.title === 'string' && flags['dry-run'] !== true) {
+        try {
+          writeBookTitle(paths, flags.title);
+        } catch (e) {
+          throw new GenerationError('USAGE', e instanceof Error ? e.message : 'Invalid title.');
+        }
+      }
+      if (flags['dry-run'] === true) {
+        const m = coverModels(root)[0]!;
+        const prompt = buildCoverPrompt(paths, pageId);
+        out({ ok: true, dryRun: true, book: book(), page: pageId, title: typeof flags.title === 'string' ? flags.title : undefined, model: m.id, aspectRatio: '1:1', imageSize: m.imageSize ?? 'default (up to 1024 px)', output: `${COVER_PIXELS}x${COVER_PIXELS} WebP, under 200 KB`, estimatedCostUsd: coverEstimateUsd(m.imageUsd), imageOnlyUsd: m.imageUsd, apiKeyConfigured: hasGeminiKey(root), cache: estimateCover(paths, pageId)?.status ?? 'n/a', promptHash: promptHash(prompt, m.id), prompt });
+        return 0;
+      }
+      const r = await runCoverStep(paths, { pageId, approved: true, ...(flags.force === true ? { force: true } : {}) });
+      out({ ok: r.status === 'generated' || r.status === 'reused', cover: r });
+      return r.status === 'generated' || r.status === 'reused' ? 0 : 1;
     }
     case 'status': {
       const ctx = createContext(root, book());
