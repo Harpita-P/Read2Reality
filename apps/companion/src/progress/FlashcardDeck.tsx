@@ -13,6 +13,7 @@ function Answer({ card }: { card: Flashcard }) {
   return <b className="pg-big">{a.text}</b>;
 }
 function Models({ card }: { card: Flashcard }) {
+  if (card.media.models.length === 0 && card.cue) return null; // text-only front: the sentence cue is shown instead
   if (card.media.models.length === 0) return <div className="rd-thumb"><b className="pg-big">{card.label}</b><span className="small muted">No picture for this word</span></div>;
   return (
     <div className="pg-models">
@@ -38,6 +39,7 @@ export function Flashcards({ cards, onDone }: { cards: Flashcard[]; onDone: () =
       <Card key={i} className="stack pg-card">
         <p className="small muted">{SKILL_LABELS[card.skill]} · card {i + 1} of {cards.length}</p>
         <h2>{card.prompt}</h2>
+        {card.cue && <p className="pg-cue" aria-label="Sentence with the missing word">{card.cue}</p>}
         {front && <Models card={card} />}
         {card.skill === 'auditory-semantic' && (
           card.media.sound?.audio

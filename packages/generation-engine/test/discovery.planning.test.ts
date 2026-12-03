@@ -48,7 +48,7 @@ describe('architect discoveries: validation', () => {
     expect(issuesFor([{ entityRef: 'apple', facts: facts(procedural('star'), procedural('egg')) }])).toContain('DISCOVERY_FACT_COUNT');
     expect(issuesFor([{ entityRef: 'apple', facts: facts(procedural('star', 'red', 2), procedural('egg'), procedural('arch')) }])).toContain('LIMIT_EXCEEDED');
     const four = ['apple', 'ball', 'kitten', 'basket'].map((entityRef) => ({ ...DISCOVERIES[0], entityRef }));
-    expect(issuesFor(four)).toContain('DISCOVERY_LIMIT');
+    expect(issuesFor(four)).not.toContain('DISCOVERY_LIMIT'); // trimmed to the first intent, not rejected
   });
 
   it('validates a discovery-mode agent output against the compiled plan', () => {
@@ -64,18 +64,17 @@ describe('compiler: discoveries', () => {
     const r = compile(DISCOVERIES) as any;
     expect(r.ok).toBe(true);
     const plan: ScenePlan = r.plan;
-    // crescent+star (same shape and colour) and the cave (same normalised prompt and height) are shared.
-    expect(plan.discoveryEntities).toHaveLength(3);
+    // One discovery per page: the second intent is trimmed. Its story-entity visual adds no entity.
+    expect(plan.discoveries).toHaveLength(1);
+    expect(plan.discoveryEntities).toHaveLength(2);
     const ids = plan.discoveryEntities!.map((e) => e.id);
-    expect(new Set(ids).size).toBe(3);
+    expect(new Set(ids).size).toBe(2);
     const story = new Set([...ANALYSIS.entities.map((e) => e.slug), ...plan.assetRequirements.map((a) => a.assetId)]);
     for (const id of ids) {
       expect(id.startsWith('d-')).toBe(true);
       expect(story.has(id)).toBe(false);
     }
-    const [apple, ball] = plan.discoveries!;
-    expect(apple!.facts[0]!.visual.assetId).toBe(ball!.facts[0]!.visual.assetId);
-    expect(apple!.facts[1]!.visual.assetId).toBe(ball!.facts[1]!.visual.assetId);
+    const [apple] = plan.discoveries!;
     // Story entity reuse points at a story asset and adds no entity.
     expect(apple!.facts[2]!.visual.storyAsset).toBe(true);
     expect(plan.assetRequirements.some((a) => a.assetId === apple!.facts[2]!.visual.assetId)).toBe(true);

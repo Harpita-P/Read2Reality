@@ -30,7 +30,7 @@ flowchart LR
 
 ### Discovery limit
 
-`DISCOVERY_CONFIG = { maxPerPage: 3, minPerPage: 2, maxFactWords: 12, maxOverlapRatio: 0.6, hedgeWords, bannedTerms }` lives in `packages/shared` planning config. The prompt builders and both validators read it; nothing else hard-codes limits.
+`DISCOVERY_CONFIG = { maxPerPage: 1 (was 3; stored packages with up to 3 still load), minPerPage: 2, maxFactWords: 12, maxOverlapRatio: 0.6, hedgeWords, bannedTerms }` lives in `packages/shared` planning config. The prompt builders and both validators read it; nothing else hard-codes limits.
 
 ### Validator rules (deterministic, no LLM)
 

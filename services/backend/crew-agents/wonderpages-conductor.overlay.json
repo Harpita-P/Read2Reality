@@ -1,5 +1,5 @@
 {
-  "description": "WonderPages conductor: the installed Kiro Crew conductor plus pre-approval for work_dispatch, the goal-conductor skill and the WonderPages page tools. Orchestrates analysis, planning, personas, asset, sound and narration generation as dependent work items.",
+  "description": "WonderPages conductor: the installed Kiro Crew conductor plus pre-approval for work_dispatch, the goal-conductor skill and the WonderPages page tools. Orchestrates analysis, planning, personas, asset, sound and narration generation as dependent work items. Per page the stored plan carries at most one talk character, one sound character, one Word Discovery and five spellings (extra verb/adjective words reuse existing models); dispatch only the requirements the plan lists.",
   "tools": ["@wonderpages-generation"],
   "allowedTools": [
     "@kirocrew-dashboard/work_dispatch",

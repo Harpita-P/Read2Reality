@@ -5,6 +5,7 @@ export {
   validatePersonas,
   buildPersonaPrompt,
   isEligibleCandidate,
+  talkCandidates,
   introducesAsGroup,
   withDefaultVoiceSpeed,
   CHARACTER_PERSONA_DESIGNER_AGENT,

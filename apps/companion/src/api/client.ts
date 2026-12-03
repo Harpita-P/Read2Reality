@@ -6,7 +6,7 @@ import type {
 import { createPairing, extractPairParam } from './pairing';
 import type { TrackedSkill } from '@wonderpages/shared';
 export interface WordSkill { skill: TrackedSkill; status: 'mastered' | 'needs-practice'; detail?: string; lastPracticedAt?: string; source: { bookId: string; pageId: string } }
-export interface ProgressWord { word: string; label: string; skills: WordSkill[] }
+export interface ProgressWord { word: string; label: string; skills: WordSkill[]; /** Extra action/descriptive Word Building words only. */ wordType?: 'verb' | 'adjective' }
 export interface ProgressWords { words: ProgressWord[] }
 // ---- Pairing token ------------------------------------------------------------------------------------
 /** Fired when any authenticated request gets a 401. The pairing store re-checks the token before dropping it. */

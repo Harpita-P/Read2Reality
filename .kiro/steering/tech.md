@@ -31,6 +31,7 @@
 - Minimize unnecessary agent credit consumption; prefer deterministic code over LLM calls where behavior is fully predictable.
 - Asset caching is mandatory — cache by entity ID so the same asset is reused across sentences, pages, and sessions. Never regenerate an asset that is already cached for the same book and entity hash.
 - Character continuity: once a character asset is generated for a session, reuse it for all subsequent appearances regardless of which sentence or page references it.
+- Per-page caps (talk, sound, discovery, spelling) are enforced by deterministic code shared by Direct and Crew modes (`PAGE_EXTRA_LIMITS`, `compileScenePlan` with `enforcePageCaps`), never only by agent instructions.
 - Dynamic generation, not authoring: no book-specific hand-crafted content anywhere in the codebase.
 
 ## Development approach (implementation-first)

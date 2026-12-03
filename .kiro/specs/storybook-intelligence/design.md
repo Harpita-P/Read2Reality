@@ -626,3 +626,5 @@ No property test in this feature requires mocking the LLM's semantic output beyo
 
 **Credit-free guarantee**: the default `vitest --run` suite never sets `WONDERPAGES_LIVE_CLI=1` and never imports a real `NodeProcessRunner` execution path with a real `kiro-cli` binary; the one opt-in live smoke test (Requirement 8.6) is skipped via `it.skipIf(process.env.WONDERPAGES_LIVE_CLI !== '1')` or an equivalent guard, and the fixture-capture spike (Task 11) is a manual, user-approved, minimal-credit run performed once to populate `captured-real-run.jsonl`.
 
+## Addendum: vocabulary tags
+`vocabulary[]` entries may carry optional `partOfSpeech` (`noun` | `verb` | `adjective`) and `surfaceForm` (equals `word`, the exact form used in the story). Old analyses omit both and stay valid; the schema version is unchanged.

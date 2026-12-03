@@ -132,3 +132,7 @@ TTS, pronunciation assessment, new AI agents, paid generation, mobile AR and the
 3. THE Runtime SHALL expose the session results on `window.__wonderpages.activities`.
 4. WHEN a result is recorded, THE Runtime SHALL write the latest page session to localStorage.
 5. WHEN a stored page session cannot be parsed, THE Runtime SHALL discard it and start an empty session.
+
+## Addendum: per-page limits and vocabulary expansion
+One page carries at most one Talk to the Story character, one sound-effect character, one Word Discovery (three facts and visuals) and five Word Building spellings in total. Story characters and objects in the reading scenes are never capped. Deterministic code enforces the limits (`planning/pageCaps.ts`, `planning/extraWords.ts`, `talkCandidates`, `DISCOVERY_CONFIG.maxPerPage`, `PAGE_EXTRA_LIMITS` in `packages/shared`), so they hold even if an agent over-produces, in Direct and Crew modes alike. Older packages and stored progress load unchanged.
+Word Building also takes up to two extra verb/adjective words per sentence (analyst `partOfSpeech`, exact surface form such as `pecked` or `golden`). They are never given new models, animations or sounds: the activity reuses a relevant sentence entity's model plus a sentence cue with the word blanked (`cue`, `wordType` on the compiled activity), or is text-only. Function words and words outside 3-8 letters are filtered. At most five spellings per page, noun spellings included. Sound effects are generated for one character per page.

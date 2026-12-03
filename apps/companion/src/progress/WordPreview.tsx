@@ -9,6 +9,12 @@ export const CubeIcon = () => (
   </svg>
 );
 
+/** Placeholder for a word without a model: a bolt for action words, a sparkle for describing words. */
+export const WordTypeIcon = ({ type }: { type: 'verb' | 'adjective' }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {type === 'verb' ? <path d="M13 3L5 14h6l-1 7 8-11h-6z" /> : <><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 17v4M17 19h4" /></>}
+  </svg>
+);
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**

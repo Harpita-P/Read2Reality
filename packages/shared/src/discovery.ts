@@ -29,8 +29,8 @@ export type ProceduralShape = (typeof PROCEDURAL_SHAPES)[number];
  * validators read it; nothing else hard-codes these values.
  */
 export const DISCOVERY_CONFIG = {
-  /** Discovery_Limit: most discoveries on one page. */
-  maxPerPage: 3,
+  /** Discovery_Limit: most discoveries on one page (one character/noun per page; older packages may hold up to 3). */
+  maxPerPage: 1,
   factsPerDiscovery: 3,
   maxFactWords: 12,
   maxFactChars: 120,

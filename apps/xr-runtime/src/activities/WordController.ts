@@ -118,12 +118,14 @@ export function createWordController(): ActivityController {
       if (!word) return controller.onUnavailable?.();
       const n = word.length;
 
-      entities = await ctx.scene.load(ctx.item.sentenceId, [
-        { slug: a.entitySlug, interaction: 'none', instanceCount: 1 },
-      ]);
-      if (disposed) return;
-      const reference = entities.bySlug(a.entitySlug)[0];
-      if (!reference) return controller.onUnavailable?.();
+      // Extra verb/adjective words may have no relevant model (text-only cue): no reference object then.
+      let reference: ReturnType<LoadedActivityEntities['bySlug']>[number] | undefined;
+      if (a.entitySlug) {
+        entities = await ctx.scene.load(ctx.item.sentenceId, [{ slug: a.entitySlug, interaction: 'none', instanceCount: 1 }]);
+        if (disposed) return;
+        reference = entities.bySlug(a.entitySlug)[0];
+        if (!reference) return controller.onUnavailable?.();
+      }
 
       // --- Layout (stage-local) -------------------------------------------------------------------
       const availableWidth = ctx.zone.maxX - ctx.zone.minX;
@@ -143,11 +145,15 @@ export function createWordController(): ActivityController {
       const trayPitch = PITCH_RATIO * size;
       const trayZ = SLOT_Z + snapRadius + 0.07;
       const rowWidth = (n - 1) * pitch + slotSize;
-      const referenceGap = REFERENCE_GAP_RATIO * size;
-      reference.object.position.set(0, SURFACE_Y, REFERENCE_Z);
-      const rb = ctx.scene.boundsOf(reference.object);
-      const refWidth = rb.max.x - rb.min.x;
-      const refOffset = (rb.min.x + rb.max.x) / 2; // bounds centre relative to the object origin
+      const referenceGap = reference ? REFERENCE_GAP_RATIO * size : 0;
+      let refWidth = 0;
+      let refOffset = 0;
+      if (reference) {
+        reference.object.position.set(0, SURFACE_Y, REFERENCE_Z);
+        const rb = ctx.scene.boundsOf(reference.object);
+        refWidth = rb.max.x - rb.min.x;
+        refOffset = (rb.min.x + rb.max.x) / 2; // bounds centre relative to the object origin
+      }
       const total = refWidth + referenceGap + rowWidth;
       let referenceX: number;
       let rowCenter: number;
@@ -162,10 +168,10 @@ export function createWordController(): ActivityController {
         rowCenter = referenceX;
         referenceZ = REACH.minZ + 0.1;
       }
-      reference.object.position.set(referenceX - refOffset, SURFACE_Y, referenceZ);
+      reference?.object.position.set(referenceX - refOffset, SURFACE_Y, referenceZ);
       const slotX = (i: number): number => rowCenter - ((n - 1) * pitch) / 2 + i * pitch;
 
-      ctx.panel.setPrompt(WORD_BUILDING_PROMPT, 'Build the word for this picture!'); // never the compiled prompt: it must not name the word
+      ctx.panel.setPrompt(WORD_BUILDING_PROMPT, a.cue ?? 'Build the word for this picture!'); // never the compiled prompt: it must not name the word
 
       // --- Slot pads --------------------------------------------------------------------------------
       const padTextures: Record<SlotStatus, CanvasTexture | undefined> = {

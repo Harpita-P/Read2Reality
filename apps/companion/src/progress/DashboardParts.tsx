@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { DASH_LABELS, SKILL_COLORS, type Overview, type SkillMastery, type SkillShare } from './summary';
 import { displayWord } from './grouping';
 import { STATUS_TEXT, type WordCard } from './wordList';
-import { CubeIcon, LiveViewer } from './WordPreview';
+import { CubeIcon, LiveViewer, WordTypeIcon } from './WordPreview';
 
 export function Metric({ value, label, tone }: { value: number; label: string; tone?: 'ok' | 'warn' }) {
   return (
@@ -103,10 +103,10 @@ export function WordTile({ word, preview, active, onToggle }: { word: WordCard; 
       {path ? (
         <button type="button" className={`ld-thumb${active ? ' ld-thumb-live' : ''}`} onClick={onToggle} aria-label={active ? `Close 3D view of ${label}` : `View ${label} in 3D`} aria-pressed={active}>
           {active ? <LiveViewer path={path} label={label} />
-            : preview?.poster ? <img src={preview.poster} alt="" /> : <CubeIcon />}
+            : preview?.poster ? <img src={preview.poster} alt="" /> : word.wordType ? <WordTypeIcon type={word.wordType} /> : <CubeIcon />}
         </button>
       ) : (
-        <div className="ld-thumb ld-thumb-static" aria-hidden="true"><CubeIcon /></div>
+        <div className="ld-thumb ld-thumb-static" aria-hidden="true">{word.wordType ? <WordTypeIcon type={word.wordType} /> : <CubeIcon />}</div>
       )}
       <div className="ld-word-main">
         <h3>{label}</h3>

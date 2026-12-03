@@ -111,13 +111,14 @@ export function validateDiscoveryIntents(
     add(path, 'INVALID_TYPE', 'Expected an array.');
     return undefined;
   }
-  if (raw.length > C.maxPerPage) add(path, 'DISCOVERY_LIMIT', `${raw.length} discoveries; the limit is ${C.maxPerPage}.`);
+  // Over-production is trimmed deterministically (the first `maxPerPage` intents are kept), not rejected.
+  const list: unknown[] = raw.length > C.maxPerPage ? raw.slice(0, C.maxPerPage) : raw;
 
   const analysisByRef = new Map<string, AnalysisDiscovery>((ctx.analysis.discoveries ?? []).map((d) => [d.entityRef, d]));
   const entitySlugs = new Set(ctx.analysis.entities.map((e) => e.slug));
   const seenRefs = new Set<string>();
 
-  raw.forEach((d, i) => {
+  list.forEach((d, i) => {
     const p = `${path}[${i}]`;
     if (!isObj(d)) {
       add(p, 'INVALID_TYPE', 'Expected an object.');
@@ -209,7 +210,7 @@ export function validateDiscoveryIntents(
     }
   });
 
-  return issues.length === before ? (raw as unknown as DiscoveryIntent[]) : undefined;
+  return issues.length === before ? (list as unknown as DiscoveryIntent[]) : undefined;
 }
 
 // ---------------------------------------------------------------------------

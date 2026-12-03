@@ -207,3 +207,12 @@ describe('progress store', () => {
     );
   });
 });
+
+describe('validateBatch with an extra verb/adjective spelling', () => {
+  const extraPlan = { sentences: [{ sentenceId: 's1', activities: [{ id: 's1-a1', category: 'word-building', letterSequence: { letters: 'PECKED' }, wordType: 'verb', cue: 'The hen ____ the seeds.' }] }] };
+  const o = (wordKey: string) => ({ id: 'x:s1-a1:1', sessionId: 'x', activityId: 's1-a1', sentenceId: 's1', skill: 'spelling', wordKey, correct: true, detail: 'complete', at: '2025-01-01T00:00:00Z' });
+  it('accepts the surface form against the stored plan and rejects another form', () => {
+    expect(validateBatch({ outcomes: [o('pecked')] }, extraPlan as never)).toHaveLength(1);
+    expect(() => validateBatch({ outcomes: [o('peck')] }, extraPlan as never)).toThrow();
+  });
+});

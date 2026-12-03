@@ -136,7 +136,7 @@ export function acceptPlanReply(paths: Paths, pageId: string, reply: string, led
   const analysis = readAnalysis(paths, pageId);
   const text = parseFinalText(reply);
   if (!text.ok) throw new GenerationError(text.error.code, text.error.message, { ...text.error.details });
-  const compiled = compileScenePlan(text.value, analysis, undefined, { legacySeeAndSpeak: 'reject' });
+  const compiled = compileScenePlan(text.value, analysis, undefined, { legacySeeAndSpeak: 'reject', enforcePageCaps: true });
   if (!compiled.ok) throw new GenerationError(compiled.error.code, compiled.error.message, { ...compiled.error.details });
   write(pageFiles(paths, pageId).intent, text.value);
   recordPlan(paths, pageId, compiled.plan, ledger);
@@ -166,7 +166,7 @@ export function recompilePlan(
   let intent: unknown;
   if ('intentFile' in source) {
     intent = JSON.parse(readFileSync(source.intentFile, 'utf8'));
-    const compiled = compileScenePlan(intent, readAnalysis(paths, pageId), undefined, { legacySeeAndSpeak: 'reject' });
+    const compiled = compileScenePlan(intent, readAnalysis(paths, pageId), undefined, { legacySeeAndSpeak: 'reject', enforcePageCaps: true });
     if (!compiled.ok) throw new GenerationError(compiled.error.code, compiled.error.message, { ...compiled.error.details });
     plan = compiled.plan;
   } else {

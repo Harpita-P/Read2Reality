@@ -2,6 +2,7 @@ import {
   CHARACTER_PERSONAS_SCHEMA_VERSION,
   CONVERSATION_CONFIG as C,
   NARRATION_DEFAULTS,
+  PAGE_EXTRA_LIMITS,
   type AnalysisEntity,
   type AnalysisMetrics,
   type AnalysisError,
@@ -40,6 +41,21 @@ export function isEligibleCandidate(entity: AnalysisEntity): boolean {
 }
 
 /**
+ * The ONE character of a page that can be talked to (`PAGE_EXTRA_LIMITS.talkCharacters`). Chosen from the
+ * eligible candidates (optionally limited to `only`): the one in the most sentences, then a `character`
+ * kind over an eligible object, then the earliest in the story. Deterministic; the Persona Designer never
+ * decides how many characters get a persona, only designs the selected one.
+ */
+export function talkCandidates(analysis: StorybookAnalysis, only?: readonly string[]): AnalysisEntity[] {
+  const first = (e: AnalysisEntity): number => analysis.sentences.findIndex((s) => s.id === e.firstSentenceId);
+  return analysis.entities
+    .filter((e) => isEligibleCandidate(e) && (!only || only.includes(e.slug)))
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => b.e.sentenceIds.length - a.e.sentenceIds.length || Number(b.e.kind === 'character') - Number(a.e.kind === 'character') || first(a.e) - first(b.e) || a.i - b.i)
+    .slice(0, PAGE_EXTRA_LIMITS.talkCharacters)
+    .map(({ e }) => e);
+}
+/**
  * Light heuristic: a greeting sentence that begins "We are" or "We're" is a plural self-introduction.
  * Used at planning time for new personas only; stored and packaged greetings are never re-validated.
  */
@@ -60,6 +76,8 @@ export interface PersonaContext {
   voices: readonly AvailableVoice[];
   /** The book's narration voice. A character voice must differ from the narrator. */
   narratorVoiceId?: string;
+  /** The slugs the designer was asked about; the one persona kept is chosen among them. */
+  only?: readonly string[];
 }
 
 export type ValidatePersonasResult =
@@ -85,6 +103,12 @@ export function validatePersonas(raw: unknown, ctx: PersonaContext): ValidatePer
     return { ok: false, issues };
   }
   const entities = new Map(ctx.analysis.entities.map((e) => [e.slug, e]));
+  // One persona per page: an over-producing designer is trimmed to the selected character (else the first).
+  const chosen = talkCandidates(ctx.analysis, ctx.only)[0]?.slug;
+  const list: unknown[] =
+    raw.personas.length > PAGE_EXTRA_LIMITS.talkCharacters
+      ? [raw.personas.find((p) => isObj(p) && p.entityRef === chosen) ?? raw.personas[0]]
+      : raw.personas;
   const story = ctx.analysis.sentences.map((s) => s.text).join(' ');
   const voiceIds = new Set(ctx.voices.map((v) => v.voiceId));
   const seenEntities = new Set<string>();
@@ -175,8 +199,7 @@ export function validatePersonas(raw: unknown, ctx: PersonaContext): ValidatePer
 /** Prompt for the Persona Designer: story, candidate entities, voices and limits, all as data. */
 export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly AvailableVoice[], only?: readonly string[], narratorVoiceId?: string): string {
   const block = (tag: string, data: unknown): string => `<${tag}>\n${escapeJson(JSON.stringify(data))}\n</${tag}>`;
-  const candidates = analysis.entities
-    .filter((e) => isEligibleCandidate(e) && (!only || only.includes(e.slug)))
+  const candidates = talkCandidates(analysis, only)
     .map((e) => ({
       slug: e.slug,
       label: e.label,
@@ -189,6 +212,7 @@ export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly
   const config = {
     schemaVersion: CHARACTER_PERSONAS_SCHEMA_VERSION,
     maxGreetingWords: C.maxGreetingWords,
+    maxPersonas: PAGE_EXTRA_LIMITS.talkCharacters,
     speedRange: { min: C.voiceSpeed.min, max: C.voiceSpeed.max },
     defaultSpeed: C.voiceSpeed.default,
     modelId: NARRATION_DEFAULTS.modelId,
@@ -243,12 +267,12 @@ export async function planPersonas(analysis: StorybookAnalysis, options: PlanPer
     else if (!isEligibleCandidate(e)) refusals.push({ path: 'only', code: 'PERSONA_NOT_ELIGIBLE', message: `Entity "${e.slug}" is not an eligible character.` });
   }
   if (refusals.length > 0) return fail(issuesToError(refusals));
-  const wanted = analysis.entities.filter((e) => isEligibleCandidate(e) && (!only || only.includes(e.slug)));
+  const wanted = talkCandidates(analysis, only);
   if (wanted.length === 0) return fail(makeError('SCHEMA_INVALID', 'The analysis has no eligible characters.', {}));
 
   const ran = await runAgentForJson(prompt, CHARACTER_PERSONA_DESIGNER_AGENT, runOptions, metrics);
   if (!ran.ok) return fail(ran.error);
-  const validated = validatePersonas(ran.value, { analysis, voices, ...(narratorVoiceId !== undefined ? { narratorVoiceId } : {}) });
+  const validated = validatePersonas(ran.value, { analysis, voices, ...(only ? { only } : {}), ...(narratorVoiceId !== undefined ? { narratorVoiceId } : {}) });
   if (!validated.ok) return fail(issuesToError(validated.issues));
   const allowed = new Set(wanted.map((e) => e.slug));
   const outside = validated.personas.filter((p) => !allowed.has(p.entityRef));

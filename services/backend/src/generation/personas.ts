@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { basename, join } from 'node:path';
 import {
   buildPersonaPrompt,
-  isEligibleCandidate,
+  talkCandidates,
   issuesToError,
   parseFinalText,
   planPersonas,
@@ -15,7 +15,7 @@ import {
   withDefaultVoiceSpeed,
   type AgentRunOptions,
 } from '@wonderpages/generation-engine';
-import { CONVERSATION_CONFIG, creditsPerCharacter, type AvailableVoice, type CharacterPersona, type StorybookAnalysis } from '@wonderpages/shared';
+import { CONVERSATION_CONFIG, PAGE_EXTRA_LIMITS, creditsPerCharacter, type AvailableVoice, type CharacterPersona, type StorybookAnalysis } from '@wonderpages/shared';
 import { PERSONAS_SCHEMA_VERSION, characterRequirements, conversationPlanned, personasFile, readPersonas, type PersonasFile } from './conversationRequirements';
 import { assertExactSeed, readWorkerReply, WORKER_BUDGET_LINE } from './crewSessions';
 import { listVoices } from './elevenLabs';
@@ -203,6 +203,8 @@ export interface RecordPersonasOptions {
   voices: readonly AvailableVoice[];
   only?: readonly string[];
   dryRun?: boolean;
+  /** Most personas kept on the page (newly planned ones win over stored ones). Voice overrides pass none. */
+  limit?: number;
 }
 
 /**
@@ -217,7 +219,8 @@ export function recordPersonas(paths: Paths, pageId: string, ledger: Ledger, pla
   const before = { story: fileSha(f.story), analysis: fileSha(f.analysis), plan: fileSha(f.plan), keys: baseKeys(paths, ledger, pageId) };
   const previous = readPersonas(paths, pageId);
   const keep = o.only && previous ? previous.personas.filter((p) => !planned.some((n) => n.entityRef === p.entityRef)) : [];
-  const merged = [...keep, ...planned];
+  const kept = o.limit === undefined ? planned : planned.slice(0, o.limit);
+  const merged = o.limit === undefined ? [...keep, ...kept] : [...keep.slice(0, Math.max(0, o.limit - kept.length)), ...kept];
   const file: PersonasFile = { schemaVersion: PERSONAS_SCHEMA_VERSION, bookId: ledger.bookId, pageId, voiceListHash: voiceListHash(o.voices), personas: merged };
   const target = dry ? personasDryRunFile(paths, pageId) : personasFile(paths, pageId);
   const old = !dry && existsSync(target) ? readFileSync(target, 'utf8') : undefined;
@@ -292,14 +295,14 @@ export async function planPersonasForPage(paths: Paths, pageId: string, ledger: 
   }
   const r = await (o.plan ?? planPersonas)(analysis, { cwd: paths.root, ...(o.agentOptions ?? {}), voices, narratorVoiceId, ...(o.only ? { only: o.only } : {}) });
   if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details, step: 'plan-personas' });
-  return recordPersonas(paths, pageId, ledger, r.personas, { voices, ...(o.only ? { only: o.only } : {}), ...(o.dryRun ? { dryRun: true } : {}) });
+  return recordPersonas(paths, pageId, ledger, r.personas, { voices, limit: PAGE_EXTRA_LIMITS.talkCharacters, ...(o.only ? { only: o.only } : {}), ...(o.dryRun ? { dryRun: true } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------ Crew
 
 /** Entity slugs the persona designer may plan for. */
 export const eligibleSlugs = (analysis: StorybookAnalysis, only?: readonly string[]): string[] =>
-  analysis.entities.filter((e) => isEligibleCandidate(e) && (!only || only.includes(e.slug))).map((e) => e.slug);
+  talkCandidates(analysis, only).map((e) => e.slug);
 
 interface PersonaInput {
   voices: AvailableVoice[];
@@ -340,7 +343,7 @@ export function submitPersonas(paths: Paths, pageId: string, ledger: Ledger, wor
   const seedSha256 = assertExactSeed(w.prompt, [expected]);
   const text = parseFinalText(w.reply);
   if (!text.ok) throw new GenerationError(text.error.code, text.error.message, { ...text.error.details });
-  const v = validatePersonas(text.value, { analysis, voices: input.voices, ...(input.narratorVoiceId !== undefined ? { narratorVoiceId: input.narratorVoiceId } : {}) });
+  const v = validatePersonas(text.value, { analysis, voices: input.voices, ...(input.only ? { only: input.only } : {}), ...(input.narratorVoiceId !== undefined ? { narratorVoiceId: input.narratorVoiceId } : {}) });
   if (!v.ok) {
     const err = issuesToError(v.issues);
     throw new GenerationError(err.code, err.message, { ...err.details });
@@ -348,6 +351,6 @@ export function submitPersonas(paths: Paths, pageId: string, ledger: Ledger, wor
   const allowed = new Set(eligibleSlugs(analysis, input.only));
   const outside = v.personas.filter((p) => !allowed.has(p.entityRef));
   if (outside.length > 0) throw new GenerationError('PERSONA_ENTITY_UNKNOWN', `Persona for an entity that was not requested: ${outside.map((p) => p.entityRef).join(', ').slice(0, 100)}.`);
-  const report = recordPersonas(paths, pageId, ledger, withDefaultVoiceSpeed(v.personas), { voices: input.voices, ...(input.only ? { only: input.only } : {}) });
+  const report = recordPersonas(paths, pageId, ledger, withDefaultVoiceSpeed(v.personas), { voices: input.voices, limit: PAGE_EXTRA_LIMITS.talkCharacters, ...(input.only ? { only: input.only } : {}) });
   return { report, seedSha256 };
 }

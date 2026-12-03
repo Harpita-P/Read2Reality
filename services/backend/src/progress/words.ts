@@ -15,7 +15,7 @@ export interface WordSkillEntry {
   /** Only so the client can fetch the right package for a flashcard. Never shown in the UI. */
   source: { bookId: string; pageId: string };
 }
-export interface WordEntry { word: string; label: string; skills: WordSkillEntry[] }
+export interface WordEntry { word: string; label: string; skills: WordSkillEntry[]; /** Extra action/descriptive Word Building words only; absent for nouns and older plans. */ wordType?: 'verb' | 'adjective' }
 
 /** Book ids that have at least one companion job record (`.generation/_jobs/<job>/job.json`). */
 export async function loadJobBookIds(root: string): Promise<Set<string>> {
@@ -120,8 +120,16 @@ export function mergeWords(pages: ReadonlyArray<{ bookId: string; pageId: string
 export async function aggregateWords(root: string, store: ProgressStore): Promise<WordEntry[]> {
   const pages = await listParentPages(root);
   const withStatuses = [];
-  for (const p of pages) withStatuses.push({ bookId: p.bookId, pageId: p.pageId, statuses: deriveProgress(p.plan, await store.read(p.bookId, p.pageId)) });
-  return mergeWords(withStatuses);
+  const types = new Map<string, 'verb' | 'adjective'>();
+  for (const p of pages) {
+    withStatuses.push({ bookId: p.bookId, pageId: p.pageId, statuses: deriveProgress(p.plan, await store.read(p.bookId, p.pageId)) });
+    for (const s of p.plan.sentences) {
+      for (const a of s.activities as Array<{ category: string; wordType?: string; letterSequence?: { letters: string } }>) {
+        if (a.category === 'word-building' && (a.wordType === 'verb' || a.wordType === 'adjective') && a.letterSequence) types.set(a.letterSequence.letters.toLowerCase(), a.wordType);
+      }
+    }
+  }
+  return mergeWords(withStatuses).map((w) => (types.has(w.word) ? { ...w, wordType: types.get(w.word)! } : w));
 }
 
 /** Deletes the progress files of parent-generated pages only. Returns how many files were removed. */

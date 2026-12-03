@@ -125,12 +125,12 @@ describe('plan-personas', () => {
     expect(Object.values(ledger.read().entries).some((e) => e.kind === 'narration')).toBe(false);
   });
 
-  it('--only merges into the stored personas', async () => {
+  it('keeps one persona per page; a later --only run replaces it', async () => {
     const { paths, ledger } = setup();
     await planPersonasForPage(paths, PAGE, ledger, { voices: VOICES, plan: fakePlan([persona('bat', 'v-bat'), persona('hen', 'v-hen')]) });
     await planPersonasForPage(paths, PAGE, ledger, { only: ['bat'], voices: VOICES, plan: fakePlan([persona('bat', 'v-bat', 'Hello, I am Bat. Ask me why I hang!')]) });
     const stored = readPersonas(paths, PAGE)!.personas;
-    expect(stored.map((p) => p.entityRef).sort()).toEqual(['bat', 'hen']);
+    expect(stored.map((p) => p.entityRef)).toEqual(['bat']);
     expect(stored.find((p) => p.entityRef === 'bat')!.greeting).toContain('Ask me why');
   });
 });

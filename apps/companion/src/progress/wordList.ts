@@ -6,7 +6,7 @@ import { SKILL_LABELS, displayWord } from './grouping';
 
 export const STATUS_TEXT = { mastered: 'Mastered', 'needs-practice': 'Needs Practice' } as const;
 
-export interface WordCard { word: string; label: string; skills: WordSkill[] }
+export interface WordCard { word: string; label: string; skills: WordSkill[]; wordType?: 'verb' | 'adjective' }
 
 /** Practiced words only: unattempted pairs are dropped, a word left with no skills is hidden, one card per word. */
 export function buildWordList(res: ProgressWords | null | undefined): WordCard[] {
@@ -14,7 +14,7 @@ export function buildWordList(res: ProgressWords | null | undefined): WordCard[]
   for (const w of res?.words ?? []) {
     const skills = (w.skills ?? []).filter((s) => (s.status === 'mastered' || s.status === 'needs-practice') && s.skill in SKILL_LABELS);
     if (skills.length === 0) continue;
-    const card = byWord.get(w.word) ?? { word: w.word, label: w.label?.trim() ? w.label : w.word, skills: [] };
+    const card = byWord.get(w.word) ?? { word: w.word, label: w.label?.trim() ? w.label : w.word, skills: [], ...(w.wordType ? { wordType: w.wordType } : {}) };
     for (const s of skills) if (!card.skills.some((x) => x.skill === s.skill)) card.skills.push(s);
     byWord.set(w.word, card);
   }

@@ -7,7 +7,7 @@ export function modelPathForWord(pkg: FlashcardPackage, word: string): string | 
   const { plan } = pkg;
   const acts = plan.sentences.flatMap((s) => s.activities);
   const wb = acts.find((a) => a.category === 'word-building' && a.letterSequence.letters.toLowerCase() === word);
-  const slug = wb && wb.category === 'word-building' ? wb.entitySlug : word;
+  const slug = wb && wb.category === 'word-building' ? wb.entitySlug ?? word : word;
   const req = plan.assetRequirements.find((r) => r.entitySlugs.includes(slug)) ?? plan.assetRequirements.find((r) => r.entitySlugs.includes(word));
   const url = req ? pkg.assets[req.assetId]?.url : undefined;
   return url ? logicalPath(url, pkg.bookId, pkg.pageId) : undefined;

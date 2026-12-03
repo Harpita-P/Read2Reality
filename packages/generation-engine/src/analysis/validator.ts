@@ -1,6 +1,8 @@
 import {
   AGENT_OUTPUT_SCHEMA_VERSION,
   ANALYSIS_LIMITS,
+  DISCOVERY_CONFIG,
+  PART_OF_SPEECH_VALUES,
   type AgentOutput,
   type SegmentedSentence,
   type ValidationIssue,
@@ -36,6 +38,7 @@ const APPEARANCE_KEYS = ['text', 'source', 'confirmed'] as const;
 const ELIGIBILITY_KEYS = ['eligible', 'reason'] as const;
 const MAX_ELIGIBILITY_REASON_WORDS = 15;
 const VOCAB_KEYS = ['word', 'sentenceIds', 'entitySlugs'] as const;
+const VOCAB_OPTIONAL = ['partOfSpeech', 'surfaceForm'] as const;
 
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
@@ -416,7 +419,15 @@ export function validateAgentOutput(
         out.add(p, 'INVALID_TYPE', 'Expected an object.');
         return;
       }
-      checkKeys(out, p, v, VOCAB_KEYS);
+      checkKeys(out, p, v, VOCAB_KEYS, VOCAB_OPTIONAL);
+      if ('partOfSpeech' in v && !(PART_OF_SPEECH_VALUES as readonly unknown[]).includes(v.partOfSpeech)) {
+        out.add(`${p}.partOfSpeech`, 'INVALID_ENUM', `partOfSpeech must be one of ${PART_OF_SPEECH_VALUES.join(', ')}.`);
+      }
+      if ('surfaceForm' in v) {
+        if (expectString(out, `${p}.surfaceForm`, v.surfaceForm) && typeof v.word === 'string' && v.surfaceForm.toLowerCase() !== v.word.toLowerCase()) {
+          out.add(`${p}.surfaceForm`, 'VOCAB_NOT_IN_TEXT', 'surfaceForm must equal word (the exact form used in the story).');
+        }
+      }
       let word: string | undefined;
       if ('word' in v && expectString(out, `${p}.word`, v.word)) {
         word = v.word;
@@ -476,5 +487,10 @@ export function validateAgentOutput(
   }
 
   if (out.list.length > 0) return { ok: false, issues: out.list };
-  return { ok: true, output: raw as unknown as AgentOutput };
+  const output = raw as unknown as AgentOutput;
+  // One Word Discovery per page: an over-producing analyst is trimmed, not rejected.
+  if ((output.discoveries?.length ?? 0) > DISCOVERY_CONFIG.maxPerPage) {
+    return { ok: true, output: { ...output, discoveries: output.discoveries!.slice(0, DISCOVERY_CONFIG.maxPerPage) } };
+  }
+  return { ok: true, output };
 }

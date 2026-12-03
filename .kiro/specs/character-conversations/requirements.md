@@ -172,3 +172,7 @@ Spec 7C, Talk to the Story. A child can ask an eligible storybook character a qu
 3. Greetings are singular ("I am…"), and the agent prompts have stronger grounding rules.
 4. A combined conversation TTS budget helper covers greeting, fallback and runtime answers.
 5. Compatibility: existing books keep their recorded configs. The ledger and all asset and audio hashes are unchanged.
+
+## Addendum: per-page limits and vocabulary expansion
+One page carries at most one Talk to the Story character, one sound-effect character, one Word Discovery (three facts and visuals) and five Word Building spellings in total. Story characters and objects in the reading scenes are never capped. Deterministic code enforces the limits (`planning/pageCaps.ts`, `planning/extraWords.ts`, `talkCandidates`, `DISCOVERY_CONFIG.maxPerPage`, `PAGE_EXTRA_LIMITS` in `packages/shared`), so they hold even if an agent over-produces, in Direct and Crew modes alike. Older packages and stored progress load unchanged.
+Talk to the Story: one persona per page, chosen deterministically (most sentences, then a character over an object, then story order). Greeting and fallback are generated for that character only.

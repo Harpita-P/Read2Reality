@@ -58,10 +58,18 @@ export interface AnalysisEntity {
   appearance?: Appearance;
 }
 
+/** Part of speech of a vocabulary word (optional; old analyses omit it and are treated as nouns/unknown). */
+export type PartOfSpeech = 'noun' | 'verb' | 'adjective';
+export const PART_OF_SPEECH_VALUES: readonly PartOfSpeech[] = ['noun', 'verb', 'adjective'];
 export interface AnalysisVocabularyEntry {
+  /** The word exactly as it appears in the story (lowercase), e.g. `pecked`, `golden`. This is the spelling target and word key. */
   word: string;
   sentenceIds: string[];
   entitySlugs: string[];
+  /** Optional. Only `verb` and `adjective` entries can become extra Word Building words. */
+  partOfSpeech?: PartOfSpeech;
+  /** Optional. The exact surface form used in the story; equals `word` when present. */
+  surfaceForm?: string;
 }
 
 export interface AgentSentenceAnalysis {

@@ -143,3 +143,7 @@ Word Discovery (Spec 7B) is a signature feature inside Read & Explore, not a fif
 ## Out of Scope
 
 Skeletal animation or rigging, new agents, runtime AI calls, Spec 8 and 9, mobile AR, Supabase sync and dashboards.
+
+## Addendum: per-page limits and vocabulary expansion
+One page carries at most one Talk to the Story character, one sound-effect character, one Word Discovery (three facts and visuals) and five Word Building spellings in total. Story characters and objects in the reading scenes are never capped. Deterministic code enforces the limits (`planning/pageCaps.ts`, `planning/extraWords.ts`, `talkCandidates`, `DISCOVERY_CONFIG.maxPerPage`, `PAGE_EXTRA_LIMITS` in `packages/shared`), so they hold even if an agent over-produces, in Direct and Crew modes alike. Older packages and stored progress load unchanged.
+Word Discovery is limited to ONE entity per page; an over-producing analyst or architect is trimmed to the first discovery instead of rejected.

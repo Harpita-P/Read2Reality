@@ -73,7 +73,12 @@ describe('discovery analyst validation', () => {
 
   it('limits discoveries per page and names the path', () => {
     const many = ['apple', 'ball', 'kitten', 'basket'].map((r) => FACTS[r]!);
-    expect(codes(many)).toContain('DISCOVERY_LIMIT');
+    // Over-production is trimmed to the page limit, not rejected.
+    const issues: ValidationIssue[] = [];
+    const kept = validateDiscoveries(many, 'discoveries', ctx, issues);
+    expect(issues).toEqual([]);
+    expect(kept).toHaveLength(DISCOVERY_CONFIG.maxPerPage);
+    expect(kept![0]!.entityRef).toBe('apple');
     const issue = run(withFacts(OK[0]!, OK[1]!, 'Lily picks a green apple from the basket'))[0]!;
     expect(issue.path).toBe('discoveries[0].facts[2].text');
   });

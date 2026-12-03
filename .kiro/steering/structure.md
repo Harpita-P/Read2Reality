@@ -43,6 +43,7 @@ wonderpages-xr/
 
 ## Conventions
 
+- Per-page extras (one talk character, one sound character, one discovery, five spellings) are capped in `packages/generation-engine` (`planning/pageCaps.ts`, `planning/extraWords.ts`, `conversation/personas.ts`), not in the apps.
 - Shared types are the source of truth for cross-package contracts; never duplicate them.
 - Asset generation is always routed through the backend cache layer — apps never call Meshy directly.
 - Cached assets are keyed on book + entity hash and are reused across any sentence or page that references the same entity.

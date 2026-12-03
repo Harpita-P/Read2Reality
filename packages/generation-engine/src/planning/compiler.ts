@@ -34,9 +34,11 @@ import type {
   TargetRegion,
   Vector3Like,
 } from '@wonderpages/shared';
-import { SCENE_PLAN_SCHEMA_VERSION } from '@wonderpages/shared';
+import { SCENE_PLAN_SCHEMA_VERSION, WORD_BUILDING_PROMPT } from '@wonderpages/shared';
 import { compileDiscoveries, mergeDiscoveries, storyAssetsFromPlan } from './discovery';
 import { makePlanError, planIssuesToError } from './errors';
+import { planExtraWords } from './extraWords';
+import { capScenePlanIntent } from './pageCaps';
 import { activityId, deriveInteractionTypes, type InteractionType } from './interaction';
 import {
   deriveFootprint,
@@ -70,6 +72,12 @@ export interface CompileOptions {
    * fixtures keep working; 'reject' is used for new Scene Architect output (retired category).
    */
   legacySeeAndSpeak?: 'allow' | 'reject';
+  /**
+   * Default false (the intent is compiled exactly as given). Every generation path (Direct `planScene`,
+   * Crew `acceptPlanReply`, `recompilePlan`) passes `true`: sounds, discoveries and spellings are capped
+   * per page and the extra verb/adjective spelling words are added.
+   */
+  enforcePageCaps?: boolean;
 }
 
 export type CompileResult = { ok: true; plan: ScenePlan } | { ok: false; error: PlanError };
@@ -115,7 +123,8 @@ export function compileScenePlan(
   stage: StageConfig = DEFAULT_STAGE_CONFIG,
   options: CompileOptions = {},
 ): CompileResult {
-  const validation = validateScenePlanIntent(rawIntent, analysis, stage, options);
+  // Optional extras (sounds, discoveries, spellings) are capped here, once, for Direct and Crew alike.
+  const validation = validateScenePlanIntent(options.enforcePageCaps === true ? capScenePlanIntent(rawIntent, analysis) : rawIntent, analysis, stage, options);
   if (!validation.ok) return { ok: false, error: planIssuesToError(validation.issues) };
   const intent: ScenePlanIntent = validation.intent;
 
@@ -420,6 +429,31 @@ export function compileScenePlan(
     assetRequirements.push({ ...req, entitySlugs: [..._entities], sentenceIds });
   }
 
+  // ---- Extra action/descriptive words (Word Building): existing models and a sentence cue only ----
+  if (options.enforcePageCaps === true) {
+    const extras = planExtraWords({
+      analysis,
+      sentences: sentences.map((x) => ({ sentenceId: x.sentenceId, visibleEntitySlugs: x.visibleEntitySlugs })),
+      existingWords: sentences.flatMap((x) => x.activities.flatMap((a) => (a.category === 'word-building' ? [a.letterSequence.letters.toLowerCase()] : []))),
+      slugsWithModel: new Set(assetRequirements.flatMap((r) => r.entitySlugs)),
+    });
+    for (const x of sentences) {
+      for (const e of extras.get(x.sentenceId) ?? []) {
+        const normalized = normalizeWord(e.word);
+        if (!normalized.ok) continue;
+        x.activities.push({
+          id: activityId(x.sentenceId, x.activities.length),
+          category: 'word-building',
+          ...(e.entitySlug ? { entitySlug: e.entitySlug } : {}),
+          grounding: 'sentence',
+          letterSequence: toLetterSequence(normalized.letters),
+          prompt: WORD_BUILDING_PROMPT,
+          wordType: e.wordType,
+          cue: e.cue,
+        });
+      }
+    }
+  }
   const soundSentences = new Map<string, Set<string>>();
   const referenceSound = (soundId: string, sentenceId: string): void => {
     const set = soundSentences.get(soundId);

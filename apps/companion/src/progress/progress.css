@@ -18,6 +18,7 @@
 .pg-swatch { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--border); }
 .pg-big { font-size: 1.5rem; text-transform: capitalize; }
 .pg-models { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.pg-cue { font-size: 1.15rem; font-weight: 600; margin: 0; padding: var(--space-3); border-radius: 12px; background: #faf5f1; }
 .pg-cap { text-align: center; margin: 4px 0 0; }
 .pg-answer { background: var(--teal-soft); border-radius: var(--radius-s); padding: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }
 .pg-answer p { margin: 0; }

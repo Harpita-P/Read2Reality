@@ -138,3 +138,36 @@ describe('dashboard summary', () => {
     expect(modelPathForWord(pkg, 'fence')).toBeUndefined();
   });
 });
+
+describe('text-only extra spelling words', () => {
+  const extra = {
+    ...pkg,
+    plan: {
+      ...pkg.plan,
+      sentences: [{
+        ...pkg.plan.sentences[0]!,
+        activities: [
+          { id: 'x1', category: 'word-building', letterSequence: { letters: 'PECKED', slotCount: 6 }, wordType: 'verb', cue: 'The hen ____ the seeds.' },
+          { id: 'x2', category: 'word-building', entitySlug: 'hen', letterSequence: { letters: 'GOLDEN', slotCount: 6 }, wordType: 'adjective', cue: 'The ____ hen sat.' },
+        ],
+      }],
+    },
+  } as unknown as FlashcardPackage;
+  it('builds a text-only front with the sentence cue and the spelling reveal', () => {
+    const c = buildFlashcard(extra, row('pecked', 'spelling'))!;
+    expect(c.cue).toBe('The hen ____ the seeds.');
+    expect(c.wordType).toBe('verb');
+    expect(c.media.models).toEqual([]);
+    expect(c.answer).toEqual({ kind: 'letters', letters: ['P', 'E', 'C', 'K', 'E', 'D'] });
+    expect(modelPathForWord(extra, 'pecked')).toBeUndefined();
+  });
+  it('reuses the existing model when the word has an entity', () => {
+    const c = buildFlashcard(extra, row('golden', 'spelling'))!;
+    expect(c.media.models[0]?.model?.path).toBe('experiences/b/p/assets/hen.glb');
+    expect(modelPathForWord(extra, 'golden')).toBe('experiences/b/p/assets/hen.glb');
+  });
+  it('lists a practiced verb in the word list with its type', () => {
+    const list = buildWordList({ words: [{ word: 'pecked', label: 'pecked', wordType: 'verb', skills: [{ skill: 'spelling', status: 'needs-practice', source: { bookId: 'b', pageId: 'p' } }] }] });
+    expect(list[0]).toMatchObject({ word: 'pecked', wordType: 'verb' });
+  });
+});

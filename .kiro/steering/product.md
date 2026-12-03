@@ -33,6 +33,11 @@ Character animation, skeletal rigging and animated story reenactment are not par
 - Positive feedback only; no failure states visible to the child.
 - Parents retain full control over sessions, vocabulary targets, and progress review.
 
+## Per-page limits
+
+- One Talk to the Story character, one sound-effect character and one Word Discovery (three facts) per page. Every story character and object still appears in the reading scenes.
+- Word Building holds at most five spellings per page, including up to two extra verb or adjective words per sentence that reuse existing models (no new assets).
+
 ## Hackathon Context
 
 Submitted to Kiroween under the **Frankenstein** category — stitching together Kiro IDE, Kiro CLI V3, Kiro Crew, and MCP to create something that shouldn't exist yet. Track actual Kiro feature usage for the submission writeup.

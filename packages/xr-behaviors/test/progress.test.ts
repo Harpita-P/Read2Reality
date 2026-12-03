@@ -155,3 +155,25 @@ describe('Property 1', () => {
     );
   });
 });
+
+describe('extra verb/adjective spelling (text-only, surface form key)', () => {
+  const extra: ProgressPlanLike = {
+    sentences: [{
+      sentenceId: 's1',
+      entities: [{ slug: 'hen', label: 'Hen' }],
+      activities: [
+        { id: 's1-a1', category: 'word-building', letterSequence: { letters: 'PECKED' } }, // no entitySlug, no model
+        { id: 's1-a2', category: 'word-building', letterSequence: { letters: 'PECK' } },
+      ],
+    }],
+  };
+  const o = (word: string, activityId: string, correct: boolean, detail?: string, n = 1): AttemptOutcome => ({
+    id: `x:${activityId}:${n}`, sessionId: 'x', activityId, activityType: 'word-building', skill: 'spelling', wordKey: word,
+    sentenceId: 's1', correct, at: new Date(Date.UTC(2025, 0, 1, 0, 0, n)).toISOString(), ...(detail ? { detail } : {}),
+  });
+  it('tracks pecked and peck as separate Spelling words with the same mastery rules', () => {
+    const rows = deriveProgress(extra, [o('pecked', 's1-a1', false), o('pecked', 's1-a1', true, 'complete', 2), o('peck', 's1-a2', true, 'complete', 3)]);
+    expect(rows.find((r) => r.word === 'pecked')).toMatchObject({ skill: 'spelling', status: 'needs-practice', label: 'pecked' });
+    expect(rows.find((r) => r.word === 'peck')).toMatchObject({ status: 'mastered' });
+  });
+});

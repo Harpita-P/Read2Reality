@@ -15,6 +15,9 @@ export interface Flashcard {
   word: string;
   label: string;
   prompt: string;
+  /** Spelling of an extra verb/adjective word: the story sentence with the word blanked. */
+  cue?: string;
+  wordType?: 'verb' | 'adjective';
   answer: FlashcardAnswer;
   media: {
     models: CardModel[];
@@ -47,9 +50,12 @@ export function buildFlashcard(pkg: FlashcardPackage, status: WordSkillStatus): 
     case 'spelling': {
       const act = activities.find((a) => a.category === 'word-building' && a.letterSequence.letters.toLowerCase() === word);
       const letters = (act && act.category === 'word-building' ? act.letterSequence.letters : word).toUpperCase().split('');
+      const wb = act && act.category === 'word-building' ? act : undefined;
       return {
-        ...base, prompt: 'Can you spell this word?', answer: { kind: 'letters', letters },
-        media: { models: act && act.category === 'word-building' ? [modelOf(act.entitySlug)] : [], modelsOnFront: true },
+        ...base, prompt: 'Can you spell this word?', ...(wb?.cue ? { cue: wb.cue } : {}), ...(wb?.wordType ? { wordType: wb.wordType } : {}),
+        answer: { kind: 'letters', letters },
+        // No entity (text-only extra word): no model, the card shows the sentence cue instead.
+        media: { models: wb?.entitySlug ? [modelOf(wb.entitySlug)] : [], modelsOnFront: true },
       };
     }
     case 'auditory-semantic': {

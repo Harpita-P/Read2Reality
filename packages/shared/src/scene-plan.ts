@@ -139,6 +139,21 @@ export type ColorQuestionTemplate = 'what-color' | 'recall-color';
 
 /** Word Building's one question. It never names the target word; the runtime shows it whatever a plan carries. */
 export const WORD_BUILDING_PROMPT = 'Can you spell this word?';
+/** Per-page caps on the optional extras. Story characters and objects in the reading scenes are never capped. */
+export const PAGE_EXTRA_LIMITS = {
+  /** Characters that get Talk to the Story (persona, greeting, fallback). */
+  talkCharacters: 1,
+  /** Characters whose sound effects are generated. */
+  soundCharacters: 1,
+  /** Characters/nouns with a Word Discovery (three facts and visuals). */
+  exploreCharacters: 1,
+  /** Extra verb/adjective Word Building words per sentence. */
+  extraWordsPerSentence: 2,
+  /** All Word Building activities on a page, noun spellings included. */
+  spellingPerPage: 5,
+  /** Letters of an extra word (function words and very long words are not spelling targets). */
+  extraWordLetters: { min: 3, max: 8 },
+} as const;
 export const COLOR_AND_PAINT_LIMITS = { distractors: { min: 2, max: 4 }, maxWordBuildingPerPage: 3 } as const;
 
 export interface ColorAndPaintActivity {
@@ -249,7 +264,17 @@ export type CompiledActivity =
   | CompiledSeeAndSpeak
   | (Omit<SpatialPlacementActivity, 'relatedWord'> & { id: string; targetRegion: TargetRegion; prompt: string; question?: string })
   | (Omit<SoundAssociationActivity, 'relatedWord'> & { id: string; prompt: string; optionSlugs?: string[] })
-  | (Omit<WordBuildingActivity, 'word' | 'relatedWord'> & { id: string; letterSequence: LetterSequence; prompt: string })
+  | (Omit<WordBuildingActivity, 'word' | 'relatedWord' | 'entitySlug'> & {
+      id: string;
+      /** The reused model's entity. Absent for an extra verb/adjective word without a suitable model (text-only cue). */
+      entitySlug?: string;
+      letterSequence: LetterSequence;
+      prompt: string;
+      /** Extra words only: `noun` words omit this. */
+      wordType?: 'verb' | 'adjective';
+      /** Extra words only: the story sentence with the target word blanked, e.g. "The hen ____ the seeds." */
+      cue?: string;
+    })
   | CompiledColorAndPaint;
 
 export interface CompiledEntity {

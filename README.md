@@ -333,6 +333,13 @@ Children can talk to eligible story characters in Word Discovery on the Quest 3S
 
 Live validation: `docs/hackathon/spec7c-live-validation.md`.
 
+## Per-page limits and vocabulary expansion
+
+Each page has at most one Talk to the Story character, one character with generated sound effects, one Word Discovery (three facts and visuals) and five Word Building spellings. Story characters and objects in the reading scenes are not capped. The limits live in `PAGE_EXTRA_LIMITS` (`packages/shared`) and are enforced in code, not only in agent prompts, for Direct and Crew generation alike: `compileScenePlan(..., { enforcePageCaps: true })` trims extra sounds and spellings, `talkCandidates` picks the single persona, and discovery validators keep the first discovery.
+
+The Storybook Analyst may tag vocabulary with optional `partOfSpeech` and the exact surface form (`pecked`, `golden`). The compiler adds up to two verb/adjective spellings per sentence (3-8 letters, no function words, five spellings per page including nouns). They reuse a relevant existing model plus a sentence cue with the word blanked, or are text-only, and never trigger new asset, animation or sound generation. The surface form is the Spelling word key, so `peck` and `pecked` are separate words in progress, the dashboard and the flashcards. Existing packages and stored progress are unchanged; the new fields are optional.
+Deferred to the final end-to-end test: live agent output (real Analyst, Architect and persona runs tagging `partOfSpeech` / `surfaceForm`) and Quest 3S headset validation of the new spelling activities (verbs/adjectives, text-only cues). Until then this is covered by unit tests only.
+
 ## Parent Companion (Spec 8)
 A phone web app (`apps/companion`) lets a parent turn one page into a Quest 3S experience: scan or upload a page photo (or type the text), review and edit the extracted sentences and illustration notes, choose features, approve the cost, watch Kiro Crew generate it, then open it from the headset lobby.
 ### Start
