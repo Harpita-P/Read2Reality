@@ -1,7 +1,7 @@
 // HTTP surface for Talk to the Story (dev server, same origin):
 //   POST /api/conversation/turn                       -> TurnResult JSON (no-store)
 //   GET  /api/conversation/audio/<book>/<hash>.mp3    -> cached answer audio (immutable)
-// Errors are `{ error: { code, message } }` with neutral messages; the ElevenLabs key is scrubbed.
+// Errors are `{ error: { code, message } }` with neutral messages; the ElevenLabs and Gemini keys are scrubbed.
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -10,6 +10,7 @@ import { CONVERSATION_CONFIG as C } from '@wonderpages/shared';
 import { ELEVENLABS_KEY } from '../generation/elevenLabs';
 import { readEnvValue, scrub } from '../generation/env';
 import { assertId, bookPaths } from '../generation/paths';
+import { GEMINI_KEY } from './geminiRunner';
 import { conversationDir, createTurnService, isAnswerHash, TurnError, type TurnService, type TurnServiceOptions } from './turnService';
 import type { HistoryTurn } from './turnMessage';
 
@@ -75,8 +76,10 @@ function parseBody(raw: string): Parsed {
 export function createConversationHandler(opts: ConversationHandlerOptions): ConversationHandler {
   const service = opts.service ?? createTurnService(opts);
   const secrets = (): string[] => {
-    const k = process.env[ELEVENLABS_KEY] || readEnvValue(join(opts.root, '.env'), ELEVENLABS_KEY);
-    return k ? [k] : [];
+    return [ELEVENLABS_KEY, GEMINI_KEY].flatMap((n) => {
+      const k = process.env[n] || readEnvValue(join(opts.root, '.env'), n);
+      return k ? [k] : [];
+    });
   };
   const fail = (res: ServerResponse, status: number, code: string, message: string, extra?: Record<string, string>) =>
     send(res, status, { error: { code, message: scrub(message, secrets()) } }, extra);

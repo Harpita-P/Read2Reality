@@ -5,9 +5,10 @@ import { initialViewModel, reduceEvents } from './viewModel';
 const b = (id: number) => ({ id, ts: '2025-01-01T00:00:00Z', source: 'crew-ledger' as const });
 describe('deriveAgentCards', () => {
   it('shows every specialist as queued with no events', () => {
-    const c = deriveAgentCards(initialViewModel(), 'crew', 'awaiting-approval');
+    const c = deriveAgentCards(initialViewModel(), 'planning');
     expect(Object.values(c).filter((x) => x.id !== 'wonderpages-conductor').every((x) => x.state === 'queued')).toBe(true);
-    expect(c['wonderpages-conductor'].status).toBe('Waiting for your approval');
+    expect(c['wonderpages-conductor'].status).toBe('Coordinating');
+    expect(JSON.stringify(c)).not.toMatch(/approval|Direct/i);
   });
   it('maps crew events and requirements to agents', () => {
     const ev: JobEvent[] = [
@@ -15,7 +16,7 @@ describe('deriveAgentCards', () => {
       { ...b(2), type: 'requirement-status', key: 'a', kind: 'asset', label: 'cat', status: 'submitted', cached: false, reused: false },
       { ...b(3), type: 'requirement-status', key: 's', kind: 'sound', label: 'meow', status: 'failed', cached: false, reused: false },
     ];
-    const c = deriveAgentCards(reduceEvents(ev), 'crew', 'generating', 'generation');
+    const c = deriveAgentCards(reduceEvents(ev), 'generating');
     expect(c['storybook-analyst'].state).toBe('active');
     expect(c['asset-generator'].task).toBe('Making cat');
     expect(c['sound-designer'].state).toBe('failed');
@@ -23,14 +24,8 @@ describe('deriveAgentCards', () => {
     expect(c['wonderpages-conductor'].state).toBe('active');
   });
   it('does not count the persona stage as work when conversations are off', () => {
-    const c = deriveAgentCards(initialViewModel(), 'direct', 'generating', 'generation', false);
+    const c = deriveAgentCards(initialViewModel(), 'generating', false);
     expect(c['character-persona-designer'].state).toBe('queued');
     expect(c['character-persona-designer'].status).toBe('Not needed');
-  });
-  it('drives Direct mode from the real stage', () => {
-    const c = deriveAgentCards(initialViewModel(), 'direct', 'planning', 'planning');
-    expect(c['storybook-analyst'].state).toBe('done');
-    expect(c['scene-architect'].state).toBe('active');
-    expect(c['character-persona-designer'].state).toBe('queued');
   });
 });

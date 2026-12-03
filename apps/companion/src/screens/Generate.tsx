@@ -2,8 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import { isMockActive } from '../api/devMode';
-import type { ApprovalRequest, JobSnapshot } from '../api/types';
-import { CostApproval } from '../generate/CostApproval';
+import type { JobSnapshot } from '../api/types';
 import { CrewVisualization } from '../generate/CrewConstellation';
 import { useJobEvents } from '../generate/useJobEvents';
 import type { RequirementView } from '../generate/viewModel';
@@ -59,6 +58,13 @@ export function Generate() {
   // A job-state event is a hint to re-read the snapshot right away instead of waiting for the next poll.
   useEffect(() => { if (vm.status && vm.status !== status) void refresh(); }, [vm.status]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (status === 'ready') nav('/ready', { replace: true }); }, [status, nav]);
+  // A job an older version left waiting for approval is continued by the server (there is no approval step any more).
+  const legacyResumed = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (status !== 'awaiting-approval' || !jobId || legacyResumed.current === jobId) return;
+    legacyResumed.current = jobId;
+    api.retryJob(jobId).then((snap) => dispatch({ type: 'patch', patch: { snapshot: snap } })).catch((e) => setError(msg(e)));
+  }, [status, jobId, dispatch]);
 
   /** One action at a time; the ref blocks double submits even before React re-renders the disabled button. */
   const act = async (f: () => Promise<JobSnapshot | unknown>) => {
@@ -70,7 +76,7 @@ export function Generate() {
       else await refresh();
     } catch (e) {
       setError(msg(e));
-      await refresh(); // an approval refusal re-mints the nonce
+      await refresh();
     } finally { lock.current = false; setBusy(false); }
   };
 
@@ -89,7 +95,7 @@ export function Generate() {
     return (
       <Card className="stack">
         <h1>Cancelled</h1>
-        <p>This job was cancelled. Nothing more will be spent.{resumable && ' Finished work is kept, and you can resume the rest after reviewing the cost.'}</p>
+        <p>This job was cancelled. Nothing more will be spent.{resumable && ' Finished work is kept, and you can resume the rest.'}</p>
         {error && <Banner tone="error">{error}</Banner>}
         <div className="gen-actions">
           {resumable && <Button disabled={busy} onClick={() => void act(() => api.retryJob(job.id))}>Resume</Button>}
@@ -99,7 +105,6 @@ export function Generate() {
     );
   }
 
-  const crew = job.mode === 'crew';
   const problem = new Map<string, { label: string; status: string }>();
   for (const k of vm.requirementOrder) { const r = vm.requirements[k]!; if (r.status === 'failed' || r.status === 'ambiguous') problem.set(k, { label: r.label, status: r.status }); }
   for (const r of job.error?.requirements ?? []) problem.set(r.key, { label: r.id, status: r.status });
@@ -113,25 +118,16 @@ export function Generate() {
 
   return (
     <div className="stack fade-in">
-      <h1 style={{ marginBottom: 0 }}>{job.status === 'awaiting-approval' ? 'Ready when you are' : failed ? 'Something stopped' : 'Making your experience'}</h1>
-      {job.status === 'planning' && <p className="muted" style={{ margin: 0 }}>Reading your page and planning the scenes. Nothing is spent yet.</p>}
+      <h1 style={{ marginBottom: 0 }}>{failed ? 'Something stopped' : 'Making your experience'}</h1>
+      {job.status === 'planning' && <p className="muted" style={{ margin: 0 }}>Reading your page and planning the scenes. Planning itself is free.</p>}
+      {job.costReport && <EstimatedCost report={job.costReport} />}
 
-      {job.status === 'awaiting-approval' && (
-        <CostApproval
-          job={job} busy={busy} error={error}
-          onApprove={(body: ApprovalRequest) => void act(() => api.approveJob(job.id, body))}
-          onCancel={() => void act(() => api.cancelJob(job.id))}
-          onDirect={() => void act(() => api.fallbackDirect(job.id))}
-        />
-      )}
-      {job.status !== 'awaiting-approval' && error && <Banner tone="error">{error}</Banner>}
-
+      {error && <Banner tone="error">{error}</Banner>}
       {failed && (
         <Card className="stack">
           <Banner tone="error" title="This run didn't finish">{job.error?.message ?? 'The run stopped before it finished.'}</Banner>
           <div className="gen-actions">
-            <Button disabled={busy} onClick={() => void act(() => api.retryJob(job.id))}>{job.phase === 'generate' ? 'Retry (review the cost, then continue)' : 'Retry (continues where it stopped)'}</Button>
-            {crew && <Button variant="secondary" disabled={busy} onClick={() => void act(() => api.fallbackDirect(job.id))}>Continue in Direct mode</Button>}
+            <Button disabled={busy} onClick={() => void act(() => api.retryJob(job.id))}>Retry (continues where it stopped)</Button>
           </div>
         </Card>
       )}
@@ -146,14 +142,8 @@ export function Generate() {
         </Banner>
       )}
 
-      {job.interrupted && crew && working && (
-        <Banner tone="warn" title="The Crew run looks interrupted">
-          <Button small variant="secondary" disabled={busy} onClick={() => void act(() => api.fallbackDirect(job.id))}>Continue in Direct mode</Button>
-        </Banner>
-      )}
-
       <CrewVisualization
-        vm={vm} connection={connection} mode={job.mode} status={job.status} snapshotStage={job.activity?.stage ?? null}
+        vm={vm} connection={connection} status={job.status} snapshotStage={job.activity?.stage ?? null}
         {...(job.costReport ? { report: job.costReport } : {})} mocked={mocked} requirementActions={reqActions} personasOn={!!job.features.conversations}
       />
 
@@ -172,11 +162,18 @@ function CoverItem({ job }: { job: JobSnapshot }) {
   const asked = !!job.costReport?.cover && job.costReport.cover.status === 'new';
   const approved = job.approval?.request.cover === true || job.cover?.status === 'ok';
   if (!asked && !job.cover) return null;
-  if (job.status === 'awaiting-approval' || job.status === 'planning') return null;
+  if (job.status === 'planning') return null;
   const text = job.cover?.status === 'ok' ? 'Ready.'
     : job.cover?.status === 'failed' ? "Couldn't be made, so a placeholder is used. Your story is not affected."
     : !approved ? 'Not approved, so a placeholder is used.'
     : job.status === 'ready' || job.status === 'failed' ? 'Not made, so a placeholder is used.'
     : 'Waiting. It is made after the 3D models and never blocks your story.';
   return <p className="muted small" style={{ margin: 0 }}><strong>Cover image:</strong> {text}</p>;
+}
+
+/** Informational only: what planning estimated. The server grants the spend itself, within its safety limits. */
+function EstimatedCost({ report }: { report: NonNullable<JobSnapshot['costReport']> }) {
+  const t = report.totals;
+  const parts = [`${t.newMeshyAssets} new 3D model${t.newMeshyAssets === 1 ? '' : 's'}`, `${t.newSounds} sound${t.newSounds === 1 ? '' : 's'}`, `${(t.narrationCharacters + t.greetingCharacters).toLocaleString()} narration characters`];
+  return <p className="muted small" style={{ margin: 0 }}><strong>Estimated:</strong> {parts.join(', ')} (about {report.estimatedMinutes} min). Reused items cost nothing.</p>;
 }

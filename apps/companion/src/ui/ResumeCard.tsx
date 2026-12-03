@@ -85,7 +85,7 @@ export function ResumeCard() {
             <p className="muted" style={{ margin: '4px 0 0' }}>{main.job.bookId} · {main.job.pageId}</p>
           </div>
           {summary(main.job) && <p className="resume-quote">“{summary(main.job)}”</p>}
-          <p className="hint" style={{ margin: 0 }}><strong>{main.statusText}</strong> · {main.modeText} mode · updated {timeAgo(main.job.updatedAt)}</p>
+          <p className="hint" style={{ margin: 0 }}><strong>{main.statusText}</strong> · {main.modeText} · updated {timeAgo(main.job.updatedAt)}</p>
           {main.job.error?.message && main.job.status === 'failed' && <p className="hint" style={{ margin: 0 }}>{main.job.error.message}</p>}
           {main.confirm && confirming === main.job.id && <Banner tone="warn">Planning runs the Kiro agents again and uses credits. Press the button once more to continue.</Banner>}
           {error && <Banner tone="error">{error}</Banner>}

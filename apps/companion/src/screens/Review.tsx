@@ -137,7 +137,7 @@ export function Review() {
     <div className="stack fade-in">
       <div>
         <h1>Check your story</h1>
-        <p className="muted">Fix anything we read wrong, then choose what to include. Nothing is made until you approve the plan.</p>
+        <p className="muted">Fix anything we read wrong, then choose what to include. Nothing is made until you press Generate Experience.</p>
       </div>
 
       <div className="grid-2 grid-review">
@@ -261,7 +261,7 @@ export function Review() {
           <div className="savebar row between">
             <Button variant="ghost" onClick={() => nav('/')}>Back</Button>
             <Button disabled={planning || texts.length === 0 || tooMany} onClick={() => void plan()}>
-              {planning ? <><Spinner label="Starting" /> Starting…</> : 'Plan my experience'}
+              {planning ? <><Spinner label="Starting" /> Starting…</> : 'Generate Experience'}
             </Button>
           </div>
         </div>
@@ -281,7 +281,7 @@ function EstimatePanel({ est, range }: { est: ReturnType<typeof estimate>; range
         <dt>Credits</dt><dd>{range(est.credits)}</dd>
         <dt>Time</dt><dd>{range(est.minutes)} min</dd>
       </dl>
-      <p className="hint" style={{ marginTop: 12 }}>A guess based on your text. After planning you'll see the real cost and approve it. Planning itself is free.</p>
+      <p className="hint" style={{ marginTop: 12 }}>A guess based on your text. After planning, the real estimate is shown while your experience is made. Spending stays within safety limits.</p>
     </Card>
   );
 }

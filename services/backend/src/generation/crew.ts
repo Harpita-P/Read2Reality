@@ -359,9 +359,9 @@ export function crewOutcome(r: CrewRunResult): CrewOutcome {
   const fail = (code: string, message: string, more: Partial<CrewOutcome> = {}): CrewOutcome => ({ ok: false, code, message, ...extra, ...more });
   switch (r.failure) {
     case 'CREW_UNAVAILABLE':
-      return fail('CREW_UNAVAILABLE', 'The kirocrew command was not found; install Kiro Crew or use Direct_Mode.');
+      return fail('CREW_UNAVAILABLE', 'Kiro Crew could not be found on this computer. Start Kiro Crew, then press Retry.');
     case 'CREW_SPAWN_FAILED':
-      return fail('CREW_UNAVAILABLE', 'kirocrew could not be started; use Direct_Mode.');
+      return fail('CREW_UNAVAILABLE', 'Kiro Crew could not be started. Check that it is running, then press Retry.');
     case 'OUTPUT_TOO_LARGE':
       return fail('CREW_OUTPUT_TOO_LARGE', 'Crew output exceeded the size cap and the run was stopped.');
     case 'WATCHDOG_TIMEOUT':

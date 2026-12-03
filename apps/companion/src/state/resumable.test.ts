@@ -29,11 +29,13 @@ describe('resumable jobs', () => {
     expect(resumeAction({ status: 'cancelled', phase: 'generate' })).toEqual({ kind: 'retry', label: 'Resume', confirm: false });
     expect(resumeAction({ status: 'failed', phase: 'generate' })).toEqual({ kind: 'retry', label: 'Resume', confirm: false });
     expect(resumeAction({ status: 'failed', phase: 'plan' })).toEqual({ kind: 'retry-plan', label: 'Retry planning (uses Kiro credits)', confirm: true });
-    for (const s of ['awaiting-approval', 'planning', 'generating', 'packaging'] as const) expect(resumeAction({ status: s, phase: 'generate' })?.kind).toBe('open');
+    for (const s of ['planning', 'generating', 'packaging'] as const) expect(resumeAction({ status: s, phase: 'generate' })?.kind).toBe('open');
     expect(resumeAction({ status: 'ready', phase: 'generate' })).toBeUndefined();
   });
   it('words the status for parents', () => {
-    expect(statusText(job('a', 'awaiting-approval'))).toBe('Paused: approval needed');
+    expect(statusText(job('a', 'awaiting-approval'))).toBe('Paused (ready to continue)');
+    // a job an older version left awaiting approval is continued by the server through retry
+    expect(resumeAction({ status: 'awaiting-approval', phase: 'plan' })?.kind).toBe('retry');
     expect(statusText(job('a', 'cancelled'))).toBe('Cancelled during generation');
     expect(statusText(job('a', 'failed', { interrupted: true }))).toBe('Stopped unexpectedly');
   });

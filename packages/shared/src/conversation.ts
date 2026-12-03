@@ -116,7 +116,7 @@ export const CONVERSATION_CONFIG = {
   maxQuestionChars: 300,
   historyTurns: 4,
   maxBodyBytes: 8 * 1024,
-  timeouts: { agentMs: 20_000, listenMs: 15_000, commitWaitMs: 1_500, minTurnSpacingMs: 2_000 },
+  timeouts: { agentMs: 20_000, geminiMs: 8_000, listenMs: 15_000, commitWaitMs: 1_500, minTurnSpacingMs: 2_000 },
   /** ElevenLabs range; `default` is the pace of newly designed character voices (greetings, fallbacks, answers). */
   voiceSpeed: { min: 0.7, max: 1.2, default: 0.75 },
   /** Words that must not appear in persona text or answers. */

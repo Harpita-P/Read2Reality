@@ -13,7 +13,8 @@
 | OCR + multimodal AI | Vision-capable LLM (page scan extraction) |
 | Speech | Web Speech API (recognition + synthesis) — **unverified on Quest Browser**; cloud speech-to-text (e.g. Whisper via backend) is the fallback. Needed for See & Speak; not yet integrated |
 | Sound effects | ElevenLabs Text-to-Sound Effects via REST from a TypeScript step (key from `.env`), separate from planning |
-| Generation orchestration | Direct_Mode (TypeScript) or Crew_Mode (`wonderpages-conductor`); run with `npm run generation`; budgets and approvals in `.generation/<bookId>/run.json` |
+| Conversational inference | Gemini API (`generateContent`, `gemini-3.5-flash-lite` by default, `CONVERSATION_MODEL` override, `GEMINI_API_KEY`) for live Talk to the Story replies: low latency per turn, no per-turn process spawn. Kiro Crew stays the multi-agent content generation and orchestration layer; ElevenLabs stays speech. Fallback line on any Gemini error |
+| Generation orchestration | Crew_Mode (`wonderpages-conductor`) is the only user-facing mode; Direct_Mode (TypeScript) is development/debug only (CLI, or API with `WONDERPAGES_ALLOW_DIRECT=1`) and is never an automatic fallback; no manual approval screen, the job manager grants approvals server-side under `AUTO_APPROVAL_CEILING`; run with `npm run generation`; budgets and approvals in `.generation/<bookId>/run.json` |
 | 3D letters | Three.js procedural geometry (never Meshy) |
 | Persistence & sync | Supabase (Postgres + Realtime) |
 | Testing | Vitest, fast-check (property-based) |

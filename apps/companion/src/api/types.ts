@@ -7,7 +7,7 @@ export type { PageReadVisual, VisualKind, VisualAttributes, VisualContext } from
 // Job, cost-report, approval and event contracts come from the shared package.
 export type {
   JobSnapshot, JobStatus, JobMode, JobInputKind, JobEvent, JobActivity, JobError, CostReport, CostRequirement, AgentName,
-  ApprovalRequest, RequirementEventStatus,
+  RequirementEventStatus,
 } from '@wonderpages/shared';
 
 export interface PageReaderStatus {

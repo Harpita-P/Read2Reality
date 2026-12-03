@@ -44,9 +44,9 @@ let runner: FakeRunner;
 let base: string;
 let port: number;
 
-async function boot() {
+async function boot(allowDirect = false) {
   runner = new FakeRunner();
-  const jobs = new JobManager({ root, runner, pollMs: 0 });
+  const jobs = new JobManager({ root, runner, pollMs: 0, allowDirect });
   api = createApiServer({ root, port: 0, token: TOKEN, jobs, lan: () => ['192.168.1.20'] });
   await new Promise<void>((r) => api.server.listen(0, '127.0.0.1', r));
   port = (api.server.address() as AddressInfo).port;
@@ -161,7 +161,15 @@ describe('jobs', () => {
     expect((await post(`/api/jobs/${job.id}/cancel`)).status).toBe(409);
   });
 
-  it('direct fallback keeps the ledger and flips the mode', async () => {
+  it('direct is refused unless the dev flag is on: create and fallback both answer DIRECT_DISABLED', async () => {
+    expect((await post('/api/jobs', { mode: 'direct' })).status).toBe(400);
+    const job = await create();
+    expect((await post(`/api/jobs/${job.id}/fallback-direct`)).status).toBe(403);
+  });
+
+  it('direct fallback (dev flag only) keeps the ledger and flips the mode', async () => {
+    await api.close();
+    await boot(true);
     const ledger = join(root, '.generation', 'book-a', 'ledger.json');
     mkdirSync(join(root, '.generation', 'book-a'), { recursive: true });
     writeFileSync(ledger, '{"entries":{"k":"succeeded"}}');

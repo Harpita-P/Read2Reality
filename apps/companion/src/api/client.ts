@@ -1,6 +1,6 @@
 // Typed API client: Bearer token from the pairing store (localStorage), error mapping, SSE URL helper.
 import type {
-  ApprovalRequest, JobInputKind, JobSnapshot, PageReadResult, PageReaderStatus, PlanRequest, StoredPage, VisualContextEntry, VoiceInfo,
+  JobInputKind, JobSnapshot, PageReadResult, PageReaderStatus, PlanRequest, StoredPage, VisualContextEntry, VoiceInfo,
 } from './types';
 
 import { createPairing, extractPairParam } from './pairing';
@@ -112,9 +112,7 @@ export const api = {
   planJob: (id: string, body: PlanRequest) => json<JobSnapshot>('POST', `/api/jobs/${seg(id)}/plan`, body),
   cancelJob: (id: string) => request<JobSnapshot>('POST', `/api/jobs/${seg(id)}/cancel`, '{}', 'application/json'),
 
-  approveJob: (id: string, body: ApprovalRequest) => json<JobSnapshot>('POST', `/api/jobs/${seg(id)}/approve`, body),
   retryJob: (id: string) => json<JobSnapshot>('POST', `/api/jobs/${seg(id)}/retry`, {}),
-  fallbackDirect: (id: string) => json<JobSnapshot>('POST', `/api/jobs/${seg(id)}/fallback-direct`, {}),
   /** Only `mark-failed` needs no task id; adopt-* decisions are not offered in the UI. */
   reconcile: (id: string, requirementKey: string) => json<unknown>('POST', `/api/jobs/${seg(id)}/reconcile`, { requirementKey, decision: 'mark-failed' }),
   /** Adds or edits the title of a finished story without regenerating it. An empty title clears it. */

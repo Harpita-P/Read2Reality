@@ -1,7 +1,7 @@
 // Pure mapping from real job data (events folded into the view model, job mode/status) to the six agent cards.
 // Nothing here reads a clock or invents activity: with no events every specialist is "queued".
-import type { AgentName, JobMode, JobStatus } from '../api/types';
-import { STAGES, agentState, itemCounts, type JobViewModel, type RequirementView, type Stage } from './viewModel';
+import type { AgentName, JobStatus } from '../api/types';
+import { agentState, itemCounts, type JobViewModel, type RequirementView } from './viewModel';
 export type CardState = 'queued' | 'active' | 'done' | 'failed';
 export interface AgentCard { id: AgentName; state: CardState; role: string; status: string; task?: string; done: number; total: number }
 export const CONDUCTOR: AgentName = 'wonderpages-conductor';
@@ -23,12 +23,6 @@ const DUTY: Record<AgentName, string> = {
 };
 /** Display order of the five specialists. */
 export const SPECIALISTS: AgentName[] = ['storybook-analyst', 'scene-architect', 'asset-generator', 'sound-designer', 'character-persona-designer'];
-/** Direct mode has no agent events; the server's real stage says which role's step is running. */
-const DIRECT_STAGES: Partial<Record<AgentName, [Stage, Stage]>> = {
-  'storybook-analyst': ['analysis', 'analysis'],
-  'scene-architect': ['planning', 'discoveries'],
-  'character-persona-designer': ['personas', 'personas'],
-};
 const REQ_KINDS: Partial<Record<AgentName, RequirementView['kind'][]>> = { 'asset-generator': ['asset'], 'sound-designer': ['sound', 'narration'] };
 const WORKING: RequirementView['status'][] = ['submitting', 'submitted'];
 const FINISHED: RequirementView['status'][] = ['succeeded', 'skipped'];
@@ -38,8 +32,7 @@ function reqsOf(vm: JobViewModel, a: AgentName): RequirementView[] {
   const kinds = REQ_KINDS[a];
   return kinds ? vm.requirementOrder.map((k) => vm.requirements[k]!).filter((r) => kinds.includes(r.kind)) : [];
 }
-export function deriveAgentCards(vm: JobViewModel, mode: JobMode, status: JobStatus, stage?: Stage, personasOn = true): Record<AgentName, AgentCard> {
-  const direct = mode === 'direct';
+export function deriveAgentCards(vm: JobViewModel, status: JobStatus, personasOn = true): Record<AgentName, AgentCard> {
   const live = isLive(status);
   const out = {} as Record<AgentName, AgentCard>;
   for (const a of SPECIALISTS) {
@@ -50,17 +43,10 @@ export function deriveAgentCards(vm: JobViewModel, mode: JobMode, status: JobSta
     const items = itemCounts(vm, a);
     const openItem = vm.itemOrder.map((id) => vm.items[id]!).find((it) => it.agent === a && it.status !== 'closed' && it.status !== 'reported');
     let state: CardState = 'queued';
-    const range = DIRECT_STAGES[a];
-    if (direct && range) {
-      const idx = stage ? STAGES.indexOf(stage) : -1;
-      if (idx > STAGES.indexOf(range[1])) state = 'done';
-      else if (idx >= STAGES.indexOf(range[0])) state = status === 'failed' ? 'failed' : live ? 'active' : 'queued';
-    } else {
-      const base = direct ? 'idle' : agentState(vm.agents[a]);
-      if (base === 'running' || working.length) state = 'active';
-      else if (base === 'failed' || bad.length) state = 'failed';
-      else if (base === 'done' || (reqs.length > 0 && fin === reqs.length)) state = 'done';
-    }
+    const base = agentState(vm.agents[a]);
+    if (base === 'running' || working.length) state = 'active';
+    else if (base === 'failed' || bad.length) state = 'failed';
+    else if (base === 'done' || (reqs.length > 0 && fin === reqs.length)) state = 'done';
     if (state === 'queued' && status === 'ready') state = 'done';
     const total = reqs.length || items.total, done = reqs.length ? fin : items.closed;
     const task = working[0] ? `Making ${working[0].label}${working.length > 1 ? ` +${working.length - 1}` : ''}` : openItem?.title;
@@ -73,8 +59,8 @@ export function deriveAgentCards(vm: JobViewModel, mode: JobMode, status: JobSta
   const conductor: CardState = status === 'ready' ? 'done' : status === 'failed' ? 'failed' : live ? 'active' : 'queued';
   out[CONDUCTOR] = {
     id: CONDUCTOR, state: conductor, done: 0, total: 0,
-    role: direct ? 'Direct mode: steps run in order, no Crew agents' : DUTY[CONDUCTOR],
-    status: status === 'awaiting-approval' ? 'Waiting for your approval' : { queued: 'Waiting', active: direct ? 'Running the steps' : 'Coordinating', done: 'All done', failed: 'Stopped' }[conductor],
+    role: DUTY[CONDUCTOR],
+    status: { queued: 'Waiting', active: 'Coordinating', done: 'All done', failed: 'Stopped' }[conductor],
   };
   return out;
 }

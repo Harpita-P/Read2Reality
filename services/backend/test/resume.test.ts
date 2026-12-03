@@ -16,6 +16,7 @@ import { recordAnalysis, recordPlan, recordStory } from '../src/generation/page'
 import { bookPaths } from '../src/generation/paths';
 import { assertGenerateApprovals } from '../src/generation/resume';
 import { defaultRunConfig, effectiveConcurrency, readRunConfig, revokeAllApprovals, setConversationApproval, setConversationEnabled, writeRunConfig } from '../src/generation/runConfig';
+import { ApiError } from '../src/server/router';
 import { JobManager, type JobRunner, type StartSpec } from '../src/jobs';
 import { pipelineOptions, type PipelineRef } from '../src/jobs/pipeline';
 
@@ -112,7 +113,7 @@ function failedGenerateJob(status: 'failed' | 'cancelled') {
 }
 
 describe('retry of a generate phase', () => {
-  it.each(['failed', 'cancelled'] as const)('%s with revoked approvals returns to awaiting-approval and spawns nothing', (status) => {
+  it.each(['failed', 'cancelled'] as const)('%s with revoked approvals re-grants approvals server-side and resumes generating', (status) => {
     const { paths, ledger } = setup();
     const [a, b, c] = assetKeys(paths);
     succeed(paths, ledger, a!);
@@ -123,11 +124,14 @@ describe('retry of a generate phase', () => {
     const before = readFileSync(paths.ledger, 'utf8');
     const job = failedGenerateJob(status);
     const out = jobs.retry(job.id);
-    expect(out.status).toBe('awaiting-approval');
-    expect(out.approvalNonce).toBeTruthy();
-    expect(out.retryReason).toBe('approvals-revoked');
-    expect(runner.started).toHaveLength(0);
-    expect(readFileSync(paths.ledger, 'utf8')).toBe(before); // re-pricing is read-only
+    expect(out.status).toBe('generating');
+    expect(out.approvalNonce).toBeUndefined();
+    expect(runner.started).toHaveLength(1);
+    expect(runner.started[0]!.argv).toEqual(expect.arrayContaining(['crew', '--phase', 'generate', '--revoke-approvals-after']));
+    const cfg = readRunConfig(paths, BOOK);
+    expect(cfg.approvals.meshy).toBe(true);
+    expect(cfg.budget.maxMeshyCredits).toBe(90 + Math.ceil((assetKeys(paths).length - 3) * 30 * 1.5)); // alreadySpent + estimate x 1.5
+    expect(readFileSync(paths.ledger, 'utf8')).toBe(before); // re-pricing and granting never touch the ledger
     // Only the remaining work: one reused, one refine-only resume, one preview-phase resume, the rest new.
     const r = out.costReport!;
     const rows = Object.fromEntries(r.requirements.map((x) => [x.key, x]));
@@ -141,7 +145,7 @@ describe('retry of a generate phase', () => {
     expect(r.suggestedCaps.maxMeshyCredits).toBe((total - 3) * 30);
   });
 
-  it('approve then starts the generate command; a double approve is rejected; maxConcurrency is kept', async () => {
+  it('retry grants conversation approval and keeps maxConcurrency; a second retry cannot start another child', () => {
     const { paths } = setup({ conversations: true });
     const c = readRunConfig(paths, BOOK);
     c.budget.maxConcurrency = 1;
@@ -149,23 +153,62 @@ describe('retry of a generate phase', () => {
     const job = failedGenerateJob('failed');
     const out = jobs.retry(job.id);
     const r = out.costReport!;
-    // Greetings and fallbacks are priced even though conversation approval is off.
+    // Greetings and fallbacks are priced even though conversation approval was off.
     expect(r.requirements.filter((x) => x.role === 'greeting' || x.role === 'fallback')).toHaveLength(2);
     expect(r.totals.greetingCharacters).toBeGreaterThan(0);
-    const body = { nonce: out.approvalNonce, maxMeshyCredits: r.suggestedCaps.maxMeshyCredits, maxElevenLabsCharacters: 0, maxSounds: r.suggestedCaps.maxSounds, conversations: true };
-    const results = await Promise.allSettled([jobs.approve(job.id, body), jobs.approve(job.id, body)]);
-    expect(results.map((x) => x.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(out.status).toBe('generating');
     expect(runner.started).toHaveLength(1);
-    expect(runner.started[0]!.argv).toEqual(expect.arrayContaining(['crew', '--phase', 'generate', '--revoke-approvals-after']));
-    expect(jobs.load(job.id).status).toBe('generating');
     const after = readRunConfig(paths, BOOK);
     expect(after.budget.maxConcurrency).toBe(1);
     expect(after.approvals.meshy).toBe(true);
-    // A third attempt cannot start another child.
-    await expect(jobs.approve(job.id, body)).rejects.toMatchObject({ status: 409 });
+    expect(after.approvals.conversation).toBe(true);
+    expect(() => jobs.retry(job.id)).toThrowError(expect.objectContaining({ status: 409 }));
     expect(runner.started).toHaveLength(1);
   });
-
+  it('a job left in awaiting-approval by an older version is resumed by retry, with approvals granted server-side', () => {
+    const { paths } = setup();
+    const job = jobs.create({ bookId: BOOK, pageId: PAGE, autoStart: false });
+    jobs.transition(job.id, 'planning', {});
+    jobs.transition(job.id, 'awaiting-approval', {});
+    expect(jobs.load(job.id).approvalNonce).toBeTruthy();
+    const out = jobs.retry(job.id);
+    expect(out.status).toBe('generating');
+    expect(out.approvalNonce).toBeUndefined();
+    expect(readRunConfig(paths, BOOK).approvals.meshy).toBe(true);
+    expect(runner.started[0]!.argv).toEqual(expect.arrayContaining(['crew', '--phase', 'generate']));
+  });
+  it('an estimate above the safety ceiling fails the job with a clear message and starts nothing', () => {
+    setup();
+    const refusing = new JobManager({
+      root: dir, runner, pollMs: 0,
+      grantApprovals: () => { throw new ApiError(409, 'COST_CEILING_EXCEEDED', 'This story needs more 3D model credits (900) than the safety limit allows (600). Nothing was spent.'); },
+    });
+    const job = refusing.create({ bookId: BOOK, pageId: PAGE, autoStart: false });
+    const failed = refusing.transition(job.id, 'failed', { phase: 'generate' });
+    const out = refusing.retry(failed.id);
+    expect(out.status).toBe('failed');
+    expect(out.error).toMatchObject({ code: 'COST_CEILING_EXCEEDED' });
+    expect(out.error!.message).toContain('Nothing was spent');
+    expect(runner.started).toHaveLength(0);
+    refusing.close();
+  });
+  it('after a successful plan the manager grants approvals and starts generating; a Crew failure fails the job and never switches to Direct', () => {
+    setup();
+    const job = jobs.create({ bookId: BOOK, pageId: PAGE, autoStart: false });
+    jobs.transition(job.id, 'planning', { pid: 77 });
+    runner.alive.add(77);
+    // Generation CLI exited non-zero (for example Crew could not start): failed + retryable, same mode, no second child.
+    writeFileSync(join(dir, '.generation', '_jobs', job.id, 'exit.code'), '1');
+    runner.alive.delete(77);
+    jobs.reattach();
+    const out = jobs.load(job.id);
+    expect(out.status).toBe('failed');
+    expect(out.mode).toBe('crew');
+    expect(out.error!.message).toContain('Retry');
+    expect(runner.started).toHaveLength(0);
+    expect(() => jobs.fallbackDirect(job.id)).toThrowError(expect.objectContaining({ code: 'DIRECT_DISABLED' }));
+    expect(() => jobs.create({ bookId: 'another-book', mode: 'direct', autoStart: false })).toThrowError(expect.objectContaining({ code: 'DIRECT_DISABLED' }));
+  });
   it('starts directly when only finished work and packaging are left', () => {
     const { paths, ledger } = setup();
     for (const r of pageRequirements(paths, BOOK, PAGE, farmPlan)) succeed(paths, ledger, r.key);
@@ -212,8 +255,10 @@ describe('generate guard', () => {
     expect(() => assertGenerateApprovals(paths, BOOK, PAGE, ledger)).toThrowError(expect.objectContaining({ code: 'APPROVAL_REQUIRED' }));
     const job = jobs.create({ bookId: BOOK, pageId: PAGE, autoStart: false });
     jobs.transition(job.id, 'failed', { phase: 'generate' });
-    // Direct start path (fallback) goes through the same hook.
-    expect(() => jobs.fallbackDirect(job.id)).toThrowError(expect.objectContaining({ code: 'APPROVAL_REQUIRED' }));
+    // The dev-only Direct start path goes through the same hook and fails the job rather than running unapproved.
+    const dev = new JobManager({ root: dir, runner, pollMs: 0, allowDirect: true, ...pipelineOptions(dir, {}) });
+    expect(() => dev.startRun(dev.load(job.id), 'generate')).toThrowError(expect.objectContaining({ code: 'APPROVAL_REQUIRED' }));
+    dev.close();
     expect(runner.started).toHaveLength(0);
     const c = readRunConfig(paths, BOOK);
     c.approvals.meshy = true;

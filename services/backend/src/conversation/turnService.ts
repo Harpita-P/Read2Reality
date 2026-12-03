@@ -1,5 +1,5 @@
 // Turn_Service: one child question in, one validated in-character answer out (text, audio, word timings).
-// Order: ids, question, enable and approval, budgets, rate limit, agent, answer validation, TTS (cached).
+// Order: ids, question, enable and approval, budgets, rate limit, Gemini reply, answer validation, TTS (cached).
 // The child's question is never written anywhere; the cache holds only the character's answer.
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,8 +21,8 @@ import { narrationDuration, narrationWords } from '../generation/narration';
 import { assertId, bookPaths, GenerationError, type Paths } from '../generation/paths';
 import type { NarrationProvider } from '../generation/providers';
 import { readRunConfig } from '../generation/runConfig';
-import { createAgentRunner, type AgentTurnRunner } from './agentRunner';
-import { buildTurnMessage, sanitizeQuestion, type HistoryTurn } from './turnMessage';
+import { createGeminiRunner, type TurnRunner } from './geminiRunner';
+import { buildTurnPrompt, sanitizeQuestion, type HistoryTurn } from './turnMessage';
 
 export const OUTPUT_FORMAT = 'mp3_44100_128';
 export const AUDIO_BASE = '/api/conversation/audio';
@@ -47,7 +47,7 @@ export interface TurnResult {
   durationSeconds: number;
   cached: boolean;
   fallback: boolean;
-  /** True when a budget was exhausted: `answer` is the limit message and no agent or TTS ran. */
+  /** True when a budget was exhausted: `answer` is the limit message and no inference or TTS ran. */
   limit?: boolean;
   latencyMs: number;
 }
@@ -64,7 +64,7 @@ export class TurnError extends Error {
 
 export interface TurnServiceOptions {
   root: string;
-  runner?: AgentTurnRunner;
+  runner?: TurnRunner;
   tts?: NarrationProvider;
   now?: () => number;
 }
@@ -130,7 +130,7 @@ function loadCharacter(paths: Paths, pageId: string, characterId: string): Loade
 
 export function createTurnService(opts: TurnServiceOptions): TurnService {
   const now = opts.now ?? Date.now;
-  const runner = opts.runner ?? createAgentRunner({ root: opts.root });
+  const runner = opts.runner ?? createGeminiRunner({ root: opts.root });
   let ttsProvider = opts.tts;
   const sessions = new Map<string, Session>();
   const debug = process.env.WONDERPAGES_DEBUG_CONVERSATION === '1';
@@ -233,7 +233,7 @@ export function createTurnService(opts: TurnServiceOptions): TurnService {
       s.perCharacter.set(req.characterId, (s.perCharacter.get(req.characterId) ?? 0) + 1);
       try {
         const history = (req.history ?? []).slice(-C.historyTurns);
-        const run = await runner(buildTurnMessage(loaded.persona, loaded.storyContext, loaded.facts, question, history));
+        const run = await runner(buildTurnPrompt(loaded.persona, loaded.storyContext, loaded.facts, question, history));
         const value = run.ok ? (run.value as { answer?: unknown; onTopic?: unknown } | null) : null;
         const checked = value && value.onTopic === true ? validateAnswer(value.answer) : undefined;
         let result: TurnResult;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { api } from '../api/client';
-import type { AgentName, CostReport, JobMode, JobStatus } from '../api/types';
+import type { AgentName, CostReport, JobStatus } from '../api/types';
 import { ModelPreview } from '../ready/Previews';
 import { Chip } from '../ui/components';
 import { CONDUCTOR, ROLE, SPECIALISTS, deriveAgentCards, isLive, type AgentCard } from './agentStatus';
@@ -59,10 +59,10 @@ function AgentNode({ card, label }: { card: AgentCard; label?: string }) {
     </div>
   );
 }
-function CrewMap({ cards, direct }: { cards: Record<AgentName, AgentCard>; direct: boolean }) {
+function CrewMap({ cards }: { cards: Record<AgentName, AgentCard> }) {
   return (
     <div className="cn-crew">
-      <div className="cn-lead"><AgentNode card={cards[CONDUCTOR]} label={direct ? 'Direct mode' : 'Conductor'} /></div>
+      <div className="cn-lead"><AgentNode card={cards[CONDUCTOR]} label="Conductor" /></div>
       <svg className="cn-lines" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
         {SPECIALISTS.map((a, i) => (
           <line key={a} className={`cn-line ${cards[a].state}`} style={{ ['--c' as string]: HUE[a] }} x1="500" y1="0" x2={100 + i * 200} y2="100" />
@@ -152,7 +152,6 @@ function Artifacts({ items, onOpen }: { items: ArtifactView[]; onOpen: (a: Artif
 export interface CrewVisualizationProps {
   vm: JobViewModel;
   connection: Connection;
-  mode: JobMode;
   status: JobStatus;
   /** Latest stage from the polled snapshot, used only until the first stage event arrives. */
   snapshotStage?: string | null;
@@ -164,12 +163,11 @@ export interface CrewVisualizationProps {
   /** Talk to the Story is on for this job; when off, the Persona Designer is shown as not needed. */
   personasOn?: boolean;
 }
-export function CrewVisualization({ vm, connection, mode, status, snapshotStage, report, mocked, requirementActions, personasOn = true }: CrewVisualizationProps) {
+export function CrewVisualization({ vm, connection, status, snapshotStage, report, mocked, requirementActions, personasOn = true }: CrewVisualizationProps) {
   const [open, setOpen] = useState<ArtifactView>();
-  const direct = mode === 'direct';
   const stage = vm.stage ?? normalizeStage(snapshotStage) ?? normalizeStage(status);
   const progress = progressOf(vm, stage);
-  const cards = deriveAgentCards(vm, mode, status, stage, personasOn);
+  const cards = deriveAgentCards(vm, status, personasOn);
   const empty = vm.eventCount === 0;
   const cost = vm.cost;
   const problem = vm.requirementOrder.some((k) => ['failed', 'ambiguous'].includes(vm.requirements[k]!.status));
@@ -179,7 +177,7 @@ export function CrewVisualization({ vm, connection, mode, status, snapshotStage,
     <section className="cn-panel" aria-label="Live generation activity">
       <header className="cn-head">
         <div className="row">
-          <span className={`cn-mode ${direct ? 'direct' : 'crew'}`}>{direct ? 'Direct mode' : 'Kiro Crew'}</span>
+          <span className="cn-mode crew">Kiro Crew</span>
           {connection === 'reconnecting' && <span className="cn-conn" role="status">Reconnecting…</span>}
           {connection === 'open' && <span className="cn-conn ok">Live</span>}
           {isLive(status) && <span className="cn-sub">{workingNow ? `${workingNow} agent${workingNow > 1 ? 's' : ''} working` : 'Coordinating'}</span>}
@@ -190,8 +188,7 @@ export function CrewVisualization({ vm, connection, mode, status, snapshotStage,
         </div>
       </header>
       <StageRail current={stage} done={status === 'ready'} />
-      <CrewMap cards={cards} direct={direct} />
-      {direct && <p className="cn-note">Direct mode: no Crew agents are used. The server runs these steps itself, in order. Progress below comes from the real step data.</p>}
+      <CrewMap cards={cards} />
       {empty && (
         <p className="cn-empty">
           {mocked

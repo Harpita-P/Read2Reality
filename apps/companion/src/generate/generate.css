@@ -3,7 +3,6 @@
 .cn-head { display: flex; flex-direction: column; gap: var(--space-3); }
 .cn-mode { font-family: var(--font-brand); font-weight: 600; font-size: 0.85rem; padding: 4px 12px; border-radius: 999px; }
 .cn-mode.crew { background: var(--lavender); color: var(--tomato); }
-.cn-mode.direct { background: var(--gold-soft); color: #7a5600; }
 .cn-conn { font-size: 0.8rem; color: #7a5600; font-weight: 600; }
 .cn-conn.ok { color: var(--teal); }
 .cn-sub { font-size: 0.8rem; color: var(--ink-soft); }
@@ -64,7 +63,6 @@
   .cn-spec .cn-meta { align-items: center; width: 100%; }
   .cn-crew { gap: 0; }
 }
-.cn-note { margin: 0; padding: var(--space-3); border-radius: var(--radius-s); background: var(--gold-soft); color: #5e4300; font-size: 0.88rem; }
 .cn-empty { margin: 0; padding: var(--space-3); border: 1px dashed var(--border); border-radius: var(--radius-s); color: var(--ink-soft); font-size: 0.9rem; }
 .cn-cost { display: flex; gap: var(--space-5); flex-wrap: wrap; padding: var(--space-3) var(--space-4); background: var(--bg); border-radius: var(--radius-s); }
 .cn-cost b { font-family: var(--font-brand); font-size: 1.25rem; } .cn-cost small { display: block; color: var(--ink-soft); font-size: 0.72rem; } .cn-cap { color: var(--ink-soft); }

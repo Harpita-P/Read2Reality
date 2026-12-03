@@ -7,7 +7,8 @@
 //   POST /api/jobs/:id/plan              body PlanJobRequest (created|review job): saves features/voices, starts the
 //                                        Plan_Phase (review -> planning)    -> JobSnapshot
 //   POST /api/jobs/:id/voices            body VoiceChoices (before planning) -> VoiceChoices
-//   POST /api/jobs/:id/approve           body ApprovalRequest (+ single-use nonce) -> JobSnapshot (generating)
+//   POST /api/jobs/:id/approve           LEGACY (nothing in the companion calls it): body ApprovalRequest (+ single-use nonce).
+//                                        The job manager now grants approvals itself after planning (AUTO_APPROVAL_CEILING).
 //   POST /api/jobs/:id/cancel | retry | fallback-direct | reconcile
 //   GET  /api/jobs/:id/events            text/event-stream of JobEvent; Bearer or ?token=; Last-Event-ID resume
 //   GET  /api/voices?for=narrator|character                               -> VoicesResponse
@@ -24,7 +25,7 @@ export type JobStatus =
   | 'failed'
   | 'cancelled';
 export type JobPhase = 'plan' | 'generate';
-/** Crew is the default; Direct is only ever chosen explicitly (create with mode "direct", or fallback-direct). */
+/** Crew is the only user-facing mode. Direct needs WONDERPAGES_ALLOW_DIRECT=1 on the server (development/debug only). */
 export type JobMode = 'crew' | 'direct';
 export type JobInputKind = 'scan' | 'upload' | 'text';
 
@@ -60,6 +61,14 @@ export const MINUTES_PER_ASSET_PAIR = 3;
 export const APPROVAL_SAFETY_MARGIN = 1.5;
 /** Hard per-approval maxima, whatever the estimate says. */
 export const APPROVAL_HARD_MAX = { meshyCredits: 600, elevenLabsCharacters: 20_000, sounds: 20 } as const;
+/**
+ * Server-side safety ceiling for the approvals the job manager grants itself (there is no approval screen). It limits
+ * the NEW spend one run may take on, per provider. An estimate above any value fails the job with a clear message
+ * instead of spending; the caps written to run.json are estimate x APPROVAL_SAFETY_MARGIN and never exceed these.
+ * Meshy 600 credits = 20 new models; ElevenLabs 20,000 characters / 20 sounds; conversation greetings 10,000
+ * characters; cover 0.25 USD (the Gemini cover estimate is a few cents). Development/debug only: the CLI `approve`.
+ */
+export const AUTO_APPROVAL_CEILING = { ...APPROVAL_HARD_MAX, conversationCharacters: 10_000, coverUsd: 0.25 } as const;
 
 /** `resume`: already submitted to the provider; only its remaining phase (if any) is still to run. */
 export type CostRequirementStatus = 'reused' | 'new' | 'procedural' | 'skipped' | 'resume';

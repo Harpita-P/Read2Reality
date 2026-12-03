@@ -22,7 +22,7 @@ const pageKey = (j: Pick<JobSnapshot, 'bookId' | 'pageId'>) => `${j.bookId}/${j.
 export function statusText(j: Pick<JobSnapshot, 'status' | 'phase' | 'interrupted'>): string {
   if (j.interrupted) return 'Stopped unexpectedly';
   switch (j.status) {
-    case 'awaiting-approval': return 'Paused: approval needed';
+    case 'awaiting-approval': return 'Paused (ready to continue)';
     case 'planning': return 'Planning in progress';
     case 'generating': return 'Generating in progress';
     case 'packaging': return 'Packaging in progress';
@@ -41,6 +41,7 @@ export function resumeAction(j: Pick<JobSnapshot, 'status' | 'phase'>): { kind: 
       ? { kind: 'retry-plan', label: 'Retry planning (uses Kiro credits)', confirm: true }
       : { kind: 'retry', label: 'Resume', confirm: false };
   }
+  if (j.status === 'awaiting-approval') return { kind: 'retry', label: 'Resume', confirm: false }; // started by an older version: the server continues it
   return { kind: 'open', label: 'Resume', confirm: false };
 }
 
@@ -58,7 +59,7 @@ export function selectResumable(jobs: readonly JobSnapshot[], opts: SelectOption
     if (opts.dismissed?.has(job.id) || opts.missingPages?.has(pageKey(job))) continue;
     const a = resumeAction(job);
     if (!a) continue;
-    out.push({ job, ...a, statusText: statusText(job), modeText: job.mode === 'crew' ? 'Crew' : 'Direct' });
+    out.push({ job, ...a, statusText: statusText(job), modeText: 'Kiro Crew' });
   }
   return out.sort((a, b) => b.job.updatedAt.localeCompare(a.job.updatedAt));
 }
@@ -70,7 +71,7 @@ export function selectReady(jobs: readonly JobSnapshot[], opts: SelectOptions = 
 
 export const pageRef = pageKey;
 
-/** Runs the primary action: retry (re-prices, spawns nothing for a generation) or just re-read the job. Returns the job to load. */
+/** Runs the primary action: retry (re-prices and continues from the ledger) or just re-read the job. Returns the job to load. */
 export async function performResume(item: ResumeItem, api: { retryJob(id: string): Promise<JobSnapshot>; getJob(id: string): Promise<JobSnapshot> }): Promise<JobSnapshot> {
   return item.kind === 'open' ? api.getJob(item.job.id) : api.retryJob(item.job.id);
 }

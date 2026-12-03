@@ -1,7 +1,7 @@
 // Job manager: persisted lifecycle, detached child runs, restart reattachment, cancel/retry/reconcile/fallback.
 // State lives in `.generation/_jobs/<jobId>/{job.json,run.log,exit.code}` (job.json is written atomically).
-// The manager never touches the generation ledger or cache: cancelling keeps paid entries reusable, and the
-// Direct fallback re-runs against the same ledger so completed requirement keys are skipped by the pipeline.
+// The manager never touches the generation ledger or cache: cancelling keeps paid entries reusable, and a retry
+// re-runs against the same ledger so completed requirement keys are skipped by the pipeline.
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -24,7 +24,14 @@ export interface JobManagerOptions {
   generationBin?: string;
   /** Overrides the default transition when a child exits with code 0 (return the patch to apply). */
   onPhaseSuccess?: (job: JobState) => Partial<JobState> & { status: JobStatus };
-  /** Called after the nonce is consumed and the approval staged. Task 3 writes run.json and starts the generate phase. */
+  /**
+   * Grants the generate phase's spend approvals (writes run.json) with no parent step. Called after a successful plan,
+   * on retry and on resuming a legacy awaiting-approval job. Throwing refuses: the job fails with that message.
+   */
+  grantApprovals?: (job: JobState, costReport?: CostReport) => CostReport | void;
+  /** Allows mode "direct" (development/debug). Default: WONDERPAGES_ALLOW_DIRECT=1. */
+  allowDirect?: boolean;
+  /** Legacy. Called after the nonce is consumed and the approval staged. Task 3 writes run.json and starts the generate phase. */
   onApprove?: (job: JobState, request: Record<string, unknown>) => Promise<void> | void;
   /**
    * Called before a child is spawned for a phase (after validation). May throw an ApiError to refuse the start;
@@ -46,14 +53,14 @@ const ALLOWED: Record<JobStatus, JobStatus[]> = {
   created: ['reading', 'planning', 'failed', 'cancelled'],
   reading: ['review', 'failed', 'cancelled'],
   review: ['planning', 'failed', 'cancelled'],
-  planning: ['awaiting-approval', 'failed', 'cancelled'],
+  planning: ['awaiting-approval', 'generating', 'failed', 'cancelled'], // awaiting-approval: only without a grantApprovals hook
   'awaiting-approval': ['generating', 'failed', 'cancelled'],
   generating: ['packaging', 'ready', 'failed', 'cancelled'],
   packaging: ['ready', 'failed', 'cancelled'],
   ready: [],
-  failed: ['planning', 'generating', 'awaiting-approval'],
+  failed: ['planning', 'generating'],
   // A cancelled generate phase can be resumed (retry checks the phase); a cancelled plan phase stays final.
-  cancelled: ['generating', 'awaiting-approval'],
+  cancelled: ['generating'],
 };
 const KINDS: JobInputKind[] = ['scan', 'upload', 'text'];
 const MODES: JobMode[] = ['crew', 'direct'];
@@ -113,6 +120,9 @@ export class JobManager {
     }
   }
 
+  private directAllowed(): boolean {
+    return this.opts.allowDirect ?? process.env.WONDERPAGES_ALLOW_DIRECT === '1';
+  }
   close(): void {
     if (this.timer) clearInterval(this.timer);
   }
@@ -199,6 +209,7 @@ export class JobManager {
     if (!KINDS.includes(kind)) throw new ApiError(400, 'INVALID_REQUEST', 'input.kind must be scan, upload or text.');
     const mode = input.mode ?? 'crew';
     if (!MODES.includes(mode)) throw new ApiError(400, 'INVALID_REQUEST', 'mode must be crew or direct.');
+    if (mode === 'direct' && !this.directAllowed()) throw new ApiError(400, 'DIRECT_DISABLED', 'Kiro Crew is the only generation mode. Direct mode is for development only (WONDERPAGES_ALLOW_DIRECT=1).');
     const features: Record<string, boolean> = {};
     for (const [k, v] of Object.entries(input.features ?? {})) {
       if (!/^[a-zA-Z][a-zA-Z0-9]{0,31}$/.test(k) || typeof v !== 'boolean' || Object.keys(features).length >= 20) {
@@ -318,6 +329,22 @@ export class JobManager {
     return this.write(job);
   }
 
+  /**
+   * Plan done (or retry/legacy resume): grant the approvals server-side, then start the generate phase. A refusal (for
+   * example the safety ceiling) or a failed start fails the job with a message; it never switches mode.
+   */
+  private proceed(job: JobState, patch: Partial<JobState> = {}): JobState {
+    try {
+      const report = this.opts.grantApprovals?.(job, patch.costReport ?? job.costReport);
+      if (report) patch = { ...patch, costReport: report };
+      Object.assign(job, patch);
+      return this.startRun(job, 'generate');
+    } catch (e) {
+      const error = e instanceof ApiError ? { code: e.code, message: e.message } : { code: 'START_FAILED', message: 'The generation step could not be started. Retry to continue.' };
+      const { approvalNonce: _n, interrupted: _i, ...rest } = job;
+      return this.write({ ...rest, ...patch, status: 'failed', phase: 'generate', error });
+    }
+  }
   cancel(id: string): JobState {
     const job = this.load(id);
     if (TERMINAL.includes(job.status)) throw new ApiError(409, 'INVALID_TRANSITION', `The job is already ${job.status}.`);
@@ -331,34 +358,33 @@ export class JobManager {
 
   /**
    * Plan phase: re-runs planning after a failure. Generate phase (failed, cancelled or interrupted): never spawns a
-   * child blindly. Approvals are switched off after every run, so the job is re-priced from the live ledger and goes
-   * back to `awaiting-approval` with a fresh nonce; approving resumes it. When nothing paid is left it starts directly.
+   * child blindly. Approvals are switched off after every run, so the job is re-priced from the live ledger, the
+   * approvals are granted again server-side (same ceiling) and generation resumes. A job left in `awaiting-approval`
+   * by an older version is resumed the same way.
    */
   retry(id: string): JobState {
     const job = this.load(id);
     const generate = job.phase === 'generate';
-    if (job.status !== 'failed' && !(job.status === 'cancelled' && generate)) {
+    const legacy = job.status === 'awaiting-approval';
+    if (job.status !== 'failed' && !legacy && !(job.status === 'cancelled' && generate)) {
       throw new ApiError(409, 'INVALID_TRANSITION', generate ? 'Only a failed or cancelled generation can be retried.' : 'Only a failed job can be retried.');
     }
     if (this.active.has(id) || this.approving.has(id) || (job.pid !== undefined && this.runner.isAlive(job.pid, id))) {
       throw new ApiError(409, 'JOB_RUNNING', 'A run for this job is still alive.');
     }
-    if (!generate || !this.opts.resume) return this.startRun(job, job.phase);
+    if (!generate && !legacy) return this.startRun(job, job.phase);
+    if (!this.opts.resume) return this.proceed(job);
     const plan = this.opts.resume(job);
     if (plan.action === 'start') return this.startRun(job, 'generate');
     if (plan.action === 'reconcile') {
       const error = { code: 'RECONCILE_REQUIRED', message: `${plan.ambiguous.length} requirement(s) have an uncertain or exhausted submission. Reconcile them, then retry.` };
       return this.write({ ...job, status: 'failed', error });
     }
-    return this.settle(job, 'awaiting-approval', {
-      costReport: plan.costReport,
-      retryReason: 'approvals-revoked',
-      retryNote: 'Approvals were switched off after the last run. Review what is left and approve to resume. Finished work is kept.',
-    });
+    return this.proceed(job, { costReport: plan.costReport });
   }
-
-  /** Continue a stalled or failed generate phase in Direct mode against the same ledger. */
+  /** Development/debug only (WONDERPAGES_ALLOW_DIRECT=1): continue a stalled or failed generate phase in Direct mode. Never automatic. */
   fallbackDirect(id: string): JobState {
+    if (!this.directAllowed()) throw new ApiError(403, 'DIRECT_DISABLED', 'Kiro Crew is the only generation mode. Direct mode is for development only.');
     const job = this.load(id);
     if (job.phase !== 'generate' || !['failed', 'generating', 'packaging'].includes(job.status)) {
       throw new ApiError(409, 'INVALID_TRANSITION', 'Direct mode applies to a stalled or failed generation.');
@@ -371,7 +397,7 @@ export class JobManager {
     // A live job is settled as failed first so the transition table stays honest.
     const base = job.status === 'failed' ? job : this.settle(job, 'failed', { error: { code: 'SWITCHED_TO_DIRECT', message: 'Continuing in Direct mode.' } });
     base.mode = 'direct';
-    return this.startRun(base, 'generate');
+    return this.proceed(base);
   }
 
   async reconcile(id: string, body: { requirementKey?: unknown; decision?: unknown; taskId?: unknown }): Promise<{ ok: true; result?: unknown }> {
@@ -469,11 +495,12 @@ export class JobManager {
     if (code === 0) {
       const patch = this.opts.onPhaseSuccess?.(job) ?? { status: (job.phase === 'plan' ? 'awaiting-approval' : 'ready') as JobStatus };
       const { status, ...rest } = patch;
-      this.settle(job, status, rest);
+      if (status === 'awaiting-approval' && this.opts.grantApprovals) this.proceed(job, rest);
+      else this.settle(job, status, rest);
     } else if (code === undefined) {
       this.settle(job, 'failed', { interrupted: true, error: { code: 'INTERRUPTED', message: 'The run stopped unexpectedly. Retry to resume from the ledger.' } });
     } else {
-      this.settle(job, 'failed', { error: { code: 'CHILD_EXIT', message: `The generation process exited with code ${code}. See the run log.` } });
+      this.settle(job, 'failed', { error: { code: 'CHILD_EXIT', message: `The generation run stopped before it finished (code ${code}). Press Retry to continue; finished work is kept. Details are in the run log.` } });
     }
   }
 

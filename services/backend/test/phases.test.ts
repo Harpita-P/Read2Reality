@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { mergeDiscoveries, validateDiscoveryPlanOutput } from '@wonderpages/generation-engine';
-import { DISCOVERY_ANALYSIS_SCHEMA_VERSION, DISCOVERY_PLAN_SCHEMA_VERSION, type CostReport, type ScenePlan, type StorybookAnalysis } from '@wonderpages/shared';
+import { DISCOVERY_ANALYSIS_SCHEMA_VERSION, DISCOVERY_PLAN_SCHEMA_VERSION, AUTO_APPROVAL_CEILING, type CostReport, type ScenePlan, type StorybookAnalysis } from '@wonderpages/shared';
 import { buildCostReport, clampApprovalCaps } from '../src/generation/costReport';
 import { conductorSeed } from '../src/generation/crew';
 import { discoveryAnalysisDispatchSeed, discoveryPlanDispatchSeed, submitDiscoveryAnalysis, submitDiscoveryPlan } from '../src/generation/discoveryCrew';
@@ -18,7 +18,7 @@ import { bookPaths } from '../src/generation/paths';
 import { assertNoSpendApprovals, finalizePlan, planPageDirect } from '../src/generation/planPhase';
 import { readRunConfig, writeRunConfig } from '../src/generation/runConfig';
 import type { VoiceInfo } from '../src/generation/elevenLabs';
-import { jobCommand, packageOutcome } from '../src/jobs/pipeline';
+import { autoApprovalRequest, jobCommand, packageOutcome } from '../src/jobs/pipeline';
 import type { JobRunner, StartSpec } from '../src/jobs';
 import { createApiServer, type ApiServer } from '../src/server';
 
@@ -302,45 +302,30 @@ describe('job pipeline over the API', () => {
     return get(`/api/jobs/${job.id}`);
   }
 
-  it('plan phase ends in awaiting-approval with the cost report on the snapshot', async () => {
-    const snap = await planned();
-    expect(snap.status).toBe('awaiting-approval');
-    expect(snap.costReport.totals.newMeshyAssets).toBe(5);
-    expect(snap.approvalNonce).toBeTruthy();
-    expect(snap.activity).toBeTruthy();
-  });
-
-  it('approve clamps the caps, writes cumulative budgets and approvals to run.json and starts the generate phase', async () => {
-    const snap = await planned();
+  it('plan phase goes straight to generating: the server grants approvals within estimate x margin, no approval step', async () => {
     const paths = bookPaths(dir, BOOK);
-    // Meshy 60 credits were already spent on this book.
-    new Ledger(paths.ledger, paths.lock, BOOK).update((l) => {
-      const k = Object.keys(l.entries).find((x) => l.entries[x]!.kind === 'asset')!;
-      l.entries[k]!.cost = { meshyCredits: 60 };
-    });
-    const bad = await post(`/api/jobs/${snap.id}/approve`, { nonce: snap.approvalNonce, maxMeshyCredits: 'lots', maxElevenLabsCharacters: 1, maxSounds: 1, conversations: false });
-    expect(bad.status).toBe(400);
-    expect(readRunConfig(paths, BOOK).approvals.meshy).toBe(false);
-    const again = await get(`/api/jobs/${snap.id}`);
-    expect(again.approvalNonce).toBeTruthy(); // re-minted after the refused request
-    const noConv = await post(`/api/jobs/${snap.id}/approve`, { nonce: again.approvalNonce, maxMeshyCredits: 10, maxElevenLabsCharacters: 10, maxSounds: 1, conversations: true });
-    expect(noConv.status).toBe(400);
-    const nonce = (await get(`/api/jobs/${snap.id}`)).approvalNonce;
-    const ok = await post(`/api/jobs/${snap.id}/approve`, { nonce, maxMeshyCredits: 100000, maxElevenLabsCharacters: 100000, maxSounds: 50, conversations: false });
-    expect(ok.status).toBe(200);
+    const snap = await planned();
+    expect(snap.status).toBe('generating');
+    expect(snap.phase).toBe('generate');
+    expect(snap.approvalNonce).toBeUndefined();
+    expect(snap.costReport.totals.newMeshyAssets).toBe(5); // the estimate stays on the snapshot, informational
     const cfg = readRunConfig(paths, BOOK);
-    expect(cfg.budget.maxMeshyCredits).toBe(60 + 225); // alreadySpent + estimate x 1.5 (150 x 1.5)
+    expect(cfg.budget.maxMeshyCredits).toBe(225); // alreadySpent 0 + 150 x 1.5
     expect(cfg.budget.maxSounds).toBe(2); // 1 new sound x 1.5 rounded up
     expect(cfg.approvals).toMatchObject({ meshy: true, elevenlabs: true, narration: true });
     expect(cfg.approvals.conversation).not.toBe(true);
     expect(runner.started[1]!.argv.slice(2, 12)).toEqual(['crew', '--book', BOOK, '--page', PAGE, '--phase', 'generate', '--kiro-budget', '20', '--revoke-approvals-after']);
-    expect((await get(`/api/jobs/${snap.id}`)).status).toBe('generating');
   });
-
+  it('autoApprovalRequest refuses an estimate above the safety ceiling and adds the margin below it', () => {
+    const { paths, ledger } = setup();
+    const base = buildCostReport(paths, PAGE, ledger);
+    const req = autoApprovalRequest(base);
+    expect(req.maxMeshyCredits).toBe(Math.ceil(base.suggestedCaps.maxMeshyCredits * 1.5));
+    const big = { ...base, suggestedCaps: { ...base.suggestedCaps, maxMeshyCredits: AUTO_APPROVAL_CEILING.meshyCredits + 30 } } as CostReport;
+    expect(() => autoApprovalRequest(big)).toThrowError(expect.objectContaining({ code: 'COST_CEILING_EXCEEDED' }));
+  });
   it('generate success is ready only when every requirement succeeded; otherwise failed with the list', async () => {
     const snap = await planned();
-    const nonce = snap.approvalNonce;
-    await post(`/api/jobs/${snap.id}/approve`, { nonce, maxMeshyCredits: 150, maxElevenLabsCharacters: 1000, maxSounds: 1, conversations: false });
     const out = join(dir, 'experiences', BOOK, PAGE);
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, 'experience.json'), '{}');
@@ -357,7 +342,6 @@ describe('job pipeline over the API', () => {
 
   it('a retry that finds only packaging left runs the deterministic package command, not Crew, in both modes', async () => {
     const snap = await planned();
-    await post(`/api/jobs/${snap.id}/approve`, { nonce: snap.approvalNonce, maxMeshyCredits: 150, maxElevenLabsCharacters: 1000, maxSounds: 1, conversations: false });
     const out = join(dir, 'experiences', BOOK, PAGE);
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, 'experience.json'), '{}');
@@ -383,14 +367,14 @@ describe('job pipeline over the API', () => {
     api.deps.jobs.poll();
     expect((await get(`/api/jobs/${snap.id}`)).status).toBe('ready');
   });
-  it('direct mode is explicit: the plan and generate commands switch, and the snapshot carries the mode', async () => {
+  it('a companion request cannot select direct mode; the generate command for direct stays CLI/dev only', async () => {
     setup();
-    const job = (await (await post('/api/jobs', { bookId: BOOK, pageId: PAGE, mode: 'direct' })).json()) as Record<string, any>;
-    expect(job.mode).toBe('direct');
-    expect(runner.started[0]!.argv.slice(2, 7)).toEqual(['plan', '--book', BOOK, '--page', PAGE]);
-    expect(jobCommand(dir, { ...job, phase: 'generate' } as never, 'generate')).toEqual(['direct', '--book', BOOK, '--page', PAGE, '--revoke-approvals-after']);
+    const res = await post('/api/jobs', { bookId: BOOK, pageId: PAGE, mode: 'direct' });
+    expect(res.status).toBe(400);
+    expect(JSON.stringify(await res.json())).toContain('DIRECT_DISABLED');
+    expect(runner.started).toHaveLength(0);
+    expect(jobCommand(dir, { bookId: BOOK, pageId: PAGE, mode: 'direct', phase: 'generate' } as never, 'generate')).toEqual(['direct', '--book', BOOK, '--page', PAGE, '--revoke-approvals-after']);
   });
-
   it('without a stored story the job waits in created; POST /plan starts it once the story exists', async () => {
     const job = (await (await post('/api/jobs', { bookId: BOOK, pageId: PAGE })).json()) as Record<string, any>;
     expect(job.status).toBe('created');

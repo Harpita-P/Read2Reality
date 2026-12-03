@@ -6,15 +6,16 @@
 //     generate, crew:              crew --book B --page P --phase generate --kiro-budget N --revoke-approvals-after
 //     generate, direct (fallback): direct --book B --page P --revoke-approvals-after
 //     generate, only packaging left (either mode): package --book B --page P   (no Crew, no Kiro; see packagingOnly)
-//   Crew is the default. Direct is chosen only explicitly: `mode: "direct"` at creation, or POST /fallback-direct,
-//   which resumes the generate phase on the same ledger (completed keys are reused, never paid twice).
+//   Crew is the only user-facing mode. Direct needs WONDERPAGES_ALLOW_DIRECT=1 (development/debug) and is never chosen
+//   automatically: a Crew failure fails the job and the parent presses Retry (same ledger, finished work is reused).
 //
-//   Approval: POST /api/jobs/:id/approve (Bearer + Origin/Host + single-use nonce, all checked before `onApprove`)
-//   validates the parent's caps against the CostReport and the hard maxima and writes run.json (budgets and approvals,
-//   cumulative: alreadySpent + new cap). Agents can never reach this path: it is an HTTP route behind the pairing token.
+//   Approvals: there is no approval screen. After the plan phase the job manager calls `grantApprovals`, which re-prices
+//   from the ledger, checks AUTO_APPROVAL_CEILING and writes run.json budgets and approvals (cumulative: alreadySpent +
+//   estimate x APPROVAL_SAFETY_MARGIN), then starts the generate phase. Retry and legacy awaiting-approval jobs do the same.
+//   POST /api/jobs/:id/approve (nonce, Bearer) and the CLI `approve` remain for development/debug.
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { APPROVAL_HARD_MAX, type ApprovalRequest, type CostReport, type JobFeatures, type JobError, type VoiceOption, type VoicesResponse } from '@wonderpages/shared';
+import { APPROVAL_HARD_MAX, APPROVAL_SAFETY_MARGIN, AUTO_APPROVAL_CEILING, type ApprovalRequest, type CostReport, type JobFeatures, type JobError, type VoiceOption, type VoicesResponse } from '@wonderpages/shared';
 import { buildCostReport, clampApprovalCaps, costReportFile } from '../generation/costReport';
 import { listVoices, type VoiceInfo } from '../generation/elevenLabs';
 import { cleanVoiceChoices, updatePageFeatures } from '../generation/features';
@@ -86,8 +87,35 @@ export interface PipelineRef {
 }
 
 /** The hooks that turn a bare JobManager into the real two-phase pipeline. */
-export function pipelineOptions(root: string, ref: PipelineRef): Pick<JobManagerOptions, 'buildCommand' | 'beforeRun' | 'onPhaseSuccess' | 'onApprove' | 'resume'> {
+export function pipelineOptions(root: string, ref: PipelineRef): Pick<JobManagerOptions, 'buildCommand' | 'beforeRun' | 'onPhaseSuccess' | 'onApprove' | 'grantApprovals' | 'resume'> {
   const paths = (j: JobState) => bookPaths(root, j.bookId);
+  /** Clamps the request to estimate x margin and the hard maxima, then writes budgets and approvals to run.json. */
+  const apply = (job: JobState, req: Omit<ApprovalRequest, 'nonce'>, priced?: CostReport) => {
+    const p = paths(job);
+    // Re-price from the current ledger: other runs may have spent or cached things since the report was written.
+    const report = priced ?? buildCostReport(p, job.pageId, new Ledger(p.ledger, p.lock, job.bookId));
+    if (req.conversations && (!report.features.conversations || report.suggestedCaps.conversationCharacters === 0)) {
+      throw new ApiError(400, 'CONVERSATIONS_NOT_AVAILABLE', 'Character conversations were not switched on or planned for this page.');
+    }
+    const caps = clampApprovalCaps(report, req, APPROVAL_HARD_MAX);
+    const c = readRunConfig(p, job.bookId);
+    c.budget.maxMeshyCredits = caps.budget.maxMeshyCredits;
+    c.budget.maxSounds = caps.budget.maxSounds;
+    c.budget.maxNarrationCharacters = caps.budget.maxNarrationCharacters;
+    c.approvals.meshy = caps.newSpend.meshyCredits > 0;
+    c.approvals.elevenlabs = caps.newSpend.sounds > 0;
+    c.approvals.narration = caps.newSpend.narrationCharacters > 0;
+    if (req.cover && report.cover?.status !== 'new') throw new ApiError(400, 'COVER_NOT_AVAILABLE', 'There is no new cover to approve for this story.');
+    c.approvals.cover = req.cover === true;
+    if (req.cover) c.budget.maxCoverUsd = report.cover!.estUsd;
+    if (req.conversations) {
+      setConversationApproval(c, true);
+      c.conversation = { ...c.conversation!, maxConversationTtsCharacters: caps.budget.maxConversationTtsCharacters };
+    }
+    writeRunConfig(p, c);
+    if (req.conversations) setConversationEnabled(p, job.bookId, job.pageId, true); // enables the page (re-reads run.json)
+    return { report, request: { ...req, applied: caps.newSpend, budget: caps.budget } as Record<string, unknown> };
+  };
   return {
     buildCommand: (job, phase) => jobCommand(root, job, phase),
     resume(job) {
@@ -118,40 +146,50 @@ export function pipelineOptions(root: string, ref: PipelineRef): Pick<JobManager
       }
       return packageOutcome(root, job);
     },
+    /** Legacy manual approval (nothing in the companion calls it): the caps come from the request. */
     async onApprove(job, request) {
       const manager = ref.manager;
       if (!manager) throw new ApiError(500, 'INTERNAL_ERROR', 'Job manager is not ready.');
-      const req = parseApproval(request);
-      const p = paths(job);
-      // Re-price from the current ledger: other runs may have spent or cached things since the report was written.
-      const report = buildCostReport(p, job.pageId, new Ledger(p.ledger, p.lock, job.bookId));
-      if (req.conversations && (!report.features.conversations || report.suggestedCaps.conversationCharacters === 0)) {
-        throw new ApiError(400, 'CONVERSATIONS_NOT_AVAILABLE', 'Character conversations were not switched on or planned for this page.');
-      }
-      const caps = clampApprovalCaps(report, req, APPROVAL_HARD_MAX);
-      const c = readRunConfig(p, job.bookId);
-      c.budget.maxMeshyCredits = caps.budget.maxMeshyCredits;
-      c.budget.maxSounds = caps.budget.maxSounds;
-      c.budget.maxNarrationCharacters = caps.budget.maxNarrationCharacters;
-      c.approvals.meshy = caps.newSpend.meshyCredits > 0;
-      c.approvals.elevenlabs = caps.newSpend.sounds > 0;
-      c.approvals.narration = caps.newSpend.narrationCharacters > 0;
-      if (req.cover && report.cover?.status !== 'new') throw new ApiError(400, 'COVER_NOT_AVAILABLE', 'There is no new cover to approve for this story.');
-      c.approvals.cover = req.cover === true;
-      if (req.cover) c.budget.maxCoverUsd = report.cover!.estUsd;
-      if (req.conversations) {
-        setConversationApproval(c, true);
-        c.conversation = { ...c.conversation!, maxConversationTtsCharacters: caps.budget.maxConversationTtsCharacters };
-      }
-      writeRunConfig(p, c);
-      if (req.conversations) setConversationEnabled(p, job.bookId, job.pageId, true); // enables the page (re-reads run.json)
-      job.approval = { stagedAt: job.approval?.stagedAt ?? new Date().toISOString(), request: { ...req, applied: caps.newSpend, budget: caps.budget } };
-      job.costReport = report;
+      const done = apply(job, parseApproval(request));
+      job.approval = { stagedAt: job.approval?.stagedAt ?? new Date().toISOString(), request: done.request };
+      job.costReport = done.report;
       manager.startRun(job, 'generate');
+    },
+    /** No approval screen: the caps are derived from the live estimate and checked against AUTO_APPROVAL_CEILING. */
+    grantApprovals(job) {
+      const p = paths(job);
+      const report = buildCostReport(p, job.pageId, new Ledger(p.ledger, p.lock, job.bookId));
+      const req = autoApprovalRequest(report);
+      const done = apply(job, req, report);
+      job.approval = { stagedAt: new Date().toISOString(), request: { ...done.request, auto: true } };
+      return done.report;
     },
   };
 }
-
+/**
+ * The approval the server grants itself: every paid step the plan needs (assets, sounds, narration, personas, cover) with
+ * caps of estimate x APPROVAL_SAFETY_MARGIN. An estimate above AUTO_APPROVAL_CEILING fails the job instead of spending.
+ */
+export function autoApprovalRequest(report: CostReport): Omit<ApprovalRequest, 'nonce'> {
+  const s = report.suggestedCaps;
+  const over = (what: string, v: number, max: number) => {
+    if (v > max) throw new ApiError(409, 'COST_CEILING_EXCEEDED', `This story needs more ${what} (${v.toLocaleString()}) than the safety limit allows (${max.toLocaleString()}). Nothing was spent. Try a shorter page or fewer extras.`);
+  };
+  over('3D model credits', s.maxMeshyCredits, AUTO_APPROVAL_CEILING.meshyCredits);
+  over('narration characters', s.maxElevenLabsCharacters, AUTO_APPROVAL_CEILING.elevenLabsCharacters);
+  over('sounds', s.maxSounds, AUTO_APPROVAL_CEILING.sounds);
+  over('character speech characters', s.conversationCharacters, AUTO_APPROVAL_CEILING.conversationCharacters);
+  const cover = report.cover?.status === 'new';
+  if (cover) over('cover image budget (USD)', report.cover!.estUsd, AUTO_APPROVAL_CEILING.coverUsd);
+  const m = (n: number) => Math.ceil(n * APPROVAL_SAFETY_MARGIN);
+  return {
+    ...(cover ? { cover: true } : {}),
+    maxMeshyCredits: m(s.maxMeshyCredits),
+    maxElevenLabsCharacters: m(s.maxElevenLabsCharacters),
+    maxSounds: m(s.maxSounds),
+    conversations: report.features.conversations && s.conversationCharacters > 0,
+  };
+}
 function parseApproval(r: Record<string, unknown>): Omit<ApprovalRequest, 'nonce'> {
   const n = (v: unknown, name: string): number => {
     if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new ApiError(400, 'INVALID_REQUEST', `${name} must be a non-negative number.`);
