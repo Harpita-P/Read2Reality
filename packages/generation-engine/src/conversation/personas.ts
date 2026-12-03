@@ -8,6 +8,7 @@ import {
   type AnalysisError,
   type AvailableVoice,
   type CharacterPersona,
+  type CharacterVoiceProfile,
   type ConversationIssueCode,
   type StorybookAnalysis,
   type ValidationIssue,
@@ -16,6 +17,7 @@ import { runAgentForJson, type AgentRunOptions } from '../analysis/agentRun';
 import { issuesToError, makeError } from '../analysis/errors';
 import { containsWholeWord } from '../analysis/validator';
 import { containsBannedTerm } from './answer';
+import { characterVoiceProfile } from './voiceProfile';
 
 export const CHARACTER_PERSONA_DESIGNER_AGENT = 'character-persona-designer';
 
@@ -71,6 +73,11 @@ export function withDefaultVoiceSpeed(personas: readonly CharacterPersona[], spe
   return personas.map((p) => ({ ...p, voice: { ...p.voice, settings: { ...p.voice.settings, speed } } }));
 }
 
+/** Voice profile of the one character selected for the page (`talkCandidates`); undefined when none is eligible. */
+export function selectedVoiceProfile(analysis: StorybookAnalysis, only?: readonly string[]): CharacterVoiceProfile | undefined {
+  const entity = talkCandidates(analysis, only)[0];
+  return entity ? characterVoiceProfile(analysis, entity) : undefined;
+}
 export interface PersonaContext {
   analysis: StorybookAnalysis;
   voices: readonly AvailableVoice[];
@@ -196,7 +203,10 @@ export function validatePersonas(raw: unknown, ctx: PersonaContext): ValidatePer
   return issues.length > 0 ? { ok: false, issues } : { ok: true, personas, warnings };
 }
 
-/** Prompt for the Persona Designer: story, candidate entities, voices and limits, all as data. */
+/**
+ * Prompt for the Persona Designer: story, candidate entities, the selected character's voice profile, the
+ * shortlisted voices (best match first) and limits, all as data.
+ */
 export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly AvailableVoice[], only?: readonly string[], narratorVoiceId?: string): string {
   const block = (tag: string, data: unknown): string => `<${tag}>\n${escapeJson(JSON.stringify(data))}\n</${tag}>`;
   const candidates = talkCandidates(analysis, only)
@@ -219,10 +229,12 @@ export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly
     bannedTerms: C.bannedTerms,
     ...(narratorVoiceId !== undefined ? { narratorVoiceId, rule: 'A character voiceId must differ from narratorVoiceId.' } : {}),
   };
+  const profile = selectedVoiceProfile(analysis, only);
   return [
     '<mode>personas</mode>',
     block('story_text', analysis.sentences.map((s) => ({ id: s.id, index: s.index, text: s.text }))),
     block('story_analysis', { entities: candidates, vocabulary: analysis.vocabulary.map((v) => ({ word: v.word, entitySlugs: v.entitySlugs })) }),
+    ...(profile ? [block('character_voice_profile', profile)] : []),
     block('available_voices', voices),
     block('persona_config', config),
   ].join('\n');

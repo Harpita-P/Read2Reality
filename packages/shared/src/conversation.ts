@@ -35,6 +35,24 @@ export interface AvailableVoice {
   labels?: Record<string, string>;
 }
 
+/** What kind of speaker the selected Talk to the Story character is. */
+export type VoiceKind = 'human' | 'animal' | 'creature' | 'object';
+export type VoiceAgeBand = 'child' | 'young' | 'adult' | 'elder';
+export type VoiceGender = 'male' | 'female';
+export type VoiceTone = 'gentle' | 'grumpy' | 'brave' | 'wise' | 'sly' | 'cheerful' | 'shy' | 'mighty' | 'sleepy' | 'authoritative';
+export type CharacterRole = 'protagonist' | 'helper' | 'authority' | 'antagonist' | 'side';
+/**
+ * Compact, deterministic profile of the selected Talk to the Story character, derived only from the
+ * validated analysis. A field is omitted when the story does not establish it (never guessed).
+ */
+export interface CharacterVoiceProfile {
+  kind: VoiceKind;
+  ageBand?: VoiceAgeBand;
+  gender?: VoiceGender;
+  tone: VoiceTone[];
+  role?: CharacterRole;
+}
+
 export interface CharacterPersona {
   /** Slug of an eligible analysis entity. */
   entityRef: string;

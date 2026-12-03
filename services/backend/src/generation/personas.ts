@@ -11,6 +11,7 @@ import {
   issuesToError,
   parseFinalText,
   planPersonas,
+  selectedVoiceProfile,
   validatePersonas,
   withDefaultVoiceSpeed,
   type AgentRunOptions,
@@ -25,7 +26,7 @@ import { GenerationError, type Paths } from './paths';
 import { pageRequirements, resolveNarrationConfig } from './narration';
 import { readConversationConfig, readRunConfig } from './runConfig';
 import { cachedFileOk } from './steps';
-import { characterVoiceScore } from './voiceRanking';
+import { shortlistCharacterVoices } from './voiceRanking';
 
 export const personaReportFile = (paths: Paths, pageId: string): string => join(paths.book, `persona-report-${pageId}.json`);
 const personasDryRunFile = (paths: Paths, pageId: string): string => join(paths.page(pageId), 'personas.dry-run.json');
@@ -38,17 +39,17 @@ const write = (file: string, data: unknown): void => {
 };
 const sha = (s: string): string => createHash('sha256').update(s).digest('hex');
 const words = (s: string): number => s.trim().split(/\s+/).filter(Boolean).length;
-const MAX_VOICES = 60;
-
-/** The account's voices as the designer sees them (free GET /v1/voices; premade voices first, capped). */
+/**
+ * The account's usable voices (free GET /v1/voices), premade voices first, in the account's order otherwise.
+ * This is the full list: parent overrides validate against it. The Persona Designer gets only the
+ * character-specific shortlist (`shortlistCharacterVoices`).
+ */
 export async function loadAvailableVoices(root: string, fetchImpl: typeof fetch = fetch): Promise<AvailableVoice[]> {
   const all = await listVoices(root, fetchImpl);
   const rank = (c?: string) => (c === 'premade' ? 0 : 1);
-  // Playful, expressive, cartoon-like character voices first; premade voices break ties.
   return all
-    .map((v, i) => ({ v, i, s: characterVoiceScore({ voiceId: v.voiceId, name: v.name, ...(v.description ? { description: v.description } : {}), labels: v.labels }) }))
-    .sort((a, b) => b.s - a.s || rank(a.v.category) - rank(b.v.category) || a.i - b.i)
-    .slice(0, MAX_VOICES)
+    .map((v, i) => ({ v, i }))
+    .sort((a, b) => rank(a.v.category) - rank(b.v.category) || a.i - b.i)
     .map(({ v }) => ({
       voiceId: v.voiceId,
       ...(v.name ? { name: v.name } : {}),
@@ -56,7 +57,6 @@ export async function loadAvailableVoices(root: string, fetchImpl: typeof fetch 
       ...(Object.keys(v.labels).length > 0 ? { labels: v.labels } : {}),
     }));
 }
-
 export const voiceListHash = (voices: readonly AvailableVoice[]): string => sha(JSON.stringify(voices)).slice(0, 16);
 
 // -------------------------------------------------------------------------------------- report
@@ -283,6 +283,10 @@ export function applyVoiceOverrides(stored: readonly CharacterPersona[], overrid
   return out;
 }
 
+/** The voices the Persona Designer chooses from: the full list ranked against the selected character, narrator excluded. */
+export function personaVoiceShortlist(analysis: StorybookAnalysis, voices: readonly AvailableVoice[], narratorVoiceId: string | undefined, only?: readonly string[]): AvailableVoice[] {
+  return shortlistCharacterVoices(voices, selectedVoiceProfile(analysis, only), narratorVoiceId);
+}
 export async function planPersonasForPage(paths: Paths, pageId: string, ledger: Ledger, o: PlanPersonasPageOptions = {}): Promise<PersonaReport> {
   readStory(paths, pageId);
   const analysis = readAnalysis(paths, pageId);
@@ -293,9 +297,10 @@ export async function planPersonasForPage(paths: Paths, pageId: string, ledger: 
     const planned = applyVoiceOverrides(stored?.personas ?? [], o.voiceFor, voices, narratorVoiceId);
     return recordPersonas(paths, pageId, ledger, planned, { voices, only: planned.map((p) => p.entityRef), ...(o.dryRun ? { dryRun: true } : {}) });
   }
-  const r = await (o.plan ?? planPersonas)(analysis, { cwd: paths.root, ...(o.agentOptions ?? {}), voices, narratorVoiceId, ...(o.only ? { only: o.only } : {}) });
+  const shortlist = personaVoiceShortlist(analysis, voices, narratorVoiceId, o.only);
+  const r = await (o.plan ?? planPersonas)(analysis, { cwd: paths.root, ...(o.agentOptions ?? {}), voices: shortlist, narratorVoiceId, ...(o.only ? { only: o.only } : {}) });
   if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details, step: 'plan-personas' });
-  return recordPersonas(paths, pageId, ledger, r.personas, { voices, limit: PAGE_EXTRA_LIMITS.talkCharacters, ...(o.only ? { only: o.only } : {}), ...(o.dryRun ? { dryRun: true } : {}) });
+  return recordPersonas(paths, pageId, ledger, r.personas, { voices: shortlist, limit: PAGE_EXTRA_LIMITS.talkCharacters, ...(o.only ? { only: o.only } : {}), ...(o.dryRun ? { dryRun: true } : {}) });
 }
 
 // ------------------------------------------------------------------------------------------ Crew
@@ -317,9 +322,10 @@ interface PersonaInput {
 export async function personaDispatchSeed(paths: Paths, pageId: string, o: { only?: string[]; voices?: readonly AvailableVoice[] } = {}): Promise<string> {
   const analysis = readAnalysis(paths, pageId);
   if (eligibleSlugs(analysis, o.only).length === 0) throw new GenerationError('NO_ELIGIBLE_CHARACTERS', 'The analysis has no eligible characters; skip the personas round.');
-  const voices = [...(o.voices ?? (await loadAvailableVoices(paths.root)))];
-  if (voices.length === 0) throw new GenerationError('NO_VOICES', 'No voices are available.');
+  const all = o.voices ?? (await loadAvailableVoices(paths.root));
   const narratorVoiceId = narratorVoiceIdOf(paths, basename(paths.book));
+  const voices = personaVoiceShortlist(analysis, all, narratorVoiceId, o.only);
+  if (voices.length === 0) throw new GenerationError('NO_VOICES', 'No voices are available.');
   const input: PersonaInput = { voices, narratorVoiceId, ...(o.only ? { only: o.only } : {}) };
   write(personaInputFile(paths, pageId), input);
   return WORKER_BUDGET_LINE + buildPersonaPrompt(analysis, voices, o.only, narratorVoiceId);

@@ -21,7 +21,7 @@ import { estimateWordTimings, narrationHash, pageRequirements } from '../src/gen
 import { buildPackage } from '../src/generation/packaging';
 import { recordAnalysis, recordPlan, recordStory } from '../src/generation/page';
 import { bookPaths } from '../src/generation/paths';
-import { personaDispatchSeed, personaReportFile, planPersonasForPage, submitPersonas } from '../src/generation/personas';
+import { personaDispatchSeed, personaReportFile, planPersonasForPage, submitPersonas, voiceListHash } from '../src/generation/personas';
 import { requirementsFromPlan } from '../src/generation/requirements';
 import { defaultRunConfig, isConversationEnabled, readConversationConfig, readRunConfig, setConversationApproval, setConversationEnabled, writeRunConfig } from '../src/generation/runConfig';
 import { runNarrationStep, type StepContext } from '../src/generation/steps';
@@ -209,6 +209,48 @@ describe('packaging characters', () => {
   });
 });
 
+describe('voice shortlist', () => {
+  const MANY: AvailableVoice[] = Array.from({ length: 30 }, (_, i) => ({ voiceId: `v${i}`, name: `Voice ${i}`, description: i === 29 ? 'plain' : 'expressive character voice', labels: { gender: i % 2 ? 'male' : 'female' } }));
+  const capture = () => {
+    const seen: { voices?: readonly AvailableVoice[] } = {};
+    const plan = (async (_a: unknown, o: { voices: readonly AvailableVoice[] }) => {
+      seen.voices = o.voices;
+      return { ok: true as const, personas: [persona('bat', 'v0')], warnings: [], metrics: { durationMs: 1, inputChars: 1, sentenceCount: 1, entityCount: 1, vocabularyCount: 0, attempts: 1 } };
+    }) as unknown as typeof import('@wonderpages/generation-engine').planPersonas;
+    return { seen, plan };
+  };
+  it('gives the designer a shortlist without the narrator and records its hash', async () => {
+    const { paths, ledger } = setup();
+    const { seen, plan } = capture();
+    const report = await planPersonasForPage(paths, PAGE, ledger, { only: ['bat'], voices: MANY, narratorVoiceId: 'v0', plan });
+    expect(seen.voices!.length).toBeLessThan(MANY.length);
+    expect(seen.voices!.map((x) => x.voiceId)).not.toContain('v0');
+    expect(report.voiceListHash).toBe(voiceListHash(seen.voices!));
+  });
+  it('Crew seed uses the same shortlist and profile, and submit rebuilds it', async () => {
+    const { paths, ledger } = setup();
+    const home = join(dir, 'crew-home');
+    const seed = await personaDispatchSeed(paths, PAGE, { only: ['bat'], voices: MANY });
+    expect(seed).toContain('<character_voice_profile>');
+    const listed = JSON.parse(seed.match(/<available_voices>\n([\s\S]*?)\n<\/available_voices>/)![1]!) as AvailableVoice[];
+    expect(listed.length).toBeLessThan(MANY.length);
+    const mid = listed[1]!.voiceId;
+    mkdirSync(join(home, 'sessions'), { recursive: true });
+    const rows = [{ _type: 'metadata', agent: 'character-persona-designer', project: paths.root }, { role: 'user', content: seed }, { role: 'assistant', content: JSON.stringify({ schemaVersion: CHARACTER_PERSONAS_SCHEMA_VERSION, personas: [persona('bat', mid)] }) }];
+    writeFileSync(join(home, 'sessions', 'dashboard_chat-7-1.jsonl'), rows.map((r) => JSON.stringify(r)).join('\n') + '\n');
+    expect(submitPersonas(paths, PAGE, ledger, 'chat-7-1', home).report.characters[0]!.voice.voiceId).toBe(mid);
+    expect(readPersonas(paths, PAGE)!.voiceListHash).toBe(voiceListHash(listed));
+  });
+  it('parent overrides validate against the full account list, not the shortlist', async () => {
+    const { paths, ledger } = setup();
+    const { seen, plan } = capture();
+    await planPersonasForPage(paths, PAGE, ledger, { only: ['bat'], voices: MANY, narratorVoiceId: 'nar', plan });
+    const outside = MANY.find((x) => !seen.voices!.some((s) => s.voiceId === x.voiceId))!;
+    await planPersonasForPage(paths, PAGE, ledger, { voices: MANY, narratorVoiceId: 'nar', voiceFor: { bat: outside.voiceId } });
+    expect(readPersonas(paths, PAGE)!.personas[0]!.voice.voiceId).toBe(outside.voiceId);
+    await expect(planPersonasForPage(paths, PAGE, ledger, { voices: MANY, narratorVoiceId: outside.voiceId, voiceFor: { bat: outside.voiceId } })).rejects.toMatchObject({ code: 'PERSONA_VOICE_NARRATOR' });
+  });
+});
 describe('submit_personas', () => {
   const SLOT = 'chat-7-1796105312';
   function transcript(home: string, root: string, prompt: string, reply: string, agent = 'character-persona-designer') {

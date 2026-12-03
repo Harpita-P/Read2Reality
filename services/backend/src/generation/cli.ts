@@ -92,7 +92,7 @@ const USAGE = `usage: generation <command> [flags]
                                                     characters and credits; nothing is generated)
   voices [--for narrator|character]                 list the ElevenLabs voices of this account (free); --for ranks them:
                                                     narrator = warm, expressive, clear, gentle female storybook voice;
-                                                    character = playful, expressive, cartoon-like animated voice
+                                                    character = generic expressive ranking (plan-personas ranks per character)
                                                     (a narrator voice must differ from every character voice)
   plan --book <id> --page <id>                      Direct-mode Plan_Phase: analysis, planning, discoveries, personas, narration plan and
                                                     the cost report (Kiro inference only, no paid step; needs every approval off)
