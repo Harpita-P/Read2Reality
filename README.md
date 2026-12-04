@@ -87,8 +87,6 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 1. **Create it on your phone.** Scan the QR code, then scan or upload a storybook page and follow the steps to generate your experience.
 2. **Launch it on Quest.** Open Quest Browser, go to the address shown on the app's Ready screen, tap **Open your story**, then **Enter XR**. First-time Quest setup is covered in the [technical reference](docs/technical-reference.md#getting-started).
 
-Generation uses real credits on Meshy, ElevenLabs and Kiro, and the companion shows an estimate first.
-
 ## The Frankenstein Fusion
 
 Seven technology domains, stitched into one pipeline that goes from a photo of a page to a hand-tracked 3D world.
@@ -116,25 +114,16 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 - **Plan, then generate.** Crew plans first with no provider spend. After the parent approves the estimate, it generates models, sounds and narration.
 - **Agents propose, code decides.** Agents return structured output that deterministic code validates. Code owns all coordinates and child-facing text.
 
-### How each service is integrated
-
-| Integration | How it connects | Role |
-|---|---|---|
-| **Meshy** | The official Meshy MCP server, called through an MCP client | 3D model generation |
-| **Custom MCP server** | Our own server, `wonderpages-generation`, built on the MCP SDK | Gives each Crew worker only the tools for its role. Paid steps behind it run through a ledger with budgets, approvals and a cache, so nothing is paid for twice. |
-| **Gemini** | Direct REST calls from the backend | Page reading and live character replies |
-| **ElevenLabs** | Direct REST calls from the backend, plus a browser speech connection using a short-lived token | Sound effects, narration, voices and speech recognition |
-
 ## Built with Kiro
 
 | Kiro feature | How we used it |
 |---|---|
-| **11 feature specs** | Each spec in [`.kiro/specs/`](.kiro/specs/) has requirements, design and tasks, from the XR runtime to parent flashcards. |
-| **Steering documents** | [Product, structure and tech steering](.kiro/steering/) kept every session within the product's scope and constraints. |
-| **Property-based testing** | fast-check properties cover validators, placement, reading and answer matching. Run `npx vitest run`. |
-| **MCP integrations** | The official Meshy MCP server in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json), plus our custom MCP server for Crew workers. |
-| **Kiro CLI, headless** | Custom agents in [`.kiro/agents/`](.kiro/agents/) run through `kiro-cli` for story analysis and scene planning. |
-| **Kiro Crew orchestration** | A conductor and five workers generate each experience end to end. |
+| **11 feature specs** | Requirements-first specs in [`.kiro/specs/`](.kiro/specs/) cover the whole product, from the XR runtime and scene planner to Crew generation, live speech, Talk to the Story and parent flashcards. Together they hold about 100 requirements and 346 completed tasks, with design documents that define correctness properties. |
+| **Steering documents** | Three [steering documents](.kiro/steering/) (product, structure and tech) fixed the scope, package boundaries and hard constraints for every session, such as per-page limits, asset caching and "deterministic code over LLM calls". |
+| **Property-based testing** | 91 fast-check properties across 34 test files verify scene-plan validators, placement rules, package validation, the reading tracker and spoken-answer matching. Run `npx vitest run`. |
+| **MCP integrations** | The official Meshy MCP server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)) generates 3D models through an MCP client. Our custom MCP server, `wonderpages-generation`, exposes 17 role-scoped tools to the conductor, asset and sound workers. Paid steps behind it run through a ledger with budgets, approvals and a cache. Gemini and ElevenLabs are called by direct REST from the backend. |
+| **Kiro CLI, headless** | Custom agents in [`.kiro/agents/`](.kiro/agents/) run through `kiro-cli` with no tools and no MCP access. They return JSON only, which deterministic code validates and compiles into scene graphs, activities and asset requirements. |
+| **Kiro Crew orchestration** | We repurposed Crew as the generation engine itself. The conductor dispatches five specialist workers in rounds from a requirement queue, tracks them in a work ledger, plans first with no provider spend, then generates after approval. Finished work is cached, so re-runs make no provider calls. |
 
 ## Architecture
 
@@ -151,22 +140,10 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 | `packages/xr-behaviors` | Pure, tested runtime logic |
 | `services/backend` | API, generation steps, custom MCP server and Crew adapter |
 
-The API binds to loopback and requires a pairing token. Generated files and vocabulary progress stay in the gitignored `.generation/` folder.
-
 ## Documentation
 
 - [Technical reference](docs/technical-reference.md): CLI commands, budgets, runtime details and known limitations
 - [Feature specs](.kiro/specs/) and [steering documents](.kiro/steering/)
-
-### Troubleshooting
-
-| Problem | Fix |
-|---|---|
-| `npm run stack` reports a port is in use | The message names the process holding the port. Stop it and run again. The stack never stops other processes. |
-| `CREW_NOT_INSTALLED` | Run `kirocrew setup`, then `npm run generation -- install-agents`. |
-| Meshy MCP server does not connect in Kiro | Check the MCP output log. See "Meshy MCP integration" in the [technical reference](docs/technical-reference.md). |
-| Page photos are not read | Set `GEMINI_API_KEY` in `.env`. Typed text works without it. |
-| Quest cannot open the page | Reconnect USB and run `adb reverse tcp:5173 tcp:5173` again. |
 
 ## License
 
