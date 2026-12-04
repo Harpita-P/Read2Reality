@@ -116,16 +116,18 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 - **Two-Phase Execution:** Structured planning followed by guarded asset and audio generation.
 - **Deterministic Compilation:** Agent-generated structured outputs are validated and compiled into spatial layouts, with deterministic control over coordinates and learner-facing content.
 
-## Built with Kiro
+## **Built with Kiro**
 
-| Kiro feature | How we used it |
+Kiro’s spec-driven development environment enabled us to accelerate the engineering of Read2Reality through structured feature specifications, persistent architectural context, automated correctness testing and MCP integrations, maintaining technical consistency across a complex, multi-technology codebase.
+
+| **Kiro Feature** | **How We Leveraged It** |
 |---|---|
-| **11 feature specs** | Requirements-first specs in [`.kiro/specs/`](.kiro/specs/) cover the whole product, from the XR runtime and scene planner to Crew generation, live speech, Talk to the Story and parent flashcards. Together they hold about 100 requirements and 346 completed tasks, with design documents that define correctness properties. |
-| **Steering documents** | Three [steering documents](.kiro/steering/) (product, structure and tech) fixed the scope, package boundaries and hard constraints for every session, such as per-page limits and asset caching. |
-| **Property-based testing** | 91 fast-check properties across 34 test files verify scene-plan validators, placement rules, package validation, the reading tracker and spoken-answer matching. Run `npx vitest run`. |
-| **MCP integrations** | The official Meshy MCP server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)) generates 3D models through an MCP client. Our custom MCP server, `wonderpages-generation`, exposes 17 role-scoped tools to the conductor, asset and sound workers. Paid steps behind it run through a ledger with budgets and a cache. |
-| **Kiro CLI, headless** | Custom agents in [`.kiro/agents/`](.kiro/agents/) run headlessly through `kiro-cli` for story analysis, scene planning and character personas. They return structured JSON that is validated and compiled into scene graphs, activities and asset requirements. |
-| **Kiro Crew orchestration** | We repurposed Crew as the generation engine itself. The conductor dispatches five specialist workers in rounds from a requirement queue, tracks them in a work ledger, plans first with no provider spend, then generates. Finished work is cached, so re-runs make no provider calls. |
+| **Spec-Driven Development** | [11 comprehensive feature specs](.kiro/specs/), approximately 100 requirements and 346 completed implementation tasks, with structured technical designs and correctness properties driving modular development. |
+| **Steering Documents** | Three persistent [steering documents](.kiro/steering/) defining product requirements, architectural boundaries, technology standards and engineering constraints across development sessions. |
+| **Property-Based Testing** | 91 fast-check properties across 34 test files validating spatial placement, semantic scene construction, experience packaging, reading feedback and interaction logic. |
+| **MCP Integrations** | Official [Meshy MCP integration](.kiro/settings/mcp.json) for generative 3D prototyping, alongside a custom MCP server exposing 17 role-scoped tools with guarded execution, budget controls and asset caching. |
+| **Kiro CLI — Headless Execution** | [Custom agent configurations](.kiro/agents/) enabling programmatic execution for semantic analysis, spatial planning and character persona generation through schema-validated structured outputs. |
+| **Kiro Crew — Multi-Agent Orchestration** | Unconventional repurposing of Crew's conductor-worker architecture for end-to-end spatial experience generation, leveraging dynamic delegation, specialized workers, work-ledger coordination and two-phase execution. |
 
 ## Architecture
 
