@@ -121,7 +121,7 @@
         "timestamp": 1796262910695
       }
     ],
-    "5.3 After user confirmation: add the README Spec 9 section with the non-clinical note and privacy notes, update `docs/hackathon/kiro-usage-log.md`, run the full regression suite once, then commit and push": [
+    "5.3 After user confirmation: add the README Spec 9 section with the non-clinical note and privacy notes, update the Kiro usage log, run the full regression suite once, then commit and push": [
       {
         "executionId": "4b6207ed-202c-4281-8787-2de613e2a21e",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",

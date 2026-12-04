@@ -4,22 +4,12 @@ import { displayWord } from './grouping';
 import { STATUS_TEXT, type WordCard } from './wordList';
 import { CubeIcon, LiveViewer, WordTypeIcon } from './WordPreview';
 
-export function Metric({ value, label, tone }: { value: number; label: string; tone?: 'ok' | 'warn' }) {
+export function Metric({ value, label, tone }: { value: number | string; label: string; tone?: 'ok' | 'warn' }) {
   return (
     <div className={`ld-card ld-metric${tone ? ` ld-${tone}` : ''}`}>
       <b className="ld-num">{value}</b>
       <span>{label}</span>
     </div>
-  );
-}
-
-export function Overview3({ o }: { o: Overview }) {
-  return (
-    <section className="ld-metrics" aria-label="Overview">
-      <Metric value={o.words} label="Words practiced" />
-      <Metric value={o.mastered} label="Skills mastered" tone="ok" />
-      <Metric value={o.needsPractice} label="Skills needing practice" tone="warn" />
-    </section>
   );
 }
 
@@ -54,32 +44,6 @@ export function Composition({ shares, pairs }: { shares: SkillShare[]; pairs: nu
           ))}
         </ul>
       </div>
-    </section>
-  );
-}
-
-export function Mastery({ rows }: { rows: SkillMastery[] }) {
-  return (
-    <section className="ld-card ld-mastery" aria-labelledby="ld-mast-h">
-      <h2 id="ld-mast-h">Skill mastery overview</h2>
-      <ul className="ld-bars">
-        {rows.map((r) => (
-          <li key={r.skill}>
-            <div className="ld-bar-head">
-              <span className="ld-bar-name">{DASH_LABELS[r.skill]}</span>
-              <span className="ld-bar-val">
-                {r.total === 0 ? 'Not practiced yet' : `${r.mastered} of ${r.total} mastered · ${r.pct}%`}
-              </span>
-            </div>
-            <div className={`ld-bar${r.total === 0 ? ' ld-bar-none' : ''}`} role="img"
-              aria-label={r.total === 0 ? `${DASH_LABELS[r.skill]}: not practiced yet` : `${DASH_LABELS[r.skill]}: ${r.mastered} mastered, ${r.needsPractice} needing practice`}>
-              {r.mastered > 0 && <span className="ld-seg-ok" style={{ flexGrow: r.mastered }} />}
-              {r.needsPractice > 0 && <span className="ld-seg-warn" style={{ flexGrow: r.needsPractice }} />}
-            </div>
-          </li>
-        ))}
-      </ul>
-      <p className="ld-key"><span className="ld-swatch ld-seg-ok" aria-hidden="true" />Mastered <span className="ld-swatch ld-seg-warn" aria-hidden="true" />Needs practice</p>
     </section>
   );
 }

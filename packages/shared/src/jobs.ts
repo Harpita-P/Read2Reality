@@ -194,6 +194,11 @@ export interface CreateJobRequest {
   kiroBudget?: number;
   /** Default true: starts the Plan_Phase when the page already has its story (else the job waits in `created`). */
   autoStart?: boolean;
+  /**
+   * Optional free-text creative direction (<= CREATIVE_DIRECTION_MAX_CHARS) about visuals and features. Stored with
+   * the job and the page and passed to the analyst, architect and persona designer as DATA (never instructions).
+   */
+  creativeDirection?: string;
 }
 export interface PlanJobRequest {
   /** Book title edited on the Review screen (saved with the job and the book). */

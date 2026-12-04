@@ -296,6 +296,18 @@ function checkDiscoveries(out: Issues, input: Rec, plan: Rec, storyAssetIds: Rea
   });
 }
 
+function checkEnvironment(out: Issues, input: Rec): void {
+  const env = input.environment;
+  if (env === undefined) return;
+  if (!isRec(env)) return out.add('INVALID_FIELD', 'environment', 'environment must be an object.');
+  const t = env.terrain;
+  if (t === undefined || typeof t === 'boolean') return;
+  if (!isRec(t)) return out.add('INVALID_FIELD', 'environment.terrain', 'terrain must be a boolean or an object.');
+  if (t.color !== undefined && (typeof t.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(t.color))) {
+    out.add('INVALID_FIELD', 'environment.terrain.color', 'color must look like #9BD77A.');
+  }
+  if (t.seed !== undefined && !isFiniteNum(t.seed)) out.add('INVALID_NUMBER', 'environment.terrain.seed', 'seed must be a finite number.');
+}
 export function validateExperiencePackage(input: unknown): PackageValidationResult {
   const out = new Issues();
   if (!isRec(input)) {
@@ -396,6 +408,7 @@ export function validateExperiencePackage(input: unknown): PackageValidationResu
   checkNarration(out, input, plan);
   checkCharacters(out, input);
   checkPronunciations(out, input);
+  checkEnvironment(out, input);
   if (Array.isArray(plan.soundRequirements)) {
     plan.soundRequirements.forEach((req: unknown, i: number) => {
       if (isRec(req)) checkId(out, `plan.soundRequirements[${i}].soundId`, req.soundId);

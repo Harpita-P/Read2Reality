@@ -52,3 +52,17 @@ export async function fetchCoverUrl(bookId: string, pageId: string): Promise<str
     return undefined;
   }
 }
+
+/** Open list of generated experiences (title and cover); empty on any failure. */
+export async function fetchExperiences(): Promise<Array<{ bookId: string; pageId: string; title?: string; coverUrl?: string }>> {
+  try {
+    const res = await fetch('/api/experiences');
+    if (!res.ok) return [];
+    const list = (await res.json()) as Array<{ bookId?: unknown; pageId?: unknown; title?: unknown; coverUrl?: unknown }>;
+    return list.flatMap((e) => typeof e.bookId === 'string' && typeof e.pageId === 'string'
+      ? [{ bookId: e.bookId, pageId: e.pageId, ...(typeof e.title === 'string' ? { title: e.title } : {}), ...(typeof e.coverUrl === 'string' && e.coverUrl.startsWith('/api/experiences/') ? { coverUrl: e.coverUrl } : {}) }]
+      : []);
+  } catch {
+    return [];
+  }
+}

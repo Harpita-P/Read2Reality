@@ -137,7 +137,7 @@
         "timestamp": 1796189467334
       }
     ],
-    "5.3 After user confirmation: add the README Spec 7C and privacy section, update `docs/hackathon/kiro-usage-log.md`, run the full regression suite once, then commit and push": [
+    "5.3 After user confirmation: add the README Spec 7C and privacy section, update the Kiro usage log, run the full regression suite once, then commit and push": [
       {
         "executionId": "421d9dc6-b774-4fe1-ad5b-20014513068b",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",

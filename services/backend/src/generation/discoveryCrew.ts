@@ -20,9 +20,10 @@ import {
   validateDiscoveryPlanOutput,
 } from '@wonderpages/generation-engine';
 import type { AnalysisDiscovery, StorybookAnalysis } from '@wonderpages/shared';
+import { readCreativeDirection } from './features';
 import { assertExactSeed, readWorkerReply, WORKER_BUDGET_LINE } from './crewSessions';
 import type { Ledger } from './ledger';
-import { type DiscoveryReport, readAnalysis, readPlan, readStory, recordDiscoveries } from './page';
+import { type DiscoveryReport, discoveryPromptOptions, readAnalysis, readPlan, readStory, recordDiscoveries } from './page';
 import { GenerationError, type Paths } from './paths';
 
 export const WORKER_ANALYST = 'storybook-analyst';
@@ -51,14 +52,14 @@ function assertAnalysisMatchesStory(paths: Paths, pageId: string, analysis: Stor
 export function discoveryAnalysisDispatchSeed(paths: Paths, pageId: string): string {
   const analysis = readAnalysis(paths, pageId);
   assertAnalysisMatchesStory(paths, pageId, analysis);
-  return WORKER_BUDGET_LINE + buildDiscoveryPrompt(analysis);
+  return WORKER_BUDGET_LINE + buildDiscoveryPrompt(analysis, discoveryPromptOptions(paths, pageId));
 }
 
 export function submitDiscoveryAnalysis(paths: Paths, pageId: string, workerSession: string, home?: string): { discoveries: AnalysisDiscovery[]; seedSha256: string } {
   const analysis = readAnalysis(paths, pageId);
   assertAnalysisMatchesStory(paths, pageId, analysis);
   const w = readWorkerReply(workerSession, WORKER_ANALYST, paths.root, home);
-  const seedSha256 = assertExactSeed(w.prompt, [buildDiscoveryPrompt(analysis)]);
+  const seedSha256 = assertExactSeed(w.prompt, [buildDiscoveryPrompt(analysis, discoveryPromptOptions(paths, pageId))]);
   const text = parseFinalText(w.reply);
   if (!text.ok) throw new GenerationError(text.error.code, text.error.message, { ...text.error.details });
   const v = validateDiscoveryOutput(text.value, analysis);
@@ -89,13 +90,13 @@ function planInputs(paths: Paths, pageId: string): PlanInputs {
 /** What the conductor dispatches to scene-architect for the discovery round, verbatim (budget line included). */
 export function discoveryPlanDispatchSeed(paths: Paths, pageId: string): string {
   const i = planInputs(paths, pageId);
-  return WORKER_BUDGET_LINE + buildDiscoveryPlanPrompt(i.base, i.enriched);
+  return WORKER_BUDGET_LINE + buildDiscoveryPlanPrompt(i.base, i.enriched, readCreativeDirection(paths, pageId));
 }
 
 export function submitDiscoveryPlan(paths: Paths, pageId: string, ledger: Ledger, workerSession: string, home?: string): { report: DiscoveryReport; seedSha256: string } {
   const i = planInputs(paths, pageId);
   const w = readWorkerReply(workerSession, WORKER_ARCHITECT, paths.root, home);
-  const seedSha256 = assertExactSeed(w.prompt, [buildDiscoveryPlanPrompt(i.base, i.enriched)]);
+  const seedSha256 = assertExactSeed(w.prompt, [buildDiscoveryPlanPrompt(i.base, i.enriched, readCreativeDirection(paths, pageId))]);
   const text = parseFinalText(w.reply);
   if (!text.ok) throw new GenerationError(text.error.code, text.error.message, { ...text.error.details });
   const compiled = validateDiscoveryPlanOutput(text.value, i.base, i.enriched);

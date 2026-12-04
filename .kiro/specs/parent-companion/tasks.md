@@ -70,7 +70,7 @@ Six grouped tasks: the API server and security, PageReader and visual-context gr
 
 - [x] 6. Checkpoint, validation and release
   - [x] 6.1 Checkpoint — run typecheck and build across `apps/companion`, `apps/xr-runtime` and `services/backend`; ensure all unit/property tests pass; ask the user if questions arise
-  - [x] 6.2 Stopped for the user's end-to-end run with a real page (`GEMINI_API_KEY` in `.env`; paid Crew generation approved inside the app). Validated by the user on a Quest 3S plus phone with book `story-b817`, page-1; see `docs/hackathon/spec8-live-validation.md`.
+  - [x] 6.2 Stopped for the user's end-to-end run with a real page (`GEMINI_API_KEY` in `.env`; paid Crew generation approved inside the app). Validated by the user on a Quest 3S plus phone with book `story-b817`, page-1; see the live validation notes.
   - [x] 6.3 After the confirmation (received): update README (external processing disclosure, parental review note, Spec 8 section), update the Kiro usage log, write a spec8-style validation doc, run the full regression suite once, commit and push
     - _Requirements: 10.1, 10.2, 10.5_
 

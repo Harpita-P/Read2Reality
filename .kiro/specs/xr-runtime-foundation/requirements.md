@@ -2,7 +2,7 @@
 
 ## Introduction
 
-The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime for WonderPages XR. It initializes the TypeScript monorepo, boots the WebXR application shell on Meta Quest 3S in immersive AR passthrough mode using the IWSDK ECS architecture, integrates WebXR hand tracking via IWSDK's built-in input system, loads GLB models at runtime with shared resource caching and independent instances, assigns stable semantic entity IDs to all interactive objects, and delivers a single object-identification challenge mechanic. All other subsystems — OCR, 3D asset generation via Meshy, speech, Supabase persistence, the companion app, and agent orchestration — are explicitly deferred.
+The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime for Read2Reality. It initializes the TypeScript monorepo, boots the WebXR application shell on Meta Quest 3S in immersive AR passthrough mode using the IWSDK ECS architecture, integrates WebXR hand tracking via IWSDK's built-in input system, loads GLB models at runtime with shared resource caching and independent instances, assigns stable semantic entity IDs to all interactive objects, and delivers a single object-identification challenge mechanic. All other subsystems — OCR, 3D asset generation via Meshy, speech, Supabase persistence, the companion app, and agent orchestration — are explicitly deferred.
 
 ## Glossary
 
@@ -19,7 +19,7 @@ The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime 
 - **Challenge_Attempt**: An internally recorded event capturing the Entity_ID of the Interactive_Object the child interacted with and the timestamp, used for future progress analytics without being surfaced to the child.
 - **Success_Event**: A structured event emitted when the child correctly interacts with the target Interactive_Object during a Challenge.
 - **Monorepo**: The root workspace containing `apps/`, `packages/`, `services/`, and `.kiro/` as defined in the structure steering document.
-- **Kiro_Usage_Log**: The file at `docs/hackathon/kiro-usage-log.md` that records meaningful uses of Kiro IDE features for the hackathon submission.
+- **Kiro_Usage_Log**: The log that records meaningful uses of Kiro IDE features for the hackathon submission.
 
 ## Requirements
 
@@ -130,7 +130,7 @@ The `xr-runtime-foundation` milestone establishes the minimum viable XR runtime 
 
 #### Acceptance Criteria
 
-1. THE Kiro_Usage_Log SHALL be created at `docs/hackathon/kiro-usage-log.md` during monorepo initialization.
+1. THE Kiro_Usage_Log SHALL be created during monorepo initialization (kept outside the public repository).
 2. THE Kiro_Usage_Log SHALL record each Kiro feature used (IDE spec authoring, steering documents, hooks, CLI V3 agents, Crew orchestration, MCP tools) with the date and a one-sentence description of what was accomplished.
 3. WHEN a new Kiro feature is used in a meaningful way, THE Kiro_Usage_Log SHALL be updated within the same working session.
 4. THE Kiro_Usage_Log SHALL include a section for each Kiro integration category: IDE, CLI V3, Crew, and MCP.

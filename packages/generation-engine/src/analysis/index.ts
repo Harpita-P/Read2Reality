@@ -16,6 +16,6 @@ export { analyzeDiscoveries, validateDiscoveryOutput } from './discoveryService'
 export type { AnalyzeDiscoveriesOptions, AnalyzeDiscoveriesResult } from './discoveryService';
 export { validateDiscoveries, tokenOverlap, isUnhedgedGeneralisation } from './discoveryValidator';
 export type { DiscoveryContext } from './discoveryValidator';
-export { buildDiscoveryPrompt, discoveryConfigBlock } from './prompt';
+export { buildDiscoveryPrompt, creativeDirectionBlock, discoveryConfigBlock } from './prompt';
 export { runAgentForJson } from './agentRun';
 export type { AgentRunOptions } from './agentRun';

@@ -1,9 +1,9 @@
-# WonderPages XR — Repository Structure
+# Read2Reality — Repository Structure
 
 ## Monorepo Layout
 
 ```
-wonderpages-xr/
+Read2Reality/
 ├── apps/
 │   ├── companion/          # Mobile web app — page scanning, parent dashboard, flashcard review
 │   └── xr-runtime/         # Meta Quest 3S WebXR experience — Three.js scenes, hand tracking, speech
@@ -20,7 +20,8 @@ wonderpages-xr/
 │   ├── hooks/              # Kiro IDE hooks (JSON, managed via Kiro hook tooling)
 │   └── settings/           # MCP configuration
 └── docs/
-    └── hackathon/          # Kiro usage log and submission notes
+    ├── images/             # README thumbnail and architecture diagram
+    └── technical-reference.md  # CLI usage, generation modes and per-feature notes
 ```
 
 ## Package Responsibilities
@@ -43,10 +44,10 @@ wonderpages-xr/
 
 ## Conventions
 
-- Per-page extras (one talk character, one sound character, one discovery, five spellings) are capped in `packages/generation-engine` (`planning/pageCaps.ts`, `planning/extraWords.ts`, `conversation/personas.ts`), not in the apps.
+- Per-page extras (one talk character, one sound character, two discoveries, five spellings) are capped in `packages/generation-engine` (`planning/pageCaps.ts`, `planning/extraWords.ts`, `conversation/personas.ts`), not in the apps.
 - Shared types are the source of truth for cross-package contracts; never duplicate them.
 - Asset generation is always routed through the backend cache layer — apps never call Meshy directly.
 - Cached assets are keyed on book + entity hash and are reused across any sentence or page that references the same entity.
 - Behavior commands in `xr-behaviors` need essential tests or a typecheck before `xr-runtime` uses them; add property-based tests where genuinely valuable.
 - Specs in `.kiro/specs/` are written per feature as work begins, not upfront.
-- The `docs/hackathon/` Kiro usage log is updated whenever a Kiro feature is used in a meaningful way.
+- Keep the Kiro usage record outside the public repository; track meaningful Kiro feature use for the submission writeup.

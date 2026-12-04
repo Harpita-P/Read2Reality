@@ -3,9 +3,10 @@ import { api } from '../api/client';
 import type { AgentName, CostReport, JobStatus } from '../api/types';
 import { ModelPreview } from '../ready/Previews';
 import { Chip } from '../ui/components';
+import { AlertIcon, CheckIcon, ClockIcon } from '../ui/icons';
 import { CONDUCTOR, ROLE, SPECIALISTS, deriveAgentCards, isLive, type AgentCard } from './agentStatus';
 import type { Connection } from './useJobEvents';
-import { STAGES, STAGE_LABEL, normalizeStage, progressOf, type ArtifactView, type JobViewModel, type RequirementView } from './viewModel';
+import { STAGES, STAGE_LABEL, normalizeStage, progressOf, type AgentView, type ArtifactView, type JobViewModel, type RequirementView } from './viewModel';
 import '../ready/ready.css';
 import './generate.css';
 const AVATAR: Record<AgentName, string> = {
@@ -15,8 +16,13 @@ const AVATAR: Record<AgentName, string> = {
 };
 /** Identity colours: each agent keeps one hue, distinct from the red/green state colours. */
 const HUE: Record<AgentName, string> = {
-  'wonderpages-conductor': '#d4381c', 'storybook-analyst': '#3b6fd4', 'scene-architect': '#7b5ea7',
-  'asset-generator': '#d99a00', 'sound-designer': '#2f8f6b', 'character-persona-designer': '#c2549b',
+  'wonderpages-conductor': '#d4381c', 'storybook-analyst': '#2f5ba8', 'scene-architect': '#6b3fa0',
+  'asset-generator': '#b07a10', 'sound-designer': '#1f7a6b', 'character-persona-designer': '#b03a6f',
+};
+/** Solid card backgrounds per specialist. */
+const BG: Record<AgentName, string> = {
+  'wonderpages-conductor': '#D4381C', 'storybook-analyst': '#244B78', 'scene-architect': '#654878',
+  'asset-generator': '#A87516', 'sound-designer': '#236E70', 'character-persona-designer': '#963C65',
 };
 const ARTIFACT_NOUN: Record<ArtifactView['kind'], string> = { model: '3D model', sound: 'Sound', narration: 'Narration', persona: 'Persona' };
 const ARTIFACT_HUE: Record<ArtifactView['kind'], string> = { model: HUE['asset-generator'], sound: HUE['sound-designer'], narration: HUE['sound-designer'], persona: HUE['character-persona-designer'] };
@@ -34,42 +40,126 @@ function StageRail({ current, done }: { current?: ReturnType<typeof normalizeSta
     <ol className="cn-rail" aria-label="Stages">
       {STAGES.map((s, i) => {
         const st = done || i < idx ? 'done' : i === idx ? 'current' : 'todo';
-        return <li key={s} className={`cn-stage ${st}`} aria-current={st === 'current' ? 'step' : undefined}><span className="cn-stage-dot" />{STAGE_LABEL[s]}</li>;
+        return <li key={s} className={`cn-stage ${st}`} aria-current={st === 'current' ? 'step' : undefined}>{st === 'done' ? <CheckIcon /> : <i className="cn-sdot" aria-hidden="true" />}{STAGE_LABEL[s]}</li>;
       })}
     </ol>
   );
 }
 // ---- crew map ------------------------------------------------------------------------------------------
-function AgentNode({ card, label }: { card: AgentCard; label?: string }) {
-  const { id, state } = card;
+/** Ring bound to the real overall progress the view model already computes. */
+function ProgressRing({ value }: { value: number }) {
+  const pct = Math.round(value * 100), C = 2 * Math.PI * 36;
   return (
-    <div className={`cn-node ${state}${id === CONDUCTOR ? ' lead' : ''}`} style={{ ['--c' as string]: HUE[id] }} aria-label={`${label ?? ROLE[id]}: ${card.status}`}>
-      <div className="cn-avatar">
-        <img src={AVATAR[id]} alt="" width={64} height={64} loading="eager" />
-        {state === 'done' && <span className="cn-badge ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10" /></svg></span>}
-        {state === 'failed' && <span className="cn-badge bad" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01" /></svg></span>}
-      </div>
-      <div className="cn-meta">
-        <strong className="cn-name">{label ?? ROLE[id]}</strong>
-        <span className="cn-duty">{card.role}</span>
-        <span className={`cn-state ${state}`}>{state === 'active' && <i className="cn-live-dot" aria-hidden="true" />}{id === CONDUCTOR || card.status === 'Not needed' ? card.status : STATE_LABEL[state]}</span>
-        {card.task && <span className="cn-task" title={card.task}>{card.task}</span>}
-        {card.total > 0 && <span className="cn-count">{card.done}/{card.total} done</span>}
-      </div>
+    <div className="cn-ring" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Overall progress">
+      <svg viewBox="0 0 84 84" aria-hidden="true">
+        <circle cx="42" cy="42" r="36" className="cn-ring-track" />
+        <circle cx="42" cy="42" r="36" className="cn-ring-bar" strokeDasharray={C} strokeDashoffset={C * (1 - value)} transform="rotate(-90 42 42)" />
+      </svg>
+      <b>{pct}%</b>
     </div>
   );
 }
-function CrewMap({ cards }: { cards: Record<AgentName, AgentCard> }) {
+function Conductor({ card, progress, stageLabel, agentsDone, itemsDone, itemsTotal }: { card: AgentCard; progress: number; stageLabel: string; agentsDone: number; itemsDone: number; itemsTotal: number }) {
+  const line = card.state === 'active' ? 'Coordinating the crew' : card.status;
+  return (
+    <div className={`cn-conductor ${card.state}`} aria-label={`Kiro Conductor: ${line}`}>
+      <img className="cn-ghost" src={AVATAR[CONDUCTOR]} alt="" width={120} height={120} loading="eager" />
+      <div className="cn-cond-text">
+        <strong>Kiro Conductor</strong>
+        <span>{line}</span>
+        <ul className="cn-stats" aria-label="Run summary">
+          <li>Stage: {stageLabel}</li>
+          <li>Agents done: {agentsDone}/{SPECIALISTS.length}</li>
+          <li>Items: {itemsDone}/{itemsTotal}</li>
+        </ul>
+      </div>
+      <ProgressRing value={progress} />
+    </div>
+  );
+}
+function Chipstate({ card }: { card: AgentCard }) {
+  const { state } = card;
+  const notNeeded = card.status === 'Not needed';
+  const label = notNeeded ? card.status : STATE_LABEL[state];
+  return (
+    <span className={`cn-chipstate ${state}`}>
+      {state === 'done' && <span className="cn-ok" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg></span>}
+      {state === 'active' && <i className="cn-spin" aria-hidden="true" />}
+      {state === 'queued' && <ClockIcon />}
+      {state === 'failed' && <AlertIcon />}
+      {label}
+    </span>
+  );
+}
+interface Output { text: string; st: 'done' | 'working' | 'todo' }
+const REQ_KIND_OF: Partial<Record<AgentName, RequirementView['kind'][]>> = { 'asset-generator': ['asset'], 'sound-designer': ['sound', 'narration'] };
+/** What the agent has produced or is producing, from requirements (makers) or its work items (planners). */
+function outputsOf(vm: JobViewModel, a: AgentName): Output[] {
+  const kinds = REQ_KIND_OF[a];
+  if (kinds) {
+    const reqs = vm.requirementOrder.map((k) => vm.requirements[k]!).filter((r) => kinds.includes(r.kind));
+    const rank = (r: RequirementView) => (r.status === 'succeeded' || r.status === 'skipped' ? 0 : r.status === 'submitting' || r.status === 'submitted' ? 1 : 2);
+    return reqs.map((r) => ({ text: r.label, st: (['done', 'working', 'todo'] as const)[rank(r)]! })).sort((x, y) => ['done', 'working', 'todo'].indexOf(x.st) - ['done', 'working', 'todo'].indexOf(y.st));
+  }
+  const out: Output[] = vm.itemOrder.map((id) => vm.items[id]!).filter((it) => it.agent === a)
+    .map((it) => ({ text: it.title, st: it.status === 'closed' || it.status === 'reported' ? 'done' : 'working' }));
+  if (a === 'character-persona-designer') vm.artifacts.filter((x) => x.kind === 'persona').forEach((x) => out.push({ text: x.label, st: 'done' }));
+  return out;
+}
+const secs = (ms: number) => (ms >= 60_000 ? `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s` : `${(ms / 1000).toFixed(1)}s`);
+/** Run time from the real agent-started/agent-finished stamps; undefined unless both exist and differ. */
+function durationOf(v: AgentView): string | undefined {
+  if (!v.lastOut || !v.lastBack || v.lastBack.id < v.lastOut.id) return undefined;
+  const ms = Date.parse(v.lastBack.ts) - Date.parse(v.lastOut.ts);
+  return Number.isFinite(ms) && ms >= 50 ? secs(ms) : undefined;
+}
+function AgentNode({ card, vm }: { card: AgentCard; vm: JobViewModel }) {
+  const { id, state } = card;
+  const task = (card.task ?? card.role).replace(/^Latest: /, '');
+  const notNeeded = card.status === 'Not needed';
+  const outs = notNeeded ? [] : outputsOf(vm, id);
+  const shown = outs.length > 3 ? [...outs.slice(0, 2), { text: `+${outs.length - 2} more`, st: 'more' as const }] : outs;
+  const known = card.total > 0;
+  const pct = known ? Math.min(100, Math.round((card.done / card.total) * 100)) : state === 'done' ? 100 : 0;
+  const shimmer = !known && state === 'active';
+  const foot = notNeeded ? 'Not needed' : state === 'done' ? (durationOf(vm.agents[id]) ?? 'Complete') : state === 'active' ? 'Working…' : state === 'failed' ? 'Stopped' : 'Waiting';
+  return (
+    <div className={`cn-node ${state}`} style={{ ['--c' as string]: BG[id] }} aria-label={`${ROLE[id]}: ${card.status}`}>
+      <div className="cn-top">
+        <img className="cn-ghost" src={AVATAR[id]} alt="" width={110} height={110} loading="eager" />
+        <Chipstate card={card} />
+      </div>
+      <strong className="cn-name">{ROLE[id]}</strong>
+      <p className="cn-task" title={task}>{task}</p>
+      <div className="cn-prog">
+        <span className={`cn-bar${shimmer ? ' shimmer' : ''}`} role="progressbar" aria-label={`${ROLE[id]} progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={shimmer ? undefined : pct}><i style={shimmer ? undefined : { width: `${pct}%` }} /></span>
+        {known && <span className="cn-count">{card.done}/{card.total}</span>}
+      </div>
+      <ul className="cn-outs" aria-label="Outputs">
+        {shown.length === 0 && <li className="none">{notNeeded ? 'Skipped for this story' : 'Nothing yet'}</li>}
+        {shown.map((o, i) => (
+          <li key={i} className={o.st}>
+            {o.st === 'more' ? <span className="cn-oi" /> : <span className="cn-oi" aria-hidden="true">{o.st === 'done' ? <svg viewBox="0 0 24 24"><path d="M6 12.5l4 4 8-9" /></svg> : <i />}</span>}
+            <span className="cn-ot" title={o.text}>{o.text}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="cn-foot"><span className={`cn-dur ${state}`}>{foot}</span></div>
+    </div>
+  );
+}
+function CrewMap({ cards, progress, vm, stageLabel }: { cards: Record<AgentName, AgentCard>; progress: number; vm: JobViewModel; stageLabel: string }) {
+  const states = SPECIALISTS.map((a) => cards[a].state);
+  const stem = states.includes('active') ? 'active' : states.every((x) => x === 'done') ? 'done' : '';
+  const agentsDone = states.filter((x) => x === 'done').length;
+  const items = vm.itemOrder.map((id) => vm.items[id]!);
+  const itemsDone = items.filter((it) => it.status === 'closed' || it.status === 'reported').length;
   return (
     <div className="cn-crew">
-      <div className="cn-lead"><AgentNode card={cards[CONDUCTOR]} label="Conductor" /></div>
-      <svg className="cn-lines" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
-        {SPECIALISTS.map((a, i) => (
-          <line key={a} className={`cn-line ${cards[a].state}`} style={{ ['--c' as string]: HUE[a] }} x1="500" y1="0" x2={100 + i * 200} y2="100" />
-        ))}
-      </svg>
+      <Conductor card={cards[CONDUCTOR]} progress={progress} stageLabel={stageLabel} agentsDone={agentsDone} itemsDone={itemsDone} itemsTotal={items.length} />
+      <div className={`cn-stem ${stem}`} aria-hidden="true" />
       <ol className="cn-specs" aria-label="Crew agents">
-        {SPECIALISTS.map((a) => <li key={a} className={`cn-spec ${cards[a].state}`}><AgentNode card={cards[a]} /></li>)}
+        {SPECIALISTS.map((a) => <li key={a} className={`cn-spec ${cards[a].state}`} style={{ ['--c' as string]: BG[a] }}><AgentNode card={cards[a]} vm={vm} /></li>)}
       </ol>
     </div>
   );
@@ -138,13 +228,16 @@ function Preview({ artifact, onClose }: { artifact: ArtifactView; onClose: () =>
 function Artifacts({ items, onOpen }: { items: ArtifactView[]; onOpen: (a: ArtifactView) => void }) {
   if (!items.length) return null;
   return (
-    <div className="cn-artifacts" aria-label="Finished pieces">
+    <div className="cn-assets">
+      <h2 className="cn-assets-h">Generated Assets</h2>
+      <div className="cn-artifacts" aria-label="Finished pieces">
       {items.map((a) => (
         <button type="button" key={a.id} className="cn-artifact" style={{ ['--c' as string]: ARTIFACT_HUE[a.kind] }} onClick={() => onOpen(a)}>
           <span className="cn-art-ico"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ARTIFACT_ICON[a.kind]} /></svg></span>
           <span className="cn-art-t"><b>{a.label}</b><small>{ARTIFACT_NOUN[a.kind]}</small></span>
         </button>
       ))}
+      </div>
     </div>
   );
 }
@@ -162,51 +255,43 @@ export interface CrewVisualizationProps {
   requirementActions?: (r: RequirementView) => ReactNode;
   /** Talk to the Story is on for this job; when off, the Persona Designer is shown as not needed. */
   personasOn?: boolean;
+  /** Small status chips shown in the Generated Assets area (for example the cover state). */
+  extra?: ReactNode;
 }
-export function CrewVisualization({ vm, connection, status, snapshotStage, report, mocked, requirementActions, personasOn = true }: CrewVisualizationProps) {
+export function CrewVisualization({ vm, connection, status, snapshotStage, report, mocked, requirementActions, personasOn = true, extra }: CrewVisualizationProps) {
   const [open, setOpen] = useState<ArtifactView>();
   const stage = vm.stage ?? normalizeStage(snapshotStage) ?? normalizeStage(status);
   const progress = progressOf(vm, stage);
   const cards = deriveAgentCards(vm, status, personasOn);
   const empty = vm.eventCount === 0;
-  const cost = vm.cost;
   const problem = vm.requirementOrder.some((k) => ['failed', 'ambiguous'].includes(vm.requirements[k]!.status));
   const made = vm.requirementOrder.filter((k) => ['succeeded', 'skipped'].includes(vm.requirements[k]!.status)).length;
   const workingNow = SPECIALISTS.filter((a) => cards[a].state === 'active').length;
   return (
     <section className="cn-panel" aria-label="Live generation activity">
       <header className="cn-head">
-        <div className="row">
-          <span className="cn-mode crew">Kiro Crew</span>
-          {connection === 'reconnecting' && <span className="cn-conn" role="status">Reconnecting…</span>}
-          {connection === 'open' && <span className="cn-conn ok">Live</span>}
-          {isLive(status) && <span className="cn-sub">{workingNow ? `${workingNow} agent${workingNow > 1 ? 's' : ''} working` : 'Coordinating'}</span>}
+        <div className="cn-title-row">
+          <h1>Kiro Crew</h1>
+          {isLive(status) && <span className="cn-pill" role="status">{connection === 'open' ? 'Live' : 'Reconnecting…'}</span>}
+          {isLive(status) && <span className="cn-pill">{workingNow ? `${workingNow} agent${workingNow > 1 ? 's' : ''} working` : 'Coordinating'}</span>}
         </div>
-        <div className="cn-progress-row">
-          <div className="cn-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)} aria-label="Overall progress"><span style={{ width: `${progress * 100}%` }} /></div>
-          <b>{Math.round(progress * 100)}%</b>
-        </div>
+        <p className="cn-subtitle">Our AI agent crew is turning your story into an interactive mixed reality experience.</p>
       </header>
+      <div className="cn-board">
       <StageRail current={stage} done={status === 'ready'} />
-      <CrewMap cards={cards} />
+      <CrewMap cards={cards} progress={progress} vm={vm} stageLabel={status === 'ready' ? 'Complete' : stage ? STAGE_LABEL[stage] : 'Starting'} />
       {empty && (
-        <p className="cn-empty">
+        <p className="cn-pill cn-empty">
           {mocked
-            ? 'Live agent activity appears when the real API is connected.'
-            : connection === 'reconnecting' ? 'Reconnecting…' : 'Waiting for the first live update from the server…'}
+            ? 'Demo data'
+            : connection === 'reconnecting' ? 'Reconnecting…' : 'Connecting…'}
         </p>
       )}
-      {cost && (
-        <div className="cn-cost" aria-label="Spend so far">
-          <div><b>{cost.meshyCredits}</b>{cost.capMeshyCredits !== undefined ? <span className="cn-cap"> / {cost.capMeshyCredits}</span> : null}<small>Meshy credits</small></div>
-          <div><b>{cost.sounds}</b><small>sounds</small></div>
-          <div><b>{cost.narrationCharacters}</b><small>narration chars</small></div>
-          {cost.conversationCharacters > 0 && <div><b>{cost.conversationCharacters}</b><small>talk chars</small></div>}
-        </div>
-      )}
       <Artifacts items={vm.artifacts} onOpen={setOpen} />
+      {extra}
+      </div>
       {(vm.requirementOrder.length > 0 || vm.log.length > 0) && (
-        <details className="cn-more" {...(problem ? { open: true } : {})}>
+        <details className="cn-more wp-panel" {...(problem ? { open: true } : {})}>
           <summary>Troubleshooting details{vm.requirementOrder.length > 0 && <Chip>{made}/{vm.requirementOrder.length} made</Chip>}</summary>
           <Requirements vm={vm} {...(report ? { report } : {})} {...(requirementActions ? { actions: requirementActions } : {})} />
           {vm.log.length > 0 && (

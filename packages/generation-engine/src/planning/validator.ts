@@ -18,6 +18,7 @@
 import {
   SCENE_PLAN_AGENT_OUTPUT_SCHEMA_VERSION,
   SCENE_PLAN_LIMITS,
+  ENTITY_EFFECTS,
   COLOR_AND_PAINT_LIMITS,
   PALETTE_COLORS,
   type EntityCategory,
@@ -87,9 +88,9 @@ const PROCEDURAL_TOKEN = /^[A-Za-z0-9#][A-Za-z0-9# -]{0,31}$/;
 
 const TOP_KEYS = ['schemaVersion', 'entityAffordances', 'defaultPlacements', 'sentences', 'assets', 'sounds'] as const;
 /** Optional Word Discovery intents; absent in old plans. */
-const TOP_OPTIONAL_KEYS = ['discoveries'] as const;
+const TOP_OPTIONAL_KEYS = ['discoveries', 'featureAssignments'] as const;
 const AFFORDANCE_REQUIRED = ['slug', 'heightMeters', 'kind', 'affordances'] as const;
-const AFFORDANCE_OPTIONAL = ['clearanceMeters', 'elevationMeters', 'properName', 'instanceCount'] as const;
+const AFFORDANCE_OPTIONAL = ['clearanceMeters', 'elevationMeters', 'properName', 'instanceCount', 'instanceVariants', 'effects'] as const;
 /** Base-form verb of 1-3 lowercase words, used in the comprehension-question template. */
 const QUESTION_VERB = /^[a-z]+(?: [a-z]+){0,2}$/;
 const SENTENCE_REQUIRED = ['sentenceId', 'visibleEntitySlugs', 'activities'] as const;
@@ -255,7 +256,6 @@ export function validateScenePlanIntent(
     (word.length >= 2
       ? vocabByWord.get(`${word}s`) ?? vocabByWord.get(`${word}es`) ?? (word.endsWith('y') ? vocabByWord.get(`${word.slice(0, -1)}ies`) : undefined)
       : undefined);
-  const vocabWords = new Set(vocabByWord.keys());
   const wordsLinkedTo = (slug: string): Set<string> =>
     new Set(analysis.vocabulary.filter((v) => v.entitySlugs.includes(slug)).map((v) => v.word.toLowerCase()));
 
@@ -308,7 +308,7 @@ export function validateScenePlanIntent(
         }
       }
       if ('word' in s && expectString(out, `${p}.word`, s.word)) {
-        if (!vocabWords.has(s.word.toLowerCase())) {
+        if (!vocabEntryFor(s.word.toLowerCase())) {
           out.add(`${p}.word`, 'DANGLING_REFERENCE', `No vocabulary word "${show(s.word)}".`);
         }
       }
@@ -494,6 +494,12 @@ export function validateScenePlanIntent(
         } else {
           info.instanceCount = v;
         }
+      }
+      if ('instanceVariants' in a && (!Array.isArray(a.instanceVariants) || a.instanceVariants.some((t) => typeof t !== 'string') || a.instanceVariants.length > (info.instanceCount ?? 1))) {
+        out.add(`${p}.instanceVariants`, 'INVALID_TYPE', 'instanceVariants must be an array of strings, at most instanceCount long.');
+      }
+      if ('effects' in a && (!Array.isArray(a.effects) || a.effects.length > L.maxEffectsPerEntity || a.effects.some((x) => !(ENTITY_EFFECTS as readonly unknown[]).includes(x)))) {
+        out.add(`${p}.effects`, 'INVALID_ENUM', `effects must list at most ${L.maxEffectsPerEntity} of: ${ENTITY_EFFECTS.join(', ')}.`);
       }
       for (const key of ['clearanceMeters', 'elevationMeters'] as const) {
         if (!(key in a)) continue;
@@ -1219,7 +1225,7 @@ export function validateScenePlanIntent(
           dw.forEach((x, k) => {
             const dp = `${np}.distractorWords[${k}]`;
             if (!expectString(out, dp, x)) return;
-            if (!vocabWords.has(x.toLowerCase())) {
+            if (!vocabEntryFor(x.toLowerCase())) {
               out.add(dp, 'DANGLING_REFERENCE', `No vocabulary word "${show(x)}".`);
             }
             const c = canon(x);

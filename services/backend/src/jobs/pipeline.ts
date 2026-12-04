@@ -136,7 +136,7 @@ export function pipelineOptions(root: string, ref: PipelineRef): Pick<JobManager
         return;
       }
       if (!existsSync(join(paths(job).page(job.pageId), 'story.txt'))) throw new ApiError(409, 'STORY_REQUIRED', 'Save the page text before planning.');
-      updatePageFeatures(paths(job), job.pageId, pick(job.features));
+      updatePageFeatures(paths(job), job.pageId, pick(job.features), undefined, job.creativeDirection ?? '');
     },
     onPhaseSuccess(job) {
       if (job.phase === 'plan') {
@@ -241,7 +241,7 @@ export function registerPipelineRoutes(router: Router, jobs: JobManager, deps: P
     if (body.voices !== undefined) saveVoices(job, body.voices);
     const f = body.features === undefined ? {} : asObject(body.features);
     for (const [k, v] of Object.entries(f)) if (!(FEATURE_KEYS as readonly string[]).includes(k) || typeof v !== 'boolean') throw new ApiError(400, 'INVALID_REQUEST', 'features must be booleans for narration, discoveries, activities and conversations.');
-    sendJson(c.res, 200, jobs.snapshot(jobs.startPlan(job.id, f as Record<string, boolean>, body.title)));
+    sendJson(c.res, 200, jobs.snapshot(jobs.startPlan(job.id, f as Record<string, boolean>, body.title, body.creativeDirection)));
   });
   router.get('/api/voices', async (c) => {
     const role = c.url.searchParams.get('for') ?? 'narrator';

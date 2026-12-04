@@ -2,7 +2,7 @@
 
 ## Overview
 
-Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan scaffolds the TypeScript monorepo, boots a WebXR AR session on Meta Quest 3S, integrates IWSDK hand-tracking interactions, provides a GLB loader with shared resource caching and reference-counted disposal, assigns stable slug-derived entity IDs, and delivers a single object-identification challenge mechanic. OCR, Meshy, speech, Supabase, the companion app, and agent orchestration are out of scope.
+Establish the minimum viable IWSDK ECS application for Read2Reality. The plan scaffolds the TypeScript monorepo, boots a WebXR AR session on Meta Quest 3S, integrates IWSDK hand-tracking interactions, provides a GLB loader with shared resource caching and reference-counted disposal, assigns stable slug-derived entity IDs, and delivers a single object-identification challenge mechanic. OCR, Meshy, speech, Supabase, the companion app, and agent orchestration are out of scope.
 
 ## Tasks
 
@@ -11,7 +11,7 @@ Establish the minimum viable IWSDK ECS application for WonderPages XR. The plan 
   - Create root `tsconfig.json` with `composite: true` and `paths` for workspace packages
   - Create `apps/xr-runtime/`, `packages/shared/`, `packages/generation-engine/` (stub), `packages/xr-behaviors/` (stub), and `services/backend/` (stub) with minimal `package.json` and `tsconfig.json` per package
   - In `packages/shared/src/index.ts` export `SceneGraph`, `SceneEntity`, `SessionState`, `VocabularyEntry`, `Vector3Like`, and `EulerLike` exactly as defined in the design
-  - Create `docs/hackathon/kiro-usage-log.md` with the four sections: IDE, CLI V3, Crew, MCP; add an entry recording this spec authoring session
+  - Create the Kiro usage log with the four sections: IDE, CLI V3, Crew, MCP; add an entry recording this spec authoring session
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 7.1, 7.2_
 
 - [x] 2. Bootstrap IWSDK world and XR application shell

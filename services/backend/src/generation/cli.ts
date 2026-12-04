@@ -20,7 +20,8 @@ import { planPageDirect } from './planPhase';
 import { Ledger } from './ledger';
 import { writeBookTitle } from './bookMeta';
 import { buildCoverPrompt, checkCoverModels, coverModels, COVER_PIXELS, estimateCover, hasGeminiKey, promptHash, runCoverStep } from './cover';
-import { coverEstimateUsd, COVER_ESTIMATE_USD } from '@wonderpages/shared';
+import { cleanCreativeDirection, coverEstimateUsd, COVER_ESTIMATE_USD } from '@wonderpages/shared';
+import { updatePageFeatures } from './features';
 import { coverQuietly } from './pipeline';
 import { addPronunciationsToPackage, estimatePronunciations, formatPronunciationReport, runPronunciationStep } from './pronunciation';
 import { DEFAULT_CONVERSATION_RUN_CONFIG } from '@wonderpages/shared';
@@ -65,6 +66,19 @@ const parseVoiceFor = (v: string): Record<string, string> => {
   if (i < 1 || i === v.length - 1) throw new GenerationError('USAGE', '--voice-for must look like <slug>=<voiceId>.');
   return { [assertId('entity', v.slice(0, i))]: v.slice(i + 1) };
 };
+/** `--direction-file <path>`: saves the parent's creative direction (sanitized) with the page before planning. */
+const saveDirectionFile = (root: string, bookId: string, pageId: string, flags: Flags): void => {
+  const f = flags['direction-file'];
+  if (f === undefined) return;
+  if (typeof f !== 'string') throw new GenerationError('USAGE', '--direction-file needs a path.');
+  let text: string | undefined;
+  try {
+    text = cleanCreativeDirection(readFileSync(resolve(f), 'utf8'));
+  } catch (e) {
+    throw new GenerationError('USAGE', e instanceof Error ? e.message : 'Invalid direction file.');
+  }
+  updatePageFeatures(bookPaths(root, bookId), pageId, {}, undefined, text ?? '');
+};
 const out = (data: unknown) => process.stdout.write(JSON.stringify(data, null, 2) + '\n');
 
 const USAGE = `usage: generation <command> [flags]
@@ -94,12 +108,12 @@ const USAGE = `usage: generation <command> [flags]
                                                     narrator = warm, expressive, clear, gentle female storybook voice;
                                                     character = generic expressive ranking (plan-personas ranks per character)
                                                     (a narrator voice must differ from every character voice)
-  plan --book <id> --page <id>                      Direct-mode Plan_Phase: analysis, planning, discoveries, personas, narration plan and
+  plan --book <id> --page <id> [--direction-file <path>]                   Direct-mode Plan_Phase: analysis, planning, discoveries, personas, narration plan and
                                                     the cost report (Kiro inference only, no paid step; needs every approval off)
   cost-report --book <id> --page <id>               recompute and save the cost report of a planned page (free)
   direct --book <id> --page <id> [--revoke-approvals-after]
                                                     run the pipeline in Direct_Mode
-  crew --book <id> --page <id> [--phase plan|generate] [--timeout S] [--idle-grace S] [--kiro-budget N] [--revoke-approvals-after]
+  crew --book <id> --page <id> [--phase plan|generate] [--timeout S] [--idle-grace S] [--kiro-budget N] [--direction-file <path>] [--revoke-approvals-after]
                                                     --phase plan: no-spend Plan_Phase, ends with the cost report;
                                                     --phase generate: requirements and packaging after approval
   recover --book <id> --page <id>                   re-download finished Meshy tasks whose GLB was rejected (free; never submits,
@@ -259,6 +273,7 @@ export async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'plan': {
+      saveDirectionFile(root, book(), page(), flags);
       const r = await planPageDirect(root, book(), page());
       out({ ok: true, mode: 'direct', phase: 'plan', costReport: r.file, totals: r.report.totals, estimatedMinutes: r.report.estimatedMinutes, kiroCredits: r.kiroCredits });
       return 0;
@@ -283,6 +298,7 @@ export async function main(argv: string[]): Promise<number> {
       const phase = flags.phase;
       if (phase !== undefined && phase !== 'plan' && phase !== 'generate') throw new GenerationError('USAGE', '--phase must be plan or generate.');
       if (phase === 'generate') guardGenerate(root, book(), page());
+      saveDirectionFile(root, book(), page(), flags);
       const r = await generateExperience({
         mode: 'crew',
         root,

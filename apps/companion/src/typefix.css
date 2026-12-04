@@ -1,0 +1,14 @@
+/* Phone-readable type: bigger root (all rem sizes scale) and a ~15.8px floor for small helper text. `body` prefix beats lazily loaded screen CSS. */
+html { font-size: 18px; }
+@media (min-width: 900px) { html { font-size: 19.5px; } }
+body .hint, body .toggle .t-desc, body .chip, body .footer, body .sentence .idx, body .save-state, body .banner.dev,
+body .home-note, body .latest-kicker, body .pg-state, body .ld-bar-head, body .ld-key, body .ld-skills li, body .ld-st, body .ld-metric span,
+body .cn-sub, body .cn-art-t small,
+body .cn-badge-txt, body .cn-log h4, body .cn-log ol, body .ld-legend li, body .small { font-size: 0.88rem; }
+body .btn-small, body .topnav a, body .field > label, body .label { font-size: 0.95rem; }
+body h2 { font-size: 1.4rem; }
+body .ld h2 { font-size: 1.15rem; }
+body .ld-coll-head h2 { font-size: 1.3rem; }
+body .rd-hero .ids { font-size: 0.95rem; }
+@media (max-width: 480px) { body .topnav a { font-size: 0.78rem; padding: 6px 10px; } .topbar { gap: var(--space-2); } }
+@media (max-width: 419px) { body .topnav a { padding: 0; width: 44px; justify-content: center; } }

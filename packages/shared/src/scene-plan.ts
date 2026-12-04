@@ -18,7 +18,14 @@ export const SCENE_PLAN_LIMITS = {
   wordBuildingLetters: { min: 2, max: 10 },
   acceptedAnswers: { minCount: 1, maxCount: 8, maxWords: 3, maxChars: 32 },
   distractorWords: { min: 1, max: 3 },
-  instanceCount: { min: 1, max: 6 },
+  instanceCount: { min: 1, max: 3 },
+  /** Most visible instances (all entities) on one page. */
+  maxInstancesPerPage: 10,
+  /** Most distinct model variants of one entity. */
+  maxVariantsPerEntity: 3,
+  maxEffectsPerEntity: 2,
+  /** Optional per-asset pose / look text appended to the generation prompt. */
+  variantDescriptorChars: { min: 3, max: 120 },
   soundDistractors: { min: 1, max: 4 },
   soundPromptChars: { min: 3, max: 200 },
   assetPromptChars: { min: 3, max: 400 },
@@ -60,8 +67,27 @@ export interface EntityAffordances {
    * nests. All instances share the entity's single asset; the runtime lays them out in a row.
    */
   instanceCount?: number;
+  /**
+   * Optional per-instance look (index order, at most `instanceCount` entries; "" = the entity's default model).
+   * Each distinct non-empty text (<= SCENE_PLAN_LIMITS.maxVariantsPerEntity) becomes its own generated model, derived
+   * deterministically from the entity's asset prompt. Identical texts share one model. The entity keeps one identity.
+   */
+  instanceVariants?: string[];
+  /** Ambient procedural effects shown above every instance of this entity (no asset, no cost). */
+  effects?: EntityEffect[];
 }
-
+/** Extendable list of ambient effects the runtime knows how to render procedurally. */
+export const ENTITY_EFFECTS = ['sleeping-z'] as const;
+export type EntityEffect = (typeof ENTITY_EFFECTS)[number];
+/** Validated feature hints; every field optional. Invalid or ineligible values are dropped (automatic selection applies). */
+export interface FeatureAssignments {
+  /** Entity slug (talk-eligible character) that gets Talk to the Story. */
+  talk?: string;
+  /** Entity slugs (at most `PAGE_EXTRA_LIMITS.exploreCharacters`) that get a Word Discovery, in priority order. */
+  discovery?: string[];
+  /** Entity slug whose sounds are generated. */
+  sound?: string;
+}
 export type Placement =
   | { kind: 'anchor'; anchor: StageAnchorName }
   | { kind: 'relative'; relation: SpatialRelation; referenceSlug: string };
@@ -146,7 +172,7 @@ export const PAGE_EXTRA_LIMITS = {
   /** Characters whose sound effects are generated. */
   soundCharacters: 1,
   /** Characters/nouns with a Word Discovery (three facts and visuals). */
-  exploreCharacters: 1,
+    exploreCharacters: 2,
   /** Extra verb/adjective Word Building words per sentence. */
   extraWordsPerSentence: 2,
   /** All Word Building activities on a page, noun spellings included. */
@@ -154,7 +180,7 @@ export const PAGE_EXTRA_LIMITS = {
   /** Letters of an extra word (function words and very long words are not spelling targets). */
   extraWordLetters: { min: 3, max: 8 },
 } as const;
-export const COLOR_AND_PAINT_LIMITS = { distractors: { min: 2, max: 4 }, maxWordBuildingPerPage: 3 } as const;
+export const COLOR_AND_PAINT_LIMITS = { distractors: { min: 2, max: 4 }, maxWordBuildingPerPage: 5 } as const;
 
 export interface ColorAndPaintActivity {
   category: 'color-and-paint';
@@ -204,6 +230,8 @@ export interface ScenePlanIntent {
   sounds: SoundRequestIntent[];
   /** Optional Word Discovery intents (at most `DISCOVERY_CONFIG.maxPerPage`). Absent in old plans. */
   discoveries?: DiscoveryIntent[];
+  /** Optional hints from the creative direction; honoured only when valid and eligible. */
+  featureAssignments?: FeatureAssignments;
 }
 
 // Outcome tracking contract (types only; recorded by the future runtime)
@@ -288,8 +316,11 @@ export interface CompiledEntity {
   properName: boolean;
   /** Number of instances to show (from `EntityAffordances.instanceCount`, default 1). */
   instanceCount: number;
+  /** Per-instance variant texts (index order, "" = the default model); present only when some instance has a variant. */
+  instanceVariants?: string[];
+  /** Ambient effects (absent when none). */
+  effects?: EntityEffect[];
 }
-
 export interface SceneConfiguration {
   sentenceId: string;
   text: string; // copied verbatim from StorybookAnalysis
@@ -300,6 +331,8 @@ export interface SceneConfiguration {
 
 export interface AssetRequirement {
   assetId: string;
+  /** Set on a variant model derived from an entity's `instanceVariants` text; absent on the default model. */
+  variant?: string;
   source: AssetRequestIntent['source'];
   heightMeters: number;
   entitySlugs: string[];
@@ -326,6 +359,8 @@ export interface ScenePlan {
    */
   discoveries?: CompiledDiscovery[];
   discoveryEntities?: DiscoveryEntity[];
+  /** The validated feature hints that were honoured. Absent in old plans. */
+  featureAssignments?: FeatureAssignments;
 }
 
 export type AssetManifest = Record<string, { url: string; forwardYawOffsetDegrees?: number }>;

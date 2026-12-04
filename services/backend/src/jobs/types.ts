@@ -21,6 +21,8 @@ export interface JobState {
   features: Record<string, boolean>;
   /** Kiro credit budget for Crew runs (optional; falls back to run.json, then the pipeline default). */
   kiroBudget?: number;
+  /** Sanitized creative direction (<= 4000 chars); written to features.json before planning. */
+  creativeDirection?: string;
   createdAt: string;
   updatedAt: string;
   /** Start of the current child run. */

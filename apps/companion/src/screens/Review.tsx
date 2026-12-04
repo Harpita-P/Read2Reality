@@ -3,16 +3,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ApiError, api } from '../api/client';
 import type { FeatureToggles, VoiceInfo } from '../api/types';
-import { estimate } from '../lib/estimate';
 import { newId, useJob } from '../state/JobContext';
-import { Banner, Button, Card, Chip, Field, Spinner, TextArea, Toggle } from '../ui/components';
+import { Banner, Button, Card, Field, Spinner, TextArea, Toggle } from '../ui/components';
 import { DownIcon, GripIcon, PlayIcon, PlusIcon, ResetIcon, StopIcon, TrashIcon, UpIcon } from '../ui/icons';
 import { VisualEditor, toEntries } from '../ui/VisualEditor';
 
 const MAX_SENTENCES = PAGE_READ_LIMITS.maxSentences;
 const MAX_CHARS = PAGE_READ_LIMITS.maxSentenceChars;
 const SAVE_DELAY_MS = 900;
-const wordCount = (s: string) => (s.trim() ? s.trim().split(/\s+/).length : 0);
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -21,7 +19,7 @@ export function Review() {
   const nav = useNavigate();
   const { bookId, pageId, jobId } = state;
   const [hydrating, setHydrating] = useState(state.sentences.length === 0 && !!jobId);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [planning, setPlanning] = useState(false);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -50,7 +48,8 @@ export function Review() {
       setHydrating(false);
     }).catch((e: unknown) => {
       if (!live) return;
-      setLoadError(e instanceof Error ? e.message : 'We could not load your story.');
+      console.error('Could not load story', e);
+      setLoadError(true);
       setHydrating(false);
     });
     return () => { live = false; };
@@ -85,18 +84,17 @@ export function Review() {
   // ---- voices ----
   const [narrators, setNarrators] = useState<VoiceInfo[] | null>(null);
   const [characters, setCharacters] = useState<VoiceInfo[] | null>(null);
-  const [voiceError, setVoiceError] = useState(false);
   useEffect(() => {
     let live = true;
     Promise.all([api.voices('narrator'), api.voices('character')])
       .then(([n, c]) => { if (live) { setNarrators(n); setCharacters(c); } })
-      .catch(() => live && setVoiceError(true));
+      .catch(() => undefined); // no list: the default voices are used
     return () => { live = false; };
   }, []);
 
   if (!jobId || !bookId) return <Navigate to="/" replace />;
   if (hydrating) return <div className="row" style={{ justifyContent: 'center', padding: 48 }}><Spinner label="Loading your story" /> <span>Loading your story…</span></div>;
-  if (loadError) return <Banner tone="error" title="We couldn't load your story" action={<Button small variant="secondary" onClick={() => nav('/')}>Start over</Button>}>{loadError}</Banner>;
+  if (loadError) return <Banner tone="error" title="We couldn't load your story" action={<Button small variant="secondary" onClick={() => nav('/')}>Start over</Button>} />;
 
   const { sentences, features } = state;
   const setSentences = (next: typeof sentences) => dispatch({ type: 'patch', patch: { sentences: next } });
@@ -109,9 +107,7 @@ export function Review() {
     setSentences(next);
   };
   const setFeature = (k: keyof FeatureToggles, v: boolean) => dispatch({ type: 'patch', patch: { features: { ...features, [k]: v } } });
-  const est = estimate(texts.length, entries.length, features);
   const tooMany = texts.length > MAX_SENTENCES;
-  const range = (r: [number, number]) => (r[0] === r[1] ? `${r[0]}` : `${r[0]}–${r[1]}`);
 
   async function plan() {
     setPlanError(null);
@@ -123,11 +119,8 @@ export function Review() {
       dispatch({ type: 'patch', patch: { snapshot: snap } });
       nav('/generate');
     } catch (e) {
-      setPlanError(
-        e instanceof ApiError && (e.status === 404 || e.status === 405)
-          ? "This server can't start planning yet. Please update Read2Reality and try again."
-          : e instanceof Error ? e.message : 'Something went wrong.',
-      );
+      console.error('Could not start generation', e);
+      setPlanError(e instanceof ApiError && e.kind === 'network' ? "We can't connect right now." : 'Please try again.');
     } finally {
       setPlanning(false);
     }
@@ -135,24 +128,18 @@ export function Review() {
 
   return (
     <div className="stack fade-in">
-      <div>
-        <h1>Check your story</h1>
-        <p className="muted">Fix anything we read wrong, then choose what to include. Nothing is made until you press Generate Experience.</p>
-      </div>
+      <h1>Check your story</h1>
 
       <div className="grid-2 grid-review">
         <div className="stack sticky">
           {state.imageUrl ? (
             <Card>
               <details className="collapse" open>
-                <summary>Your page photo</summary>
+                <summary>Your storybook page</summary>
                 <div className="preview" style={{ marginTop: 8 }}><img src={state.imageUrl} alt="The page you scanned" /></div>
               </details>
             </Card>
-          ) : state.inputKind !== 'text' ? (
-            <Banner tone="info">The page photo isn't shown after a refresh, but it is still stored with your story.</Banner>
           ) : null}
-          <EstimatePanel est={est} range={range} />
         </div>
 
         <div className="stack">
@@ -163,18 +150,17 @@ export function Review() {
                   autoComplete="off" onChange={(e) => dispatch({ type: 'patch', patch: { title: e.target.value } })} />
               )}
             </Field>
-            <p className="hint">Shown on the ready screen and in your headset. You can change it later. {state.title.length}/{BOOK_TITLE_MAX}</p>
           </Card>
           <Card className="stack">
             <div className="row between">
               <div className="step-title"><span className="num" aria-hidden="true">1</span><h2>Story sentences</h2></div>
               <span className="save-state" aria-live="polite">
                 {saveState === 'saving' && 'Saving…'}
-                {saveState === 'saved' && 'All changes saved'}
+                {saveState === 'saved' && 'Saved'}
                 {saveState === 'error' && <span className="hint warn">Couldn't save. We'll try again.</span>}
               </span>
             </div>
-            <p className={`hint${tooMany ? ' warn' : ''}`}>{texts.length} of {MAX_SENTENCES} sentences. Shorter stories make better experiences.</p>
+            <p className={`hint${tooMany ? ' warn' : ''}`}>{texts.length} / {MAX_SENTENCES} sentences</p>
 
             <ol style={{ listStyle: 'none', padding: 0, margin: 0 }} className="stack">
               {sentences.map((s, i) => {
@@ -193,7 +179,7 @@ export function Review() {
                         value={s.text}
                         rows={2}
                         onChange={(e) => setText(s.id, e.target.value)}
-                        hint={<span className={chars > MAX_CHARS ? 'warn' : undefined}>{wordCount(s.text)} words · {chars}/{MAX_CHARS} characters</span>}
+                        {...(chars > MAX_CHARS ? { hint: <span className="warn">{chars}/{MAX_CHARS}</span> } : {})}
                       />
                     </div>
                     <div className="side">
@@ -221,43 +207,30 @@ export function Review() {
 
           <Card className="stack">
             <div className="step-title"><span className="num" aria-hidden="true">2</span><h2>Picture notes</h2></div>
-            <p className="hint">These only add detail to how things look. Your story text stays the source of truth.</p>
             <VisualEditor items={state.visuals} onChange={(v) => dispatch({ type: 'patch', patch: { visuals: v } })} />
           </Card>
 
           <Card className="stack">
             <div className="step-title"><span className="num" aria-hidden="true">3</span><h2>What to include</h2></div>
-            <Toggle checked={features.narration} onChange={(v) => setFeature('narration', v)} title="Narration (Read Aloud)" description="A voice reads each sentence aloud." />
-            <Toggle checked={features.discoveries} onChange={(v) => setFeature('discoveries', v)} title="Word discovery and fun facts" description="Tap words to hear what they mean, with a short fun fact." />
-            <Toggle checked={features.activities} onChange={(v) => setFeature('activities', v)} title="Vocabulary activities" description="Games like naming things, placing objects, matching sounds and spelling." />
-            <Toggle
-              checked={features.conversations}
-              onChange={(v) => setFeature('conversations', v)}
-              title="Character conversations"
-              description="Off unless you turn it on. Your child can talk with story characters."
-            />
-            {features.conversations && (
-              <Banner tone="warn" title="Please read before turning this on">
-                Your child's questions are processed by AI services to create spoken answers. Parents should review the AI-generated content and stay nearby.
-              </Banner>
-            )}
+            <Toggle checked={features.narration} onChange={(v) => setFeature('narration', v)} title="Narration (Read Aloud)" />
+            <Toggle checked={features.discoveries} onChange={(v) => setFeature('discoveries', v)} title="Word discovery and fun facts" />
+            <Toggle checked={features.activities} onChange={(v) => setFeature('activities', v)} title="Vocabulary activities" />
+            <Toggle checked={features.conversations} onChange={(v) => setFeature('conversations', v)} title="Character conversations" />
           </Card>
 
           <Card className="stack">
             <div className="step-title"><span className="num" aria-hidden="true">4</span><h2>Voices</h2></div>
-            {voiceError && <Banner tone="info">Voice previews aren't available right now. We'll pick friendly defaults.</Banner>}
-            {!voiceError && narrators === null && <div className="row"><Spinner label="Loading voices" /> <span className="muted">Loading voices…</span></div>}
+            {narrators === null && <div className="row"><Spinner label="Loading voices" /> <span className="muted">Loading voices…</span></div>}
             {narrators && <VoicePicker label="Narrator" voices={narrators} value={state.voices.narratorVoiceId} onChange={(id) => dispatch({ type: 'patch', patch: { voices: { ...state.voices, narratorVoiceId: id } } })} defaultLabel="Let Read2Reality choose" />}
             {characters && (
               <details className="collapse">
                 <summary>Character voices</summary>
-                <p className="hint">Each character's voice is chosen to fit them. You can use one voice for all characters instead.</p>
                 <VoicePicker label="Voice for all characters (optional)" voices={characters} value={state.voices.characterVoiceId} onChange={(id) => dispatch({ type: 'patch', patch: { voices: { ...state.voices, characterVoiceId: id } } })} defaultLabel="Chosen automatically for each character" />
               </details>
             )}
           </Card>
 
-          {planError && <Banner tone="error" title="We couldn't start planning">{planError}</Banner>}
+          {planError && <Banner tone="error" title="We couldn't start">{planError}</Banner>}
           <div className="savebar row between">
             <Button variant="ghost" onClick={() => nav('/')}>Back</Button>
             <Button disabled={planning || texts.length === 0 || tooMany} onClick={() => void plan()}>
@@ -267,22 +240,6 @@ export function Review() {
         </div>
       </div>
     </div>
-  );
-}
-
-function EstimatePanel({ est, range }: { est: ReturnType<typeof estimate>; range: (r: [number, number]) => string }) {
-  return (
-    <Card tone="gold">
-      <div className="row between"><h3 style={{ margin: 0 }}>Rough estimate</h3><Chip tone="gold">Not final</Chip></div>
-      <dl className="estimate" style={{ marginTop: 12 }}>
-        <dt>3D models</dt><dd>{range(est.assets)}</dd>
-        <dt>Narration lines</dt><dd>{est.narrationLines}</dd>
-        <dt>Sounds</dt><dd>{range(est.sounds)}</dd>
-        <dt>Credits</dt><dd>{range(est.credits)}</dd>
-        <dt>Time</dt><dd>{range(est.minutes)} min</dd>
-      </dl>
-      <p className="hint" style={{ marginTop: 12 }}>A guess based on your text. After planning, the real estimate is shown while your experience is made. Spending stays within safety limits.</p>
-    </Card>
   );
 }
 

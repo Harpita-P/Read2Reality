@@ -15,6 +15,7 @@ import {
 } from '@wonderpages/shared';
 import { runAgentForJson, type AgentRunOptions } from '../analysis/agentRun';
 import { issuesToError, makeError } from '../analysis/errors';
+import { creativeDirectionBlock } from '../analysis/prompt';
 import { containsWholeWord } from '../analysis/validator';
 import { containsBannedTerm } from './answer';
 import { characterVoiceProfile } from './voiceProfile';
@@ -207,7 +208,7 @@ export function validatePersonas(raw: unknown, ctx: PersonaContext): ValidatePer
  * Prompt for the Persona Designer: story, candidate entities, the selected character's voice profile, the
  * shortlisted voices (best match first) and limits, all as data.
  */
-export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly AvailableVoice[], only?: readonly string[], narratorVoiceId?: string): string {
+export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly AvailableVoice[], only?: readonly string[], narratorVoiceId?: string, creativeDirection?: string): string {
   const block = (tag: string, data: unknown): string => `<${tag}>\n${escapeJson(JSON.stringify(data))}\n</${tag}>`;
   const candidates = talkCandidates(analysis, only)
     .map((e) => ({
@@ -237,6 +238,7 @@ export function buildPersonaPrompt(analysis: StorybookAnalysis, voices: readonly
     ...(profile ? [block('character_voice_profile', profile)] : []),
     block('available_voices', voices),
     block('persona_config', config),
+    ...(creativeDirectionBlock(creativeDirection) ? [creativeDirectionBlock(creativeDirection)!] : []),
   ].join('\n');
 }
 
@@ -247,6 +249,8 @@ export interface PlanPersonasOptions extends AgentRunOptions {
   voices: readonly AvailableVoice[];
   /** The book's narration voice; characters must not use it. */
   narratorVoiceId?: string;
+  /** Sanitized creative direction (data block in the prompt). */
+  creativeDirection?: string;
 }
 export type PlanPersonasResult =
   | { ok: true; personas: CharacterPersona[]; warnings: string[]; metrics: AnalysisMetrics }
@@ -259,8 +263,8 @@ export type PlanPersonasResult =
  */
 export async function planPersonas(analysis: StorybookAnalysis, options: PlanPersonasOptions): Promise<PlanPersonasResult> {
   const t0 = performance.now();
-  const { only, voices, narratorVoiceId, ...runOptions } = options;
-  const prompt = buildPersonaPrompt(analysis, voices, only, narratorVoiceId);
+  const { only, voices, narratorVoiceId, creativeDirection, ...runOptions } = options;
+  const prompt = buildPersonaPrompt(analysis, voices, only, narratorVoiceId, creativeDirection);
   const metrics: AnalysisMetrics = {
     durationMs: 0,
     inputChars: prompt.length,

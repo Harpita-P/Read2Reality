@@ -24,6 +24,7 @@ import { EntityIdTag } from '../components/EntityIdTag';
 import type { EntityRegistry } from '../EntityRegistry';
 import type { GlbLoader } from '../GlbLoader';
 import { skipBvh } from './collision';
+import { addEntityEffects, disposeEffects } from './entityEffects';
 import { fitToHeight } from './fitToHeight';
 import { buildProceduralObject, disposeProceduralObject, isProceduralUrl } from './proceduralFactory';
 import type { StageMotion } from './StageMotion';
@@ -100,6 +101,8 @@ export interface SentenceStageOptions {
   /** Yield between loads so a frame can render. Defaults to a macrotask. */
   yieldToMain?: () => Promise<void>;
   warn?: (message: string) => void;
+  /** Entity effects (e.g. floating Zs) hold still when true. */
+  reducedMotion?: boolean;
 }
 
 type Phase = 'prepared' | 'shown' | 'released';
@@ -141,6 +144,7 @@ export function createSentenceStage(options: SentenceStageOptions): SentenceStag
 
   function releaseInstance(inst: PreparedInstance): void {
     inst.root.removeFromParent();
+    disposeEffects(inst.root);
     if (inst.procedural) disposeProceduralObject(inst.root);
     else if (inst.loaderInstanceId) loader.dispose(inst.loaderInstanceId);
   }
@@ -192,12 +196,13 @@ export function createSentenceStage(options: SentenceStageOptions): SentenceStag
         zone,
       );
       const procedural = isProceduralUrl(spec.assetUrl);
-      let fit: ReturnType<typeof fitToHeight> | undefined;
-
+      const fits = new Map<string, ReturnType<typeof fitToHeight>>();
       for (let i = 0; i < count; i++) {
         let built: Awaited<ReturnType<typeof buildModel>>;
+        // A per-instance model (distinct variant) replaces the entity's model; "" or missing keeps it.
+        const url = spec.instanceAssetUrls?.[i] || spec.assetUrl;
         try {
-          built = await buildModel(spec, prepared.warnings);
+          built = await buildModel(url === spec.assetUrl ? spec : { ...spec, assetUrl: url }, prepared.warnings);
         } catch (err) {
           const msg = `failed to build "${spec.slug}": ${err instanceof Error ? err.message : String(err)}`;
           prepared.warnings.push(msg);
@@ -214,11 +219,13 @@ export function createSentenceStage(options: SentenceStageOptions): SentenceStag
         const { model } = built;
         skipBvh(model); // no BVH for pointer targets: the pointers test bounding boxes (see collision.ts)
         // Measure while the model is still at an identity transform.
+        let fit = fits.get(url);
         if (fit === undefined) {
           fit =
             spec.fitHeight !== undefined
               ? fitToHeight(new Box3().setFromObject(model), spec.fitHeight, { x: 0, y: 0, z: 0 }, 0)
               : null;
+          fits.set(url, fit);
           if (spec.fitHeight !== undefined && !fit) {
             const msg = `"${spec.slug}": could not fit to height, using scale ${spec.scale}`;
             prepared.warnings.push(msg);
@@ -232,6 +239,7 @@ export function createSentenceStage(options: SentenceStageOptions): SentenceStag
         const root = new Group();
         root.name = `instance-${spec.slug}-${i + 1}`;
         root.add(model);
+        addEntityEffects(root, spec.effects, spec.fitHeight ?? 0.1, options.reducedMotion === true);
         const pos: Vector3Like = positions[i];
         root.position.set(pos.x, pos.y, pos.z);
         root.rotation.set(spec.rotation.x, spec.rotation.y, spec.rotation.z);

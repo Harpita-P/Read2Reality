@@ -1,45 +1,29 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ApiError, api } from '../api/client';
+import { api } from '../api/client';
 import type { JobInputKind, PageReadResult, PageReaderStatus } from '../api/types';
 import { prepareImage, type PreparedImage } from '../lib/image';
 import { newId, useJob, type VisualDraft } from '../state/JobContext';
 import { Banner, Button, Card, Spinner, TextArea } from '../ui/components';
-import { CameraIcon, CheckIcon, ResetIcon, TextIcon, TrashIcon, UploadIcon } from '../ui/icons';
+import { CameraIcon, CheckIcon, PenIcon, ResetIcon, TrashIcon, UploadIcon } from '../ui/icons';
+import { Wordmark } from '../ui/Logo';
 import { ProgressEntry } from '../progress/ProgressEntry';
 import { ResumeCard } from '../ui/ResumeCard';
 import { VisualEditor, toEntries } from '../ui/VisualEditor';
-
+import { AnalyzingScreen } from './AnalyzingScreen';
+import { friendlyError } from './friendlyError';
+import '../home.css';
 type Option = 'scan' | 'upload' | 'text';
 type Step = 'create' | 'upload' | 'read' | 'save';
-
 const LABEL: Record<Step, string> = {
   create: 'Getting things ready',
   upload: 'Sending your page photo',
   read: 'Reading the words and pictures',
   save: 'Saving your story',
 };
-
+const TITLE: Record<Option, string> = { scan: 'Scan a storybook', upload: 'Upload a photo', text: 'Create your own story' };
 /** Which work already succeeded, so Retry resumes instead of repeating. */
 interface Progress { jobId?: string; bookId?: string; pageId?: string; uploaded?: boolean; result?: PageReadResult; saved?: boolean; ctxSaved?: boolean }
-
-function describeError(e: unknown): { title: string; body: string; issues: string[]; canRetry: boolean; suggestText: boolean } {
-  if (e instanceof ApiError) {
-    if (e.kind === 'unavailable') return { title: "Page reading isn't set up yet", body: 'You can type your story instead. It only takes a moment.', issues: [], canRetry: false, suggestText: true };
-    if (e.kind === 'rejected') {
-      return {
-        title: "We couldn't use that page as read",
-        body: 'The picture might be blurry, cropped or too busy. Try a clearer photo, or type the story instead.',
-        issues: e.issues, canRetry: true, suggestText: true,
-      };
-    }
-    if (e.status === 413) return { title: 'That photo is too large', body: 'Try another photo.', issues: [], canRetry: false, suggestText: false };
-    if (e.kind === 'network') return { title: "Can't reach the server", body: e.message, issues: [], canRetry: true, suggestText: false };
-    return { title: 'Something went wrong', body: e.message, issues: e.issues, canRetry: true, suggestText: e.status >= 500 };
-  }
-  return { title: 'Something went wrong', body: e instanceof Error ? e.message : 'Please try again.', issues: [], canRetry: true, suggestText: false };
-}
-
 export function Start() {
   const { dispatch } = useJob();
   const nav = useNavigate();
@@ -50,23 +34,21 @@ export function Start() {
   const [over, setOver] = useState(false);
   const [text, setText] = useState('');
   const [visuals, setVisuals] = useState<VisualDraft[]>([]);
+  const [analyzing, setAnalyzing] = useState(false);
   const [step, setStep] = useState<Step | null>(null);
-  const [error, setError] = useState<ReturnType<typeof describeError> | null>(null);
+  const [error, setError] = useState<ReturnType<typeof friendlyError> | null>(null);
   const progress = useRef<Progress>({});
   const handedOff = useRef(false);
   const scanRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
   useEffect(() => {
     let live = true;
     api.pageReaderStatus().then((s) => live && setStatus(s)).catch(() => live && setStatus('unknown'));
     return () => { live = false; };
   }, []);
   useEffect(() => () => { if (prepared && !handedOff.current) URL.revokeObjectURL(prepared.url); }, [prepared]);
-
   const readerOff = status !== null && status !== 'unknown' && !status.configured;
   const busy = step !== null;
-
   const choose = useCallback(async (file: File | undefined, kind: 'scan' | 'upload') => {
     if (!file) return;
     setPrepError(null);
@@ -76,11 +58,12 @@ export function Start() {
       progress.current = {}; // a different photo invalidates earlier work
       setPrepared(p);
       setOption(kind);
+      void run(kind, p); // start reading straight away
     } catch (e) {
-      setPrepError(e instanceof Error ? e.message : "We couldn't open that picture.");
+      console.error('Could not open picture', e);
+      setPrepError("We couldn't open that picture. Please try another.");
     }
-  }, []);
-
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- run only reads refs and stable setters
   function removeImage() {
     const p = progress.current;
     if (p.uploaded && p.bookId && p.pageId) void api.deleteImage(p.bookId, p.pageId).catch(() => undefined);
@@ -88,19 +71,19 @@ export function Start() {
     setPrepared(null);
     setError(null);
   }
-
   function onDrop(e: DragEvent) {
     e.preventDefault();
     setOver(false);
     void choose(e.dataTransfer.files[0], 'upload');
   }
-
   const toDrafts = (r: PageReadResult): VisualDraft[] =>
     r.visuals.map((v) => ({ id: newId(), subject: v.subject, kind: v.kind, attributes: v.attributes, ...(v.setting ? { setting: v.setting } : {}), source: 'illustration' as const, confirmed: false }));
-
-  async function run(kind: JobInputKind) {
+  async function run(kind: JobInputKind, img: PreparedImage | null = prepared) {
     const p = progress.current;
     setError(null);
+    // Keep the analysis view up for at least 5 s, even if reading is quicker.
+    const minWait = kind === 'text' ? null : new Promise<void>((res) => setTimeout(res, 5000));
+    if (kind !== 'text') setAnalyzing(true);
     try {
       if (!p.jobId) {
         setStep('create');
@@ -131,21 +114,22 @@ export function Start() {
           },
         });
       } else {
-        if (!prepared) return;
+        if (!img) return;
         if (!p.uploaded) {
           setStep('upload');
-          await api.uploadImage(bookId, pageId, prepared.blob);
+          await api.uploadImage(bookId, pageId, img.blob);
           p.uploaded = true;
         }
         if (!p.result) {
           setStep('read');
           p.result = (await api.readPage(bookId, pageId)).result;
         }
+        await minWait;
         handedOff.current = true;
         dispatch({
           type: 'patch',
           patch: {
-            inputKind: kind, imageUrl: prepared.url,
+            inputKind: kind, imageUrl: img.url,
             sentences: p.result.sentences.map((s) => ({ id: newId(), text: s.text })),
             originalSentences: p.result.sentences.map((s) => s.text),
             visuals: toDrafts(p.result),
@@ -154,131 +138,117 @@ export function Start() {
       }
       nav('/review');
     } catch (e) {
-      setError(describeError(e));
+      console.error('Input step failed', e);
+      setError(friendlyError(e));
     } finally {
       setStep(null);
+      setAnalyzing(false);
     }
   }
-
+  /** One panel open at a time; choosing the open card again closes it. Scan and Upload open the camera / file picker straight away. */
+  function select(o: Option) {
+    if ((o === 'scan' || o === 'upload') && readerOff) return;
+    if (option === o) { setOption(null); return; }
+    setOption(o);
+    setError(null);
+    if (!prepared && o === 'scan') scanRef.current?.click();
+    if (!prepared && o === 'upload') fileRef.current?.click();
+  }
   const imageKind: Option | null = option === 'scan' || option === 'upload' ? option : null;
   const canReadText = text.trim().length > 0;
-
+  const card = (o: Option, cls: string, icon: ReactNode, off = false) => (
+    <button type="button" className={`pick ${cls}`} aria-pressed={option === o} aria-expanded={option === o} aria-controls="input-panel" disabled={off} onClick={() => select(o)}>
+      <span className="pick-icon">{icon}</span>
+      <span className="pick-text"><strong>{TITLE[o]}</strong></span>
+    </button>
+  );
+  if (analyzing && prepared) return <AnalyzingScreen imageUrl={prepared.url} />;
   return (
-    <div className="stack fade-in">
+    <div className="home stack fade-in">
       <section className="hero">
-        <h1>Bring the words they read to life.</h1>
-        <p>Empowering parents to make reading more engaging for neurodivergent children through dynamic, multisensory 3D experiences powered by a specialized crew of Kiro AI agents.</p>
+        <div className="hero-mark"><Wordmark large /></div>
+        <h1>Bringing words, characters and curiosity to life.</h1>
       </section>
-      <ResumeCard />
-      {readerOff && (
-        <Banner tone="warn" title="Reading pages from photos isn't set up yet">
-          Scanning and uploading need a vision service key on the server. You can still type your story below.
-        </Banner>
-      )}
-      {status === 'unknown' && (
-        <Banner tone="warn" title="We couldn't check the page reader">Photo reading may not be available right now. Typing your story always works.</Banner>
-      )}
-
-      <div className="choices" role="group" aria-label="How would you like to start?">
-        <Card className="card-choice" role="button" tabIndex={0} aria-disabled={readerOff} aria-pressed={option === 'scan'}
-          onClick={() => !readerOff && scanRef.current?.click()}
-          onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !readerOff) { e.preventDefault(); scanRef.current?.click(); } }}
-          style={readerOff ? { opacity: 0.55 } : undefined}>
-          <span className="icon c-red"><CameraIcon /></span>
-          <div><h3>Scan a page</h3><p>Use your camera to photograph a book page.</p></div>
-        </Card>
-        <Card className="card-choice" role="button" tabIndex={0} aria-disabled={readerOff} aria-pressed={option === 'upload'}
-          onClick={() => !readerOff && setOption('upload')}
-          onKeyDown={(e) => { if ((e.key === 'Enter' || e.key === ' ') && !readerOff) { e.preventDefault(); setOption('upload'); } }}
-          style={readerOff ? { opacity: 0.55 } : undefined}>
-          <span className="icon c-gold"><UploadIcon /></span>
-          <div><h3>Upload an image</h3><p>Pick a photo or screenshot you already have.</p></div>
-        </Card>
-        <Card className="card-choice" role="button" tabIndex={0} aria-pressed={option === 'text'}
-          onClick={() => setOption('text')}
-          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOption('text'); } }}>
-          <span className="icon c-blue"><TextIcon /></span>
-          <div><h3>Enter text</h3><p>Type or paste the sentences, and add notes about the pictures.</p></div>
-        </Card>
+      <div className="picks" role="group" aria-label="How would you like to start?">
+        {card('scan', 'pick-scan', <CameraIcon />, readerOff)}
+        <div className="picks-pair">
+          {card('upload', 'pick-upload', <UploadIcon />, readerOff)}
+          {card('text', 'pick-create', <PenIcon />)}
+        </div>
       </div>
-
-      <ProgressEntry />
+      {(readerOff || status === 'unknown') && (
+        <p className="home-note" role="status">Photo reading is unavailable.</p>
+      )}
       <input ref={scanRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { void choose(e.target.files?.[0], 'scan'); e.target.value = ''; }} />
       <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { void choose(e.target.files?.[0], 'upload'); e.target.value = ''; }} />
-
       {prepError && <Banner tone="error" title="That picture didn't work">{prepError}</Banner>}
-
-      {imageKind && (
-        <Card className="stack fade-in">
-          {!prepared ? (
-            <div className={`dropzone${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
-              <p><strong>Drop a picture here</strong> or choose one from your device.</p>
-              <Button onClick={() => fileRef.current?.click()}><UploadIcon /> Choose a picture</Button>
-            </div>
-          ) : (
-            <div>
-              <div className="preview"><img src={prepared.url} alt="Your page photo" /></div>
-              <div className="preview-actions">
-                <Button variant="secondary" small disabled={busy} onClick={() => (imageKind === 'scan' ? scanRef : fileRef).current?.click()}>
-                  {imageKind === 'scan' ? <><CameraIcon /> Retake</> : <><ResetIcon /> Replace</>}
-                </Button>
-                <Button variant="danger" small disabled={busy} onClick={removeImage}><TrashIcon /> Remove photo</Button>
-              </div>
-              <p className="hint">Resized to {prepared.width}×{prepared.height}. Location and camera details are removed before sending.</p>
-            </div>
+      {option && (
+        <Card className="panel stack fade-in" id="input-panel" role="region" aria-label={TITLE[option]}>
+          <div className="panel-head">
+            <Button small variant="ghost" onClick={() => setOption(null)} disabled={busy}>‹ Back</Button>
+            <h2>{TITLE[option]}</h2>
+          </div>
+          {imageKind && (
+            <>
+              {!prepared ? (
+                <div className={`dropzone${over ? ' over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={onDrop}>
+                  <p>{imageKind === 'scan' ? 'Take a photo of the page.' : <>Drop a picture here or choose one.</>}</p>
+                  <Button onClick={() => (imageKind === 'scan' ? scanRef : fileRef).current?.click()}>
+                    {imageKind === 'scan' ? <><CameraIcon /> Open camera</> : <><UploadIcon /> Choose a picture</>}
+                  </Button>
+                </div>
+              ) : (
+                <div>
+                  <div className="preview"><img src={prepared.url} alt="Your storybook page" /></div>
+                  <div className="preview-actions">
+                    <Button variant="secondary" small disabled={busy} onClick={() => (imageKind === 'scan' ? scanRef : fileRef).current?.click()}>
+                      {imageKind === 'scan' ? <><CameraIcon /> Retake</> : <><ResetIcon /> Replace</>}
+                    </Button>
+                    <Button variant="danger" small disabled={busy} onClick={removeImage}><TrashIcon /> Remove photo</Button>
+                  </div>
+                </div>
+              )}
+            </>
           )}
-          <Banner tone="info" title="Before you send">
-            Your page photo is sent to an AI vision service to read the text and describe the pictures. Delete it any time.
-            {prepared && <> <button type="button" className="btn btn-ghost btn-small" onClick={removeImage} disabled={busy}>Delete photo</button></>}
-          </Banner>
-          {prepared && !busy && <Button disabled={readerOff} onClick={() => void run(imageKind)}>Read this page</Button>}
+          {option === 'text' && (
+            <>
+              <TextArea
+                label="Your story"
+                rows={6}
+                value={text}
+                placeholder="Type or paste your sentences"
+                onChange={(e) => { setText(e.target.value); progress.current.saved = false; }}
+              />
+              <details className="collapse">
+                <summary>Picture notes (optional)</summary>
+                <div className="stack" style={{ marginTop: 12 }}>
+                  <VisualEditor items={visuals} onChange={(v) => { setVisuals(v); progress.current.ctxSaved = false; }} compact />
+                </div>
+              </details>
+              {!busy && <Button disabled={!canReadText} onClick={() => void run('text')}>Continue to review</Button>}
+            </>
+          )}
+          {busy && (
+            <div className="row" aria-live="polite"><Spinner label={LABEL[step!]} /><strong>{LABEL[step!]}…</strong></div>
+          )}
+          {error && !busy && (
+            <Banner
+              tone="error"
+              title={error.title}
+              action={
+                <div className="stack" style={{ gap: 8 }}>
+                  {error.canRetry && <Button small variant="secondary" onClick={() => void run(option === 'text' ? 'text' : imageKind ?? 'upload')}>Try again</Button>}
+                  {error.suggestText && option !== 'text' && <Button small variant="ghost" onClick={() => { setError(null); setOption('text'); }}><CheckIcon /> Type it instead</Button>}
+                </div>
+              }
+            >
+              {error.body}
+            </Banner>
+          )}
         </Card>
       )}
-
-      {option === 'text' && (
-        <Card className="stack fade-in">
-          <TextArea
-            label="Your story"
-            rows={6}
-            value={text}
-            placeholder="Type or paste one or more sentences."
-            onChange={(e) => { setText(e.target.value); progress.current.saved = false; }}
-            hint="Up to 12 sentences works best. You can edit them on the next screen."
-          />
-          <details className="collapse">
-            <summary>Add notes about the pictures (optional)</summary>
-            <div className="stack" style={{ marginTop: 12 }}>
-              <p className="hint">Describe characters, objects or places. These only add detail to how things look. Your story text stays the source of truth.</p>
-              <VisualEditor items={visuals} onChange={(v) => { setVisuals(v); progress.current.ctxSaved = false; }} compact />
-            </div>
-          </details>
-          <Banner tone="info">Your text and picture notes are sent to AI services to plan the experience.</Banner>
-          {!busy && <Button disabled={!canReadText} onClick={() => void run('text')}>Continue to review</Button>}
-        </Card>
-      )}
-
-      {busy && (
-        <Card tone="soft" aria-live="polite">
-          <div className="row"><Spinner label={LABEL[step!]} /><strong>{LABEL[step!]}…</strong></div>
-          <p className="hint" style={{ marginTop: 8 }}>This can take up to a minute for photos.</p>
-        </Card>
-      )}
-
-      {error && !busy && (
-        <Banner
-          tone="error"
-          title={error.title}
-          action={
-            <div className="stack" style={{ gap: 8 }}>
-              {error.canRetry && <Button small variant="secondary" onClick={() => void run(option === 'text' ? 'text' : imageKind ?? 'upload')}>Try again</Button>}
-              {error.suggestText && option !== 'text' && <Button small variant="ghost" onClick={() => { setError(null); setOption('text'); }}><CheckIcon /> Type it instead</Button>}
-            </div>
-          }
-        >
-          {error.body}
-          {error.issues.length > 0 && <ul>{error.issues.slice(0, 5).map((i) => <li key={i}>{i}</li>)}</ul>}
-        </Banner>
-      )}
+      <ResumeCard />
+      <ProgressEntry />
     </div>
   );
 }

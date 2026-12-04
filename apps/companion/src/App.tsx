@@ -5,6 +5,7 @@ import { usePairing } from './api/usePairing';
 import { JobProvider, useJob } from './state/JobContext';
 import { Pair } from './screens/Pair';
 import { Generate } from './screens/Generate';
+import { Privacy } from './screens/Privacy';
 import { Progress } from './screens/Progress';
 import { Ready } from './screens/Ready';
 import { Review } from './screens/Review';
@@ -30,13 +31,11 @@ function StoredJobCheck({ serverSession }: { serverSession: string }) {
 function RequirePairing() {
   const p = usePairing();
   useEffect(() => { void pairing.init(); }, []);
-  if (p.phase === 'idle' || p.phase === 'checking') return <Card className="row"><Spinner label="Checking" /> <span>Checking your pairing…</span></Card>;
+  if (p.phase === 'idle' || p.phase === 'checking') return <Card className="row"><Spinner label="Checking" /> <span>Checking…</span></Card>;
   if (p.phase === 'unreachable') {
     return (
       <Card className="stack">
-        <Banner tone="warn" title="Can't reach the server">
-          Check that the Read2Reality API is running and that this device is on the same Wi-Fi. Your pairing is kept.
-        </Banner>
+        <Banner tone="warn" title="Can't reach the server" />
         <div><Button onClick={() => void pairing.init(true)}>Try again</Button></div>
       </Card>
     );
@@ -52,6 +51,7 @@ export function App() {
         <Shell>
           <Routes>
             <Route path="/pair" element={<Pair />} />
+            <Route path="/privacy" element={<Privacy />} />
             <Route element={<RequirePairing />}>
               <Route path="/" element={<Start />} />
               <Route path="/review" element={<Review />} />

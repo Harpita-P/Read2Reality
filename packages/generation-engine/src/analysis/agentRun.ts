@@ -9,7 +9,9 @@ export interface AgentRunOptions extends InvokerOptions {
   /** Default false. When true, at most one extra attempt, only after a `TIMEOUT`. */
   retryOnTimeout?: boolean;
   /** Default `new NodeProcessRunner()`. */
-  runner?: ProcessRunner;
+    runner?: ProcessRunner;
+  /** Sanitized creative direction; part of the prompt builders' input, never passed to the process invoker. */
+  creativeDirection?: string;
 }
 
 /**
@@ -30,7 +32,7 @@ export async function runAgentForJson(
       return inner.start(req);
     },
   };
-  const { retryOnTimeout, runner: _runner, ...invokerOptions } = options;
+  const { retryOnTimeout, runner: _runner, creativeDirection: _cd, ...invokerOptions } = options;
 
   const attempt = async () => {
     try {

@@ -2,7 +2,7 @@
 
 ## Introduction
 
-This spec adds application-triggered multimodal generation to WonderPages XR. A validated `ScenePlan` (from the existing `analyzeStory` and `planScene` services) already lists every 3D asset and sound a page needs, with generation prompts. This feature turns those requirements into a cached, validated experience package that the XR runtime can load, and uses Kiro Crew to coordinate the work.
+This spec adds application-triggered multimodal generation to Read2Reality. A validated `ScenePlan` (from the existing `analyzeStory` and `planScene` services) already lists every 3D asset and sound a page needs, with generation prompts. This feature turns those requirements into a cached, validated experience package that the XR runtime can load, and uses Kiro Crew to coordinate the work.
 
 Four specialized Kiro custom agents take part: the existing `storybook-analyst` and `scene-architect`, and two new ones, `asset-generator` (3D models through the Meshy MCP server) and `sound-designer` (sound effects through ElevenLabs). All existing inference, validation and compilation stays in the TypeScript services; the new agents and Crew add tool execution and orchestration, not a second copy of the planning logic.
 

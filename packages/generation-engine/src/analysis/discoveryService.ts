@@ -12,7 +12,7 @@ import { validateDiscoveries } from './discoveryValidator';
 import { buildDiscoveryPrompt } from './prompt';
 import { segmentStory } from './segmenter';
 
-export type AnalyzeDiscoveriesOptions = AgentRunOptions;
+export type AnalyzeDiscoveriesOptions = AgentRunOptions & { preferredEntities?: readonly string[] };
 
 export type AnalyzeDiscoveriesResult =
   | { ok: true; discoveries: AnalysisDiscovery[]; metrics: AnalysisMetrics }
@@ -87,7 +87,7 @@ export async function analyzeDiscoveries(
     return fail(makeError('SEGMENTATION_MISMATCH', 'The story text does not match the stored analysis.', { segmented: segmented.length, analysed: analysis.sentences.length }));
   }
 
-  const ran = await runAgentForJson(buildDiscoveryPrompt(analysis), 'storybook-analyst', options, metrics);
+  const ran = await runAgentForJson(buildDiscoveryPrompt(analysis, { ...(options.creativeDirection ? { creativeDirection: options.creativeDirection } : {}), ...(options.preferredEntities ? { preferredEntities: options.preferredEntities } : {}) }), 'storybook-analyst', options, metrics);
   if (!ran.ok) return fail(ran.error);
   const validated = validateDiscoveryOutput(ran.value, analysis);
   if (!validated.ok) return fail(issuesToError(validated.issues));

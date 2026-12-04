@@ -334,7 +334,7 @@ Build the deterministic, credit-free half of the storybook analysis pipeline: sh
     - _Requirements: 8.6_
 
 - [x] 16. Update the Kiro usage log
-  - Append an entry to `docs/hackathon/kiro-usage-log.md` recording that this spec was authored with the IDE's requirements-first workflow and that CLI V3 was used for the fixture-capture spike (Task 11)
+  - Append an entry to the Kiro usage log recording that this spec was authored with the IDE's requirements-first workflow and that CLI V3 was used for the fixture-capture spike (Task 11)
   - _Requirements: (documentation only, no direct requirement)_
 
 - [x] 17. Final checkpoint — Ensure all tests pass

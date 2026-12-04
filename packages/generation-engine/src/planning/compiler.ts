@@ -34,15 +34,18 @@ import type {
   TargetRegion,
   Vector3Like,
 } from '@wonderpages/shared';
-import { SCENE_PLAN_SCHEMA_VERSION, WORD_BUILDING_PROMPT } from '@wonderpages/shared';
+import { SCENE_PLAN_LIMITS, SCENE_PLAN_SCHEMA_VERSION, WORD_BUILDING_PROMPT } from '@wonderpages/shared';
 import { compileDiscoveries, mergeDiscoveries, storyAssetsFromPlan } from './discovery';
 import { makePlanError, planIssuesToError } from './errors';
 import { planExtraWords } from './extraWords';
 import { capScenePlanIntent } from './pageCaps';
 import { activityId, deriveInteractionTypes, type InteractionType } from './interaction';
 import {
+  PLACEMENT_TOLERANCE_METERS,
   deriveFootprint,
   findPlacementViolations,
+  footprintsOverlap,
+  withinReachBox,
   resolveAnchor,
   resolveRelative,
   type Footprint,
@@ -94,6 +97,7 @@ export const VERTICAL_RELATIONS: ReadonlySet<SpatialRelation> = new Set<SpatialR
   'below',
 ]);
 
+const HORIZONTAL_RELATIONS: ReadonlySet<SpatialRelation> = new Set<SpatialRelation>(['near', 'beside', 'in-front-of', 'behind', 'give-to']);
 interface Placed {
   position: Vector3Like;
   footprint: Footprint;
@@ -117,6 +121,67 @@ function unionRegion(regions: readonly TargetRegion[]): TargetRegion {
   );
 }
 
+/** Deterministic id of the model for one variant text of a base asset. */
+export function variantAssetId(baseAssetId: string, variant: string): string {
+  let h = 0x811c9dc5;
+  for (const ch of variant) h = Math.imul(h ^ ch.codePointAt(0)!, 0x01000193) >>> 0;
+  return `${baseAssetId}--v${h.toString(36)}`;
+}
+/** Compiled per-instance asset ids and effects of an entity (only the fields that apply). */
+function instanceExtras(aff: { slug: string; instanceCount?: number; instanceVariants?: string[]; effects?: CompiledEntity['effects'] }): Partial<CompiledEntity> {
+  return {
+    ...(aff.effects && aff.effects.length > 0 ? { effects: [...aff.effects] } : {}),
+    ...(aff.instanceVariants?.some((t) => t !== '') ? { instanceVariants: Array.from({ length: aff.instanceCount ?? 1 }, (_, i) => aff.instanceVariants![i] ?? '') } : {}),
+  };
+}
+/**
+ * Deterministic last-resort layout fix: clamp entities into the reach box, then push overlapping
+ * (non-vertical) pairs apart along x, then z. Entities in a vertical relation follow their reference.
+ * shortcut: no scaling or re-ordering, so a genuinely too-crowded sentence still fails as unresolvable.
+ */
+function nudgeIntoReach(slugs: readonly string[], placed: Map<string, Placed>, vertical: ReadonlySet<string>, stage: StageConfig): void {
+  const r = stage.reachBox;
+  const clamp = (p: Placed): void => {
+    const hw = p.footprint.widthMeters / 2;
+    const hd = p.footprint.depthMeters / 2;
+    if (hw * 2 <= r.maxX - r.minX) p.position.x = Math.min(Math.max(p.position.x, r.minX + hw), r.maxX - hw);
+    if (hd * 2 <= r.maxZ - r.minZ) p.position.z = Math.min(Math.max(p.position.z, r.minZ + hd), r.maxZ - hd);
+  };
+  const locked = new Set([...vertical].flatMap((k) => k.split('\u0000'))); // vertical pairs keep their alignment
+  const items = slugs.map((slug) => ({ slug, p: placed.get(slug)! }));
+  for (let pass = 0; pass < 8; pass++) {
+    let moved = false;
+    for (const { slug, p } of items) if (!locked.has(slug)) clamp(p);
+    for (let i = 0; i < items.length; i++) {
+      for (let j = i + 1; j < items.length; j++) {
+        let a = items[i]!;
+        let b = items[j]!;
+        if (locked.has(b.slug) && !locked.has(a.slug)) [a, b] = [b, a];
+        if (locked.has(b.slug)) continue;
+        if (vertical.has(pairKey(a.slug, b.slug)) || !footprintsOverlap(a.p, b.p)) continue;
+        const need = (a.p.footprint.widthMeters + b.p.footprint.widthMeters) / 2 + 1e-6 - Math.abs(a.p.position.x - b.p.position.x);
+        const before = b.p.position.x;
+        b.p.position.x += (b.p.position.x >= a.p.position.x ? 1 : -1) * need;
+        clamp(b.p);
+        if (footprintsOverlap(a.p, b.p)) {
+          b.p.position.x = before;
+          const needZ = (a.p.footprint.depthMeters + b.p.footprint.depthMeters) / 2 + 1e-6 - Math.abs(a.p.position.z - b.p.position.z);
+          b.p.position.z += (b.p.position.z >= a.p.position.z ? 1 : -1) * needZ;
+          clamp(b.p);
+        }
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+}
+/** The vocabulary entry's actual word for a (possibly singular/plural) reference; unchanged if none matches. */
+function vocabWordFor(analysis: StorybookAnalysis, word: string): string {
+  const w = word.toLowerCase();
+  const words = analysis.vocabulary.map((v) => v.word);
+  const lower = (c: string) => words.find((x) => x.toLowerCase() === c);
+  return lower(w) ?? lower(`${w}s`) ?? lower(`${w}es`) ?? (w.endsWith('y') ? lower(`${w.slice(0, -1)}ies`) : undefined) ?? word;
+}
 export function compileScenePlan(
   rawIntent: unknown,
   analysis: StorybookAnalysis,
@@ -196,7 +261,29 @@ export function compileScenePlan(
           resolving.delete(slug);
           return ref;
         }
-        const r = resolveRelative(placement.relation, ref.value.position, ref.value.footprint, footprint, stage);
+        let r = resolveRelative(placement.relation, ref.value.position, ref.value.footprint, footprint, stage);
+        if (r.rejected && HORIZONTAL_RELATIONS.has(placement.relation)) {
+          // The usual side leaves the reach box: try the mirrored side, then in front of / behind the reference.
+          const rf = ref.value.footprint;
+          const dx = rf.widthMeters / 2 + footprint.widthMeters / 2 + PLACEMENT_TOLERANCE_METERS;
+          const dz = rf.depthMeters / 2 + footprint.depthMeters / 2 + PLACEMENT_TOLERANCE_METERS;
+          const p0 = ref.value.position;
+          const taken = [...placed.entries()].filter(([k]) => k !== placement.referenceSlug).map(([, v]) => v);
+          for (const [x, z] of [[-dx, 0], [0, dz], [0, -dz]] as const) {
+            const position = { x: p0.x + x, y: p0.y, z: p0.z + z };
+            if (!withinReachBox(position, footprint, stage) || taken.some((t) => footprintsOverlap({ position, footprint }, t))) continue;
+            const tol = PLACEMENT_TOLERANCE_METERS;
+            r = {
+              rejected: false,
+              position,
+              targetRegion: {
+                minX: position.x - footprint.widthMeters / 2 - tol, maxX: position.x + footprint.widthMeters / 2 + tol, minY: position.y, maxY: position.y + footprint.heightMeters,
+                minZ: position.z - footprint.depthMeters / 2 - tol, maxZ: position.z + footprint.depthMeters / 2 + tol, toleranceMeters: tol,
+              },
+            };
+            break;
+          }
+        }
         if (r.rejected) {
           resolving.delete(slug);
           return unresolvable(`Entity "${slug}" cannot be placed ${placement.relation} "${placement.referenceSlug}".`, {
@@ -219,6 +306,7 @@ export function compileScenePlan(
       if (!r.ok) return r;
     }
 
+    nudgeIntoReach(si.visibleEntitySlugs, placed, verticalPairs, stage);
     const violations = findPlacementViolations(
       si.visibleEntitySlugs.map((slug) => ({ slug, ...placed.get(slug)! })),
       stage,
@@ -251,6 +339,7 @@ export function compileScenePlan(
         interactionType: types.get(slug) ?? 'none',
         properName: affordanceBySlug.get(slug)!.properName === true,
         instanceCount: affordanceBySlug.get(slug)!.instanceCount ?? 1,
+        ...instanceExtras(affordanceBySlug.get(slug)!),
       };
     });
 
@@ -429,6 +518,22 @@ export function compileScenePlan(
     assetRequirements.push({ ...req, entitySlugs: [..._entities], sentenceIds });
   }
 
+  // ---- Variant models: one extra asset per distinct instance variant (same entity identity) ----
+  for (const aff of intent.entityAffordances) {
+    const texts = [...new Set((aff.instanceVariants ?? []).filter((t) => t !== ''))];
+    const base = assetRequirements.find((r) => r.entitySlugs.includes(aff.slug) && r.variant === undefined && r.source.kind === 'generate');
+    if (!base || base.source.kind !== 'generate') continue;
+    for (const text of texts) {
+      assetRequirements.push({
+        assetId: variantAssetId(base.assetId, text),
+        variant: text,
+        source: { kind: 'generate', prompt: `${base.source.prompt}, ${text}`.slice(0, SCENE_PLAN_LIMITS.assetPromptChars.max) },
+        heightMeters: base.heightMeters,
+        entitySlugs: [aff.slug],
+        sentenceIds: [...base.sentenceIds],
+      });
+    }
+  }
   // ---- Extra action/descriptive words (Word Building): existing models and a sentence cue only ----
   if (options.enforcePageCaps === true) {
     const extras = planExtraWords({
@@ -475,14 +580,14 @@ export function compileScenePlan(
     soundRequirements.push({
       soundId: snd.soundId,
       entitySlug: snd.entitySlug,
-      ...(snd.word !== undefined ? { word: snd.word } : {}),
+      ...(snd.word !== undefined ? { word: vocabWordFor(analysis, snd.word) } : {}),
       prompt: snd.prompt,
       durationSeconds: snd.durationSeconds,
       sentenceIds: sentenceOrder.filter((id) => refs.has(id)),
     });
   }
 
-  const plan: ScenePlan = { schemaVersion: SCENE_PLAN_SCHEMA_VERSION, sentences, assetRequirements, soundRequirements };
+  const plan: ScenePlan = { schemaVersion: SCENE_PLAN_SCHEMA_VERSION, sentences, assetRequirements, soundRequirements, ...(intent.featureAssignments ? { featureAssignments: intent.featureAssignments } : {}) };
   if (intent.discoveries === undefined || intent.discoveries.length === 0) return { ok: true, plan };
 
   // Discoveries are attached last and never feed back into anything above.
@@ -523,6 +628,14 @@ const hasOwn = (o: object, k: string): boolean => Object.prototype.hasOwnPropert
  * When several asset requirements reference an entity, the first one (plan order) that has a
  * manifest entry wins. `rotation.y` is the manifest's `forwardYawOffsetDegrees` in radians (default 0).
  */
+function variantUrls(plan: ScenePlan, e: CompiledEntity, manifest: AssetManifest, baseUrl: string): Partial<SceneEntity> {
+  if (!e.instanceVariants) return {};
+  const urls = e.instanceVariants.map((text) => {
+    const r = text === '' ? undefined : plan.assetRequirements.find((x) => x.variant === text && x.entitySlugs.includes(e.slug) && hasOwn(manifest, x.assetId));
+    return r ? manifest[r.assetId]!.url : baseUrl;
+  });
+  return urls.some((u) => u !== baseUrl) ? { instanceAssetUrls: urls } : {};
+}
 export function toSceneGraph(plan: ScenePlan, sentenceId: string, manifest: AssetManifest): SceneGraphResult {
   const sentence = plan.sentences.find((s) => s.sentenceId === sentenceId);
   if (!sentence) {
@@ -534,7 +647,7 @@ export function toSceneGraph(plan: ScenePlan, sentenceId: string, manifest: Asse
   const entities: SceneEntity[] = [];
   const warnings: SceneGraphWarning[] = [];
   for (const e of sentence.entities) {
-    const candidates = plan.assetRequirements.filter((r) => r.entitySlugs.includes(e.slug));
+    const candidates = plan.assetRequirements.filter((r) => r.entitySlugs.includes(e.slug) && r.variant === undefined);
     if (candidates.length === 0) {
       warnings.push({
         code: 'MISSING_ASSET_REQUIREMENT',
@@ -568,6 +681,8 @@ export function toSceneGraph(plan: ScenePlan, sentenceId: string, manifest: Asse
       fitHeight: e.heightMeters,
       instanceCount: e.instanceCount,
       footprint: { widthMeters: e.footprint.widthMeters, depthMeters: e.footprint.depthMeters },
+      ...(e.effects ? { effects: [...e.effects] } : {}),
+      ...variantUrls(plan, e, manifest, entry.url),
     });
   }
   return { graph: { entities }, warnings };

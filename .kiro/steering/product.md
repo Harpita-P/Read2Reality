@@ -1,8 +1,8 @@
-# WonderPages XR — Product
+# Read2Reality — Product
 
 ## Purpose
 
-WonderPages XR is a generative mixed reality reading companion that helps parents encourage reading and vocabulary discovery in their neurodivergent children. It is not a clinical intervention.
+Read2Reality is a generative mixed reality reading companion that helps parents encourage reading and vocabulary discovery in their neurodivergent children. It is not a clinical intervention.
 
 ## Core Workflow
 
@@ -35,7 +35,7 @@ Character animation, skeletal rigging and animated story reenactment are not par
 
 ## Per-page limits
 
-- One Talk to the Story character, one sound-effect character and one Word Discovery (three facts) per page. Every story character and object still appears in the reading scenes.
+- One Talk to the Story character, one sound-effect character and up to two Word Discoveries (three facts each) per page. Every story character and object still appears in the reading scenes.
 - Word Building holds at most five spellings per page, including up to two extra verb or adjective words per sentence that reuse existing models (no new assets).
 
 ## Hackathon Context

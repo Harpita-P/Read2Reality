@@ -70,6 +70,16 @@ export function selectReady(jobs: readonly JobSnapshot[], opts: SelectOptions = 
 }
 
 export const pageRef = pageKey;
+export interface StoryListing { bookId: string; pageId: string; title?: string; coverUrl?: string }
+export interface LatestStory { bookId: string; pageId: string; title: string; coverUrl?: string }
+/** The most recently finished story that still has a generated experience. Title falls back to "My story". */
+export function pickLatestStory(ready: readonly JobSnapshot[], listing: readonly StoryListing[]): LatestStory | undefined {
+  for (const j of ready) {
+    const e = listing.find((x) => x.bookId === j.bookId && x.pageId === j.pageId);
+    if (e) return { bookId: e.bookId, pageId: e.pageId, title: e.title?.trim() || 'My story', ...(e.coverUrl ? { coverUrl: e.coverUrl } : {}) };
+  }
+  return undefined;
+}
 
 /** Runs the primary action: retry (re-prices and continues from the ledger) or just re-read the job. Returns the job to load. */
 export async function performResume(item: ResumeItem, api: { retryJob(id: string): Promise<JobSnapshot>; getJob(id: string): Promise<JobSnapshot> }): Promise<JobSnapshot> {

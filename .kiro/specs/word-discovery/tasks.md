@@ -43,7 +43,7 @@ Five grouped tasks: contracts and planning, generation integration, runtime, liv
 - [x] 5. Headset validation and release
   - [x] 5.1 STOP and ask the user to validate on the Quest 3S: Explore label on grab, the BAT Discovery, highlights, Back to Story, restored reading and mic state, plus an old package without discoveries
     - _Requirements: 1.1, 2.2, 3.2, 3.4_
-  - [x] 5.2 After user confirmation: add the README Spec 7B section, update the `docs/hackathon/` usage log, run the full regression suite once, then commit and push
+  - [x] 5.2 After user confirmation: add the README Spec 7B section, update the the Kiro usage log, run the full regression suite once, then commit and push
     - _Requirements: 4.7_
 
 - [x] 6. Read Aloud narration and interaction performance (addendum, implemented directly)

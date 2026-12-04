@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { JobSnapshot } from '../api/types';
-import { dismissJob, loadDismissed, performResume, resumeAction, selectReady, selectResumable, statusText } from './resumable';
+import { pickLatestStory, dismissJob, loadDismissed, performResume, resumeAction, selectReady, selectResumable, statusText } from './resumable';
 
 const job = (id: string, status: JobSnapshot['status'], over: Partial<JobSnapshot> = {}): JobSnapshot => ({
   id, bookId: `b-${id}`, pageId: 'page-1', mode: 'crew', status, phase: 'generate', input: { kind: 'text' }, features: {},
@@ -53,5 +53,17 @@ describe('resumable jobs', () => {
     const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v) };
     dismissJob(store, 'a'); dismissJob(store, 'b');
     expect([...loadDismissed(store)]).toEqual(['a', 'b']);
+  });
+});
+describe('pickLatestStory', () => {
+  const ready = [job('new', 'ready'), job('old', 'ready')];
+  it('picks the newest ready job that has an experience, with title and cover', () => {
+    const listing = [{ bookId: 'b-old', pageId: 'page-1', title: 'Old' }, { bookId: 'b-new', pageId: 'page-1', title: ' ', coverUrl: '/api/experiences/b-new/page-1/cover' }];
+    expect(pickLatestStory(ready, listing)).toEqual({ bookId: 'b-new', pageId: 'page-1', title: 'My story', coverUrl: '/api/experiences/b-new/page-1/cover' });
+    expect(pickLatestStory(ready, [listing[0]!])?.title).toBe('Old');
+  });
+  it('returns nothing when no ready job has an experience', () => {
+    expect(pickLatestStory(ready, [])).toBeUndefined();
+    expect(pickLatestStory([], [{ bookId: 'x', pageId: 'y' }])).toBeUndefined();
   });
 });

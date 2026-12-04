@@ -20,6 +20,7 @@ import { CONVERSATION_CONFIG, PAGE_EXTRA_LIMITS, creditsPerCharacter, type Avail
 import { PERSONAS_SCHEMA_VERSION, characterRequirements, conversationPlanned, personasFile, readPersonas, type PersonasFile } from './conversationRequirements';
 import { assertExactSeed, readWorkerReply, WORKER_BUDGET_LINE } from './crewSessions';
 import { listVoices } from './elevenLabs';
+import { readCreativeDirection } from './features';
 import { type Ledger, registerRequirement, totals } from './ledger';
 import { pageFiles, readAnalysis, readPlan, readStory } from './page';
 import { GenerationError, type Paths } from './paths';
@@ -287,7 +288,18 @@ export function applyVoiceOverrides(stored: readonly CharacterPersona[], overrid
 export function personaVoiceShortlist(analysis: StorybookAnalysis, voices: readonly AvailableVoice[], narratorVoiceId: string | undefined, only?: readonly string[]): AvailableVoice[] {
   return shortlistCharacterVoices(voices, selectedVoiceProfile(analysis, only), narratorVoiceId);
 }
-export async function planPersonasForPage(paths: Paths, pageId: string, ledger: Ledger, o: PlanPersonasPageOptions = {}): Promise<PersonaReport> {
+/** The architect's validated Talk hint as an `only` list (when the page has one and the caller gave none). */
+export function talkHint(paths: Paths, pageId: string): string[] | undefined {
+  try {
+    const t = readPlan(paths, pageId).featureAssignments?.talk;
+    return t ? [t] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export async function planPersonasForPage(paths: Paths, pageId: string, ledger: Ledger, opts: PlanPersonasPageOptions = {}): Promise<PersonaReport> {
+  const hint = opts.only ?? talkHint(paths, pageId);
+  const o: PlanPersonasPageOptions = hint ? { ...opts, only: hint } : opts;
   readStory(paths, pageId);
   const analysis = readAnalysis(paths, pageId);
   const voices = o.voices ?? (await loadAvailableVoices(paths.root));
@@ -298,7 +310,7 @@ export async function planPersonasForPage(paths: Paths, pageId: string, ledger: 
     return recordPersonas(paths, pageId, ledger, planned, { voices, only: planned.map((p) => p.entityRef), ...(o.dryRun ? { dryRun: true } : {}) });
   }
   const shortlist = personaVoiceShortlist(analysis, voices, narratorVoiceId, o.only);
-  const r = await (o.plan ?? planPersonas)(analysis, { cwd: paths.root, ...(o.agentOptions ?? {}), voices: shortlist, narratorVoiceId, ...(o.only ? { only: o.only } : {}) });
+  const r = await (o.plan ?? planPersonas)(analysis, { cwd: paths.root, ...(o.agentOptions ?? {}), voices: shortlist, narratorVoiceId, ...(o.only ? { only: o.only } : {}), ...(readCreativeDirection(paths, pageId) ? { creativeDirection: readCreativeDirection(paths, pageId)! } : {}) });
   if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details, step: 'plan-personas' });
   return recordPersonas(paths, pageId, ledger, r.personas, { voices: shortlist, limit: PAGE_EXTRA_LIMITS.talkCharacters, ...(o.only ? { only: o.only } : {}), ...(o.dryRun ? { dryRun: true } : {}) });
 }
@@ -313,22 +325,25 @@ interface PersonaInput {
   voices: AvailableVoice[];
   narratorVoiceId?: string;
   only?: string[];
+  creativeDirection?: string;
 }
 
 /**
  * The exact seed to dispatch to character-persona-designer (budget line included). The voice list
  * and `only` it was built from are stored beside the page so `submitPersonas` can rebuild it.
  */
-export async function personaDispatchSeed(paths: Paths, pageId: string, o: { only?: string[]; voices?: readonly AvailableVoice[] } = {}): Promise<string> {
+export async function personaDispatchSeed(paths: Paths, pageId: string, opts: { only?: string[]; voices?: readonly AvailableVoice[] } = {}): Promise<string> {
+  const o = { ...opts, ...((opts.only ?? talkHint(paths, pageId)) ? { only: opts.only ?? talkHint(paths, pageId)! } : {}) };
+  const creativeDirection = readCreativeDirection(paths, pageId);
   const analysis = readAnalysis(paths, pageId);
   if (eligibleSlugs(analysis, o.only).length === 0) throw new GenerationError('NO_ELIGIBLE_CHARACTERS', 'The analysis has no eligible characters; skip the personas round.');
   const all = o.voices ?? (await loadAvailableVoices(paths.root));
   const narratorVoiceId = narratorVoiceIdOf(paths, basename(paths.book));
   const voices = personaVoiceShortlist(analysis, all, narratorVoiceId, o.only);
   if (voices.length === 0) throw new GenerationError('NO_VOICES', 'No voices are available.');
-  const input: PersonaInput = { voices, narratorVoiceId, ...(o.only ? { only: o.only } : {}) };
+  const input: PersonaInput = { voices, narratorVoiceId, ...(o.only ? { only: o.only } : {}), ...(creativeDirection ? { creativeDirection } : {}) };
   write(personaInputFile(paths, pageId), input);
-  return WORKER_BUDGET_LINE + buildPersonaPrompt(analysis, voices, o.only, narratorVoiceId);
+  return WORKER_BUDGET_LINE + buildPersonaPrompt(analysis, voices, o.only, narratorVoiceId, creativeDirection);
 }
 
 function readPersonaInput(paths: Paths, pageId: string): PersonaInput {
@@ -344,7 +359,7 @@ function readPersonaInput(paths: Paths, pageId: string): PersonaInput {
 export function submitPersonas(paths: Paths, pageId: string, ledger: Ledger, workerSession: string, home?: string): { report: PersonaReport; seedSha256: string } {
   const analysis = readAnalysis(paths, pageId);
   const input = readPersonaInput(paths, pageId);
-  const expected = buildPersonaPrompt(analysis, input.voices, input.only, input.narratorVoiceId);
+  const expected = buildPersonaPrompt(analysis, input.voices, input.only, input.narratorVoiceId, input.creativeDirection);
   const w = readWorkerReply(workerSession, 'character-persona-designer', paths.root, home);
   const seedSha256 = assertExactSeed(w.prompt, [expected]);
   const text = parseFinalText(w.reply);

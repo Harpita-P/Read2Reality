@@ -39,7 +39,7 @@ Five grouped tasks: shared contracts and capture, backend storage and Quest repo
     - _Requirements: 6.1, 6.3_
   - [x] 5.2 STOP and ask the user to play Spelling (HEN, SEED, FENCE) and Listen (calf-moo) on `story-b817/page-1` on the Quest 3S, then confirm the dashboard and flashcards on the phone, including after a backend restart
     - _Requirements: 3.3, 4.3, 5.1_
-  - [x] 5.3 After user confirmation: add the README Spec 9 section with the non-clinical note and privacy notes, update `docs/hackathon/kiro-usage-log.md`, run the full regression suite once, then commit and push
+  - [x] 5.3 After user confirmation: add the README Spec 9 section with the non-clinical note and privacy notes, update the Kiro usage log, run the full regression suite once, then commit and push
     - _Requirements: 4.5, 7.2_
 
 ## Notes

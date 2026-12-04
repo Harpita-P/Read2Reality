@@ -64,11 +64,11 @@ describe('compiler: discoveries', () => {
     const r = compile(DISCOVERIES) as any;
     expect(r.ok).toBe(true);
     const plan: ScenePlan = r.plan;
-    // One discovery per page: the second intent is trimmed. Its story-entity visual adds no entity.
-    expect(plan.discoveries).toHaveLength(1);
-    expect(plan.discoveryEntities).toHaveLength(2);
+    // Two discoveries per page; an identical visual is deduplicated.
+    expect(plan.discoveries).toHaveLength(2);
+    expect(plan.discoveryEntities).toHaveLength(3);
     const ids = plan.discoveryEntities!.map((e) => e.id);
-    expect(new Set(ids).size).toBe(2);
+    expect(new Set(ids).size).toBe(3);
     const story = new Set([...ANALYSIS.entities.map((e) => e.slug), ...plan.assetRequirements.map((a) => a.assetId)]);
     for (const id of ids) {
       expect(id.startsWith('d-')).toBe(true);

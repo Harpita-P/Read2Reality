@@ -87,7 +87,7 @@ It never throws for a specified failure; partial results are reported per requir
 
 Answered by tasks 1 and 9: Crew runs our agents headless and returns output our validator accepts (E1); a pre-allowed conductor dispatches a custom worker with the right agent and project (E2c); the Meshy MCP server works in a Crew session with explicit allow rules (E3c); user-level `@wonderpages-generation` tools and `work_report` run without asks once pre-allowed (no asks in runs B1-B3 and D); the conductor can submit a worker's slot through `submit_analysis` / `submit_plan` (B2 and B3); work items, concurrency caps, round-based ordering and `file` acceptance; per-run credit caps; the paid-step path (MCP step tools, not shell).
 
-Measured in task 9 (`docs/hackathon/spec4-live-validation.md`): Meshy charged 30 credits per asset (20 preview + 10 refine, `meshy-6`); ElevenLabs sound generation used 1 sound (20 provider characters). Still open: a Crew `asset-generator` or `sound-designer` worker completing a paid generation (paid steps ran only in Direct_Mode), and the sound-designer under Crew at all.
+Measured in task 9 (the live validation notes): Meshy charged 30 credits per asset (20 preview + 10 refine, `meshy-6`); ElevenLabs sound generation used 1 sound (20 provider characters). Still open: a Crew `asset-generator` or `sound-designer` worker completing a paid generation (paid steps ran only in Direct_Mode), and the sound-designer under Crew at all.
 
 ## Crew Investigation Findings (Task 1, 2026-11-30)
 

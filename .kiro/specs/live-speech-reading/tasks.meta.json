@@ -103,7 +103,7 @@
         "timestamp": 1796153511669
       }
     ],
-    "5.2 Add the README Spec 6 section (setup, privacy and parental consent note on ElevenLabs retention and zero-retention settings), update `docs/hackathon/` usage log, run the full regression suite, then commit and push": [
+    "5.2 Add the README Spec 6 section (setup, privacy and parental consent note on ElevenLabs retention and zero-retention settings), update the Kiro usage log, run the full regression suite, then commit and push": [
       {
         "executionId": "1df11ee3-7500-40f5-b0e7-f271ea43e6da",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",

@@ -10,14 +10,15 @@ export interface PronunciationTarget {
 const clean = (s: string): string => s.replace(/\s+/g, ' ').trim();
 /**
  * The name shown for an entity: its Word Discovery word when it has one (that is what the Explore panel
- * already shows), otherwise its label. Undefined when the plan has no such entity.
+ * already shows), otherwise its singular slug name. Undefined when the plan has no such entity.
  */
 export function entityDisplayName(plan: Pick<ScenePlan, 'sentences' | 'discoveries'>, slug: string): string | undefined {
   const d = plan.discoveries?.find((x) => x.entityRef === slug)?.word;
   if (typeof d === 'string' && clean(d) !== '') return clean(d);
   for (const s of plan.sentences) {
     const e = s.entities.find((x) => x.slug === slug);
-    if (e && clean(e.label) !== '') return clean(e.label);
+    // The slug is the singular entity id; labels are surface forms ("Roosters", "Little Black Bats"), so a lone name is spoken from the slug.
+    if (e) return clean(slug.replace(/[-_]+/g, ' ')) || (clean(e.label) !== '' ? clean(e.label) : undefined);
   }
   return undefined;
 }

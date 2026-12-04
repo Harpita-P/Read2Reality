@@ -2,7 +2,7 @@
 
 ## Introduction
 
-Spec 9 (Vocabulary Tracking and Parent Flashcards) gives a parent a simple overview of which vocabulary words a child has mastered and which need more practice, grouped by the skill shown in the Read2Reality (WonderPages-XR) activities on the Meta Quest 3S. Progress is stored by the existing backend, shown in the companion app, and turned into simple flashcards for words that need practice. Words and skills are derived at read time from the existing `experience.json` plan, so existing packages, jobs and the Ready screen keep working. No AI calls, accounts, cloud database or charts are added. The stable checkpoint is commit d1030f0.
+Spec 9 (Vocabulary Tracking and Parent Flashcards) gives a parent a simple overview of which vocabulary words a child has mastered and which need more practice, grouped by the skill shown in the Read2Reality (Read2Reality) activities on the Meta Quest 3S. Progress is stored by the existing backend, shown in the companion app, and turned into simple flashcards for words that need practice. Words and skills are derived at read time from the existing `experience.json` plan, so existing packages, jobs and the Ready screen keep working. No AI calls, accounts, cloud database or charts are added. The stable checkpoint is commit d1030f0.
 
 The labels describe activity performance only. They are not a clinical or formal educational assessment.
 

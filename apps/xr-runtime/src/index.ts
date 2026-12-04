@@ -1,5 +1,5 @@
 /**
- * WonderPages XR entry. Routes by URL and loads only what the route needs:
+ * Read2Reality entry. Routes by URL and loads only what the route needs:
  * - Lobby (`/`, `/?lobby=1`): DOM only, no Three.js or IWSDK.
  * - Everything else (`?book=&page=`, `?experience=1`, `?testscene=1`): the XR app in `app.ts`.
  */

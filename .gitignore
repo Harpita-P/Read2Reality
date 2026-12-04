@@ -19,3 +19,45 @@ coverage/
 experiences/
 # Vite temp config files
 vite.config.ts.timestamp-*
+
+# Secrets and credentials (keep .env.example only)
+*.p12
+*.pfx
+*.crt
+credentials*.json
+secrets/
+
+# Logs and debug output
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+debug-output/
+*.heapsnapshot
+
+# Caches and build tooling
+.cache/
+.turbo/
+.vite/
+.eslintcache
+.parcel-cache/
+
+# Editor and OS files
+.idea/
+Thumbs.db
+*.swp
+
+# Local recordings, captures and presentation material (not part of the source)
+*.mp4
+*.mov
+*.webm
+*.mkv
+recordings/
+screenshots/
+presentation/
+*.pptx
+
+# Local demo submission helper (story-specific, not part of the product)
+scripts/demo/
+
+# Local Kiro session data
+.kiro/sessions/

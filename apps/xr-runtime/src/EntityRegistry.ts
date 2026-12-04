@@ -1,5 +1,5 @@
 /**
- * EntityRegistry — slug-to-entityId mapping for WonderPages XR interactive objects.
+ * EntityRegistry — slug-to-entityId mapping for Read2Reality interactive objects.
  *
  * # Three distinct identity concepts
  *

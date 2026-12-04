@@ -17,4 +17,14 @@ export const InfoIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 11v5
 export const AlertIcon = make(<><path d="M12 4l9 16H3z" /><path d="M12 10v4" /><path d="M12 17h.01" /></>);
 export const CheckIcon = make(<path d="M5 12l5 5 9-10" />);
 export const ResetIcon = make(<><path d="M4 12a8 8 0 1 0 3-6.2" /><path d="M4 4v5h5" /></>);
-export const LockIcon = make(<><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></>);
+export const PenIcon = make(<><path d="M4 20l4-1 11-11-3-3L5 16z" /><path d="M14 7l3 3" /></>);
+export const ChartIcon = make(<><path d="M4 20V10" /><path d="M10 20V4" /><path d="M16 20v-7" /><path d="M22 20H2" /></>);
+export const CloseIcon = make(<><path d="M6 6l12 12" /><path d="M18 6L6 18" /></>);
+export const BookIcon = make(<><path d="M4 5.5C6.5 4.3 9.5 4.3 12 6c2.5-1.7 5.5-1.7 8-.5V19c-2.5-1.2-5.5-1.2-8 .5-2.5-1.7-5.5-1.7-8-.5z" /><path d="M12 6v13.5" /></>);
+export const ArrowRightIcon = make(<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>);
+export const CubeIcon = make(<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />);
+export const ClockIcon = make(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>);
+export const SpeakerIcon = make(<path d="M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />);
+export const SearchIcon = make(<><circle cx="10" cy="10" r="6" /><path d="M15 15l5 5" /></>);
+export const ChatIcon = make(<path d="M4 5h16v11H9l-5 4z" />);
+export const StarIcon = make(<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z" />);

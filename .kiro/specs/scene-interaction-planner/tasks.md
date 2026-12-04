@@ -249,7 +249,7 @@ Build the deterministic Scene & Interaction Planner: shared scene-plan contracts
 - [x] 17. Update documentation and the Kiro usage log
   - [x] 17.1 Update `README.md` and the steering documents `product.md`, `tech.md`, `structure.md` to describe the four final activity categories (See & Speak, Spatial Placement & Grouping, Listen & Identify, 3D Word Building), the Scene & Interaction Planner architecture, the `scene-architect` agent, and the `matchesSpokenAnswer` helper in `packages/xr-behaviors`; state in `tech.md` that speech recognition on Quest Browser remains the documented fallback concern (cloud speech-to-text) and is out of this milestone; keep the exclusion of animation/rigging/timelines; do not remove or contradict documentation of existing working infrastructure
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 6.7_
-  - [x] 17.2 Append an entry to `docs/hackathon/kiro-usage-log.md` describing how Kiro IDE spec-driven development and CLI V3 custom agent configuration were used to build this feature
+  - [x] 17.2 Append an entry to the Kiro usage log describing how Kiro IDE spec-driven development and CLI V3 custom agent configuration were used to build this feature
     - _Requirements: 11.2_
 
 - [x] 18. Final checkpoint - Full verification

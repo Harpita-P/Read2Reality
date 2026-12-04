@@ -101,12 +101,12 @@ Render Spec 4 Experience_Packages in the IWSDK runtime on Quest 3S: a same-origi
     - Lighting, colors and model orientation are correct; record any model facing the wrong way as a generation-side defect
     - Frame rate stays above 36 fps in all scenes; record load times per sentence and any `PerformanceSystem` warning
     - Forced failure (open a URL with a page id that does not exist) shows page text outside and a neutral message inside, with no error shown to the child
-  - Write results to `docs/hackathon/spec5-live-validation.md` (no credentials, no absolute user paths); fix defects found, within the scope of this spec
+  - Write results to the live validation notes (no credentials, no absolute user paths); fix defects found, within the scope of this spec
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 7.6, 7.7, 7.8, 4.1, 4.2_
 
 - [x] 11. Documentation and Kiro usage log
   - Update `README.md`: how to open a package (`?book=&page=`), the serving route, the director API, the test controls and the validation steps
-  - Update `docs/hackathon/kiro-usage-log.md` (IDE spec authoring, spec task execution, property-based tests, manual Quest verification) and mention Spec 5 in the steering `structure.md` package responsibilities if they changed
+  - Update the Kiro usage log (IDE spec authoring, spec task execution, property-based tests, manual Quest verification) and mention Spec 5 in the steering `structure.md` package responsibilities if they changed
   - _Requirements: 8.7_
 
 ## Notes

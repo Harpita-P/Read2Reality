@@ -243,4 +243,6 @@ export interface ExperiencePackage {
   characters?: CharacterPackageEntry[];
   /** Touch-to-hear name clips per entity slug. Optional: older packages have none and behave unchanged. */
   pronunciations?: PronunciationManifest;
+  /** Optional decorative environment. Absent means defaults (a grass terrain under the stage). */
+  environment?: { terrain?: boolean | { color?: string; seed?: number } };
 }

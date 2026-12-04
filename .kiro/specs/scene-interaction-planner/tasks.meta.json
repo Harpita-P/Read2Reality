@@ -538,7 +538,7 @@
         "timestamp": 1796097790876
       }
     ],
-    "17.2 Append an entry to `docs/hackathon/kiro-usage-log.md` describing how Kiro IDE spec-driven development and CLI V3 custom agent configuration were used to build this feature": [
+    "17.2 Append an entry to the Kiro usage log describing how Kiro IDE spec-driven development and CLI V3 custom agent configuration were used to build this feature": [
       {
         "executionId": "c16c692e-f939-4679-b1a7-6d8cd35a1825",
         "chatSessionId": "sess_d72c5da9-725a-41d4-9cf2-139a95564244",

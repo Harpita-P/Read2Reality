@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { analyzeStory, planScene, type ProcessRunner } from '@wonderpages/generation-engine';
 import type { AvailableVoice, CostReport } from '@wonderpages/shared';
 import { buildCostReport, writeCostReport } from './costReport';
-import { planFeatures } from './features';
+import { planFeatures, readCreativeDirection } from './features';
 import { Ledger } from './ledger';
 import { planNarrationForPage } from './narrationPage';
 import { type DiscoveryAgents, pageFiles, planDiscoveriesForPage, readAnalysis, readPlan, readStory, readVisualContext, recordAnalysis, recordPlan } from './page';
@@ -79,15 +79,17 @@ export async function planPageDirect(root: string, bookId: string, pageId: strin
   const f = pageFiles(paths, pageId);
   const runner = deps.agentRunner ? { runner: deps.agentRunner } : {};
   const ctx = readVisualContext(paths, pageId);
+  const direction = readCreativeDirection(paths, pageId);
+  const dir = direction ? { creativeDirection: direction } : {};
   let kiroCredits = 0;
   if (!existsSync(f.analysis)) {
-    const r = await (deps.analyzeStory ?? analyzeStory)(readStory(paths, pageId), { cwd: paths.root, ...runner, ...(ctx ? { illustrationContext: ctx } : {}) });
+    const r = await (deps.analyzeStory ?? analyzeStory)(readStory(paths, pageId), { cwd: paths.root, ...runner, ...dir, ...(ctx ? { illustrationContext: ctx } : {}) });
     if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details });
     kiroCredits += r.metrics.credits ?? 0;
     recordAnalysis(paths, pageId, r.analysis);
   }
   if (!existsSync(f.plan)) {
-    const r = await (deps.planScene ?? planScene)(readAnalysis(paths, pageId), { cwd: paths.root, ...runner, ...(ctx ? { illustrationContext: ctx } : {}) });
+    const r = await (deps.planScene ?? planScene)(readAnalysis(paths, pageId), { cwd: paths.root, ...runner, ...dir, ...(ctx ? { illustrationContext: ctx } : {}) });
     if (!r.ok) throw new GenerationError(r.error.code, r.error.message, { ...r.error.details });
     kiroCredits += r.metrics.credits ?? 0;
     recordPlan(paths, pageId, r.plan, ledger);

@@ -15,7 +15,9 @@ export interface PlanSceneOptions extends InvokerOptions {
   retryOnTimeout?: boolean;
   /** Default `new NodeProcessRunner()`. */
   runner?: ProcessRunner;
-  stage?: StageConfig;
+    stage?: StageConfig;
+  /** Sanitized creative direction passed to the architect as a data block. */
+  creativeDirection?: string;
 }
 
 export type PlanSceneResult =
@@ -44,7 +46,7 @@ export async function planScene(analysis: StorybookAnalysis, options: PlanSceneO
     metrics: { ...metrics, durationMs: Math.max(0, performance.now() - t0) },
   });
 
-  const prompt = buildScenePlanPrompt(analysis);
+  const prompt = buildScenePlanPrompt(analysis, options.creativeDirection);
   metrics.inputChars = prompt.length;
 
   const inner = options.runner ?? new NodeProcessRunner();
@@ -54,7 +56,7 @@ export async function planScene(analysis: StorybookAnalysis, options: PlanSceneO
       return inner.start(req);
     },
   };
-  const { retryOnTimeout, runner: _runner, stage: _stage, ...invokerOptions } = options;
+  const { retryOnTimeout, runner: _runner, stage: _stage, creativeDirection: _cd, ...invokerOptions } = options;
 
   const attempt = async () => {
     try {

@@ -3,11 +3,13 @@
 // When the file is absent (legacy runs, `direct`, tests) nothing here changes behavior.
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_JOB_FEATURES, type JobFeatures, type VoiceChoices } from '@wonderpages/shared';
+import { cleanCreativeDirection, DEFAULT_JOB_FEATURES, type JobFeatures, type VoiceChoices } from '@wonderpages/shared';
 import type { Paths } from './paths';
 
 export interface PageFeatures extends JobFeatures {
   voices?: VoiceChoices;
+  /** Parent's free-text creative direction (sanitized); passed to the agents as data. */
+  creativeDirection?: string;
 }
 
 export const featuresFile = (paths: Paths, pageId: string): string => join(paths.page(pageId), 'features.json');
@@ -37,6 +39,15 @@ export function cleanVoiceChoices(v: unknown): VoiceChoices {
   return out;
 }
 
+const cd = (v: unknown): string | undefined => {
+  try {
+    return cleanCreativeDirection(v);
+  } catch {
+    return undefined;
+  }
+};
+/** The page's creative direction, or undefined. */
+export const readCreativeDirection = (paths: Paths, pageId: string): string | undefined => readPageFeatures(paths, pageId)?.creativeDirection;
 /** The stored features, or undefined when the page has none (legacy behavior). */
 export function readPageFeatures(paths: Paths, pageId: string): PageFeatures | undefined {
   const f = featuresFile(paths, pageId);
@@ -50,6 +61,7 @@ export function readPageFeatures(paths: Paths, pageId: string): PageFeatures | u
       activities: b(j.activities, DEFAULT_JOB_FEATURES.activities),
       conversations: b(j.conversations, DEFAULT_JOB_FEATURES.conversations),
       ...(j.voices ? { voices: cleanVoiceChoices(j.voices) } : {}),
+      ...(cd(j.creativeDirection) ? { creativeDirection: cd(j.creativeDirection)! } : {}),
     };
   } catch {
     return undefined;
@@ -68,11 +80,15 @@ export function writePageFeatures(paths: Paths, pageId: string, f: PageFeatures)
 }
 
 /** Merges toggles (and optional voices) into the stored file, keeping what is not given. */
-export function updatePageFeatures(paths: Paths, pageId: string, toggles: Partial<JobFeatures>, voices?: VoiceChoices): PageFeatures {
+export function updatePageFeatures(paths: Paths, pageId: string, toggles: Partial<JobFeatures>, voices?: VoiceChoices, creativeDirection?: string): PageFeatures {
   const cur = planFeatures(paths, pageId);
   const next: PageFeatures = { ...cur };
   for (const k of ['narration', 'discoveries', 'activities', 'conversations'] as const) if (typeof toggles[k] === 'boolean') next[k] = toggles[k]!;
   if (voices !== undefined) next.voices = { ...cur.voices, ...voices };
+  if (creativeDirection !== undefined) {
+    if (creativeDirection) next.creativeDirection = creativeDirection;
+    else delete next.creativeDirection;
+  }
   writePageFeatures(paths, pageId, next);
   return next;
 }

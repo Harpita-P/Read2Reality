@@ -38,7 +38,7 @@ Five grouped tasks: contracts and agents, generation integration, backend turn s
     - _Requirements: 11.1, 11.2_
   - [x] 5.2 After approval only: approve the `conversation` budget, generate the BAT greeting and fallback, repackage, enable conversations for the page, then run typecheck and build; STOP and ask the user to validate questions on the Quest 3S (for example "Where do you live?", "Why do you hang upside down?", "What do you eat?"), Back to Story and restored reading
     - _Requirements: 11.3, 9.2, 9.3_
-  - [x] 5.3 After user confirmation: add the README Spec 7C and privacy section, update `docs/hackathon/kiro-usage-log.md`, run the full regression suite once, then commit and push
+  - [x] 5.3 After user confirmation: add the README Spec 7C and privacy section, update the Kiro usage log, run the full regression suite once, then commit and push
     - _Requirements: 10.1_
 
 ## Notes

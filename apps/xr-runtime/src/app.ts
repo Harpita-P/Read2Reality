@@ -1,5 +1,5 @@
 /**
- * WonderPages XR — IWSDK World bootstrap
+ * Read2Reality — IWSDK World bootstrap
  *
  * API notes (deviations from design spec):
  * - @iwsdk/core v1.1.0 uses `World.create(container, WorldOptions)` directly.
@@ -26,6 +26,7 @@ import {
   showPicker,
 } from './experience/ExperienceClient';
 import { ExperienceTickSystem } from './experience/ExperienceTickSystem';
+import { TerrainGrabSystem } from './environment/TerrainGrab';
 import { startExperience } from './experience/startExperience';
 import { StageMotionSystem } from './stage/StageMotion';
 // Temporary milestone fixture (not book content); see testScene/testScene.ts.
@@ -52,7 +53,7 @@ if (needsPicker(readSelection(window.location.search))) {
   }
 } else if (!xrSupported) {
   showError(
-    'WonderPages XR requires a Meta Quest 3S. Please open this page in Quest Browser.',
+    'Read2Reality requires a Meta Quest 3S. Please open this page in Quest Browser.',
     document,
   );
 } else {
@@ -100,6 +101,7 @@ if (needsPicker(readSelection(window.location.search))) {
       world.registerSystem(PerformanceSystem, { priority: 2 });
       world.registerSystem(StageMotionSystem, { priority: 3 });
       world.registerSystem(ExperienceTickSystem, { priority: 4 });
+      world.registerSystem(TerrainGrabSystem, { priority: 5 });
       // Failures are logged inside, shown as page text outside the headset, and never crash the session.
       void startExperience(world, selection);
     } else {

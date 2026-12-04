@@ -1,7 +1,8 @@
 {
-  "name": "wonderpages-xr",
+  "name": "read2reality",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "workspaces": [
     "apps/*",
@@ -12,7 +13,7 @@
     "build": "tsc --build",
     "test": "vitest run",
     "test:watch": "vitest",
-    "typecheck": "tsc --build --noEmit",
+    "typecheck": "tsc --build",
     "typecheck:tests": "npm --workspace=apps/xr-runtime run typecheck:test && npm --workspace=apps/companion run typecheck:test && npm --workspace=packages/generation-engine run typecheck:test && npm --workspace=packages/xr-behaviors run typecheck:test && npm --workspace=services/backend run typecheck:test",
     "generation": "node scripts/generation/run.mjs",
     "api": "node scripts/api/run.mjs",

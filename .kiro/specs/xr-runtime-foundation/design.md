@@ -2,7 +2,7 @@
 
 ## Overview
 
-The `xr-runtime-foundation` milestone delivers the minimum viable IWSDK ECS application for WonderPages XR. It establishes the TypeScript monorepo, boots a WebXR AR session on Meta Quest 3S, integrates IWSDK hand-tracking interactions, provides a GLB loader with shared resource caching and reference-counted disposal, assigns stable slug-derived entity IDs to every interactive object, and runs a single object-identification challenge mechanic. Everything else — OCR, Meshy asset generation, speech, Supabase, the companion app, and agent orchestration — is deferred.
+The `xr-runtime-foundation` milestone delivers the minimum viable IWSDK ECS application for Read2Reality. It establishes the TypeScript monorepo, boots a WebXR AR session on Meta Quest 3S, integrates IWSDK hand-tracking interactions, provides a GLB loader with shared resource caching and reference-counted disposal, assigns stable slug-derived entity IDs to every interactive object, and runs a single object-identification challenge mechanic. Everything else — OCR, Meshy asset generation, speech, Supabase, the companion app, and agent orchestration — is deferred.
 
 The design is built on IWSDK v1.1.0, which uses the **elics** Entity Component System on top of Three.js. All application behaviour lives in ECS Systems. There is no React in `apps/xr-runtime`.
 
@@ -265,7 +265,7 @@ class PerformanceSystem extends createSystem({}) {
     if (fps < 36) {
       this.slowFrameStart ??= performance.now();
       if (performance.now() - this.slowFrameStart > 200) {   // 200 ms wall-clock threshold
-        console.warn('[WonderPages] Frame rate below 36 fps for >200 ms');
+        console.warn('[Read2Reality] Frame rate below 36 fps for >200 ms');
         this.slowFrameStart = null;   // reset to avoid flooding
       }
     } else {
@@ -557,3 +557,8 @@ Tag format for each test file: `// Feature: xr-runtime-foundation, Property N: <
 - `TouchToHear` (xr-runtime) plays `package.pronunciations[slug]` on its own `SoundPlayer`. Rules live in `xr-behaviors/touchToHear`: touch gate (enter edge, 1.2 s cooldown, re-arm after the finger leaves with 200 ms hysteresis, held entities skipped), voice lock (a pronunciation never starts over narration, conversation, a sound effect or listening, and any of them starting stops it) and `touchToHearAllowed` (only while the activity runner view is `idle`, Discovery closed and the director running).
 - Trigger: touching or grabbing the entity only shows the name panel. The panel has a round speaker button (`wp-name-speak`, 5.5 cm, a `PokeInteractable` PillButton beside the plate, hidden while held, gated or without a clip); its poke enter edge calls `TouchToHear.speak`, and the icon turns amber while the clip plays.
 - `pronunciations` is an optional package field (`{ word, url, durationSeconds, sha256, bytes }` per entity slug, files in `pronunciations/`); older packages validate and behave unchanged.
+## Grass terrain (addendum)
+- `apps/xr-runtime/src/environment/` holds `createTerrain` (a rounded organic blob from three low-frequency sine lobes and a seed, extruded about 3.5 cm with bevels, canvas grass texture, up to 36 instanced low tufts, Lambert materials). It is decorative: raycast disabled on every mesh, `userData.decorative`, never an ECS entity or interactable, no background (passthrough stays).
+- `startExperience` adds one terrain per page under the stage root after the package loads. `fitTerrain` takes the union of every sentence's laid-out footprints (stage-local XZ), adds about 22% margin and clamps the half-extents (x 0.4 to 0.9 m, z 0.28 to 0.55 m). Its top face is at the planned surface height (`surfaceHeightMeters`), exactly where entity bases already sit, so no entity, slot, panel or reach distance moves.
+- Opt-out: package `environment.terrain: false` (or `{ color, seed }` to tune), or the dev URL flag `?terrain=0`. Absent field means the terrain is shown.
+- **Grabbable anchor.** The stage root is the experience anchor: all entities, panels, labels, Discovery, activities and conversation UI are its descendants in stage-local space, so moving it moves everything and objects that glide or snap home do so relative to it (only the two fill lights stay world-space). The terrain rim is the handle: `TerrainGrab.ts` adds an invisible ring of 24 small box colliders (a `TwoHandsGrabbable` entity with translate, rotate and scale off, so the SDK never moves it) as a child of the stage root. The SDK owns pointer capture; each frame `anchorGrab.ts` solves the anchor from the captured pointers: free translation, yaw only (twist of the hand rotation, or the line between two hands), no scale, surface height clamped to 0.3 to 1.6 m, terrain centre kept at least 0.3 m from the head. The terrain body and tufts stay non-raycastable, so the grab area is the rim only and the objects in the middle win. Touch (poke) pointers are filtered out of the terrain handle; a hand that holds an object cannot start a terrain grab, and a terrain grab is dropped if its hand picks up an object (`TerrainGrabSystem`). The pose is set only by the grab and by the first-valid-pose placement at session start (or the explicit `recenter()` hook); sentence changes, Discovery, activities and conversations never reset it. It is not persisted across reloads.

@@ -17,6 +17,7 @@ import type { ExperiencePackage } from '@wonderpages/shared';
 import { DEFAULT_STAGE_CONFIG, toSceneGraph } from '@wonderpages/generation-engine/browser';
 import {
   comfortZoneFromReachBox,
+  layoutInstances,
   computeStagePose,
   entityDisplayName,
   DEFAULT_STAGE_POSE_CONFIG,
@@ -33,6 +34,16 @@ import { addStageLighting } from '../stage/addStageLighting';
 import { createSentenceStage, type InteractionMode } from '../stage/SentenceStage';
 import { StageMotion, setActiveStageMotion } from '../stage/StageMotion';
 import { createStageRoot } from '../stage/StageRoot';
+import {
+  createTerrain,
+  createTerrainGrab,
+  disposeTerrain,
+  fitTerrain,
+  resolveTerrainOptions,
+  setActiveTerrainGrab,
+  TERRAIN_DEFAULTS,
+  type FootprintPoint,
+} from '../environment';
 import { createPreviewFramer } from '../preview/PreviewFramer';
 import { setInstanceCountProvider } from '../systems/PerformanceSystem';
 import { createActivityBridge } from '../activities/activityBridge';
@@ -163,6 +174,7 @@ export async function startExperience(
     const loader = deps.loader ?? createGlbLoader({ baseUrl: '' });
     const sentenceStage = createSentenceStage({ world, stageRoot, loader, registry, zone,
       motion,
+      reducedMotion,
       interactionMode: deps.interactionMode ?? 'explore',
     });
     const setMode = (m: InteractionMode): void => sentenceStage.setInteractionMode(m);
@@ -279,6 +291,7 @@ export async function startExperience(
       loader,
       registry,
       zone,
+      reducedMotion,
       motion,
       interactionMode: 'plan',
     });
@@ -525,6 +538,45 @@ export async function startExperience(
     const count = loaded.pkg.plan.sentences.length;
     const start = selection.sentence !== undefined && selection.sentence < count ? selection.sentence : 0;
     statusPanel.clearMessage();
+    // Decorative terrain: one per page, sized from every sentence's laid-out footprint. Its top face is at
+    // the planned surface height (where entity bases already are), so no entity is moved.
+    const terrainOptions = resolveTerrainOptions(loaded.pkg.environment, window.location.search);
+    if (terrainOptions) {
+      try {
+        const points: FootprintPoint[] = [];
+        for (const sentence of loaded.pkg.plan.sentences) {
+          for (const e of projectSceneGraph(loaded.pkg.plan, sentence.sentenceId, loaded.pkg.assets).graph.entities) {
+            const fp = e.footprint ?? { widthMeters: 0, depthMeters: 0 };
+            const count = Math.max(1, Math.min(6, Math.floor(e.instanceCount ?? 1)));
+            for (const p of layoutInstances({ position: e.position, footprint: fp, instanceCount: count }, zone)) {
+              points.push({ x: p.x, z: p.z, width: count > 1 ? 0.2 : Math.max(fp.widthMeters, 0.2), depth: Math.max(fp.depthMeters, 0.2) });
+            }
+          }
+        }
+        const fit = fitTerrain(points);
+        const terrain = createTerrain({ ...terrainOptions, radiusX: fit.radiusX, radiusZ: fit.radiusZ });
+        terrain.position.set(fit.cx, surface - 0.002, fit.cz);
+        stageRoot.attachChild(terrain);
+        cleanups.push(() => disposeTerrain(terrain));
+        // The rim of the terrain is the handle for the whole experience (the stage root is the anchor).
+        const terrainGrab = createTerrainGrab({
+          world,
+          stageRoot,
+          seed: terrainOptions.seed ?? TERRAIN_DEFAULTS.seed,
+          radiusX: fit.radiusX,
+          radiusZ: fit.radiusZ,
+          centre: { x: fit.cx, z: fit.cz },
+          surfaceLocalY: surface - 0.002,
+        });
+        setActiveTerrainGrab(terrainGrab);
+        cleanups.push(() => {
+          setActiveTerrainGrab(undefined);
+          terrainGrab.dispose();
+        });
+      } catch (err) {
+        console.warn('[WonderPages] terrain skipped:', errorText(err));
+      }
+    }
     const result = await director.load(loaded.pkg, start);
     if (!result.ok && result.code !== 'DISPOSED') {
       console.warn(`[WonderPages] could not show the first sentence: ${result.code}`);

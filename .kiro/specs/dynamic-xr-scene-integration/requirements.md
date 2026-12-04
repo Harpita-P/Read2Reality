@@ -155,4 +155,4 @@ Everything is driven by the `ExperiencePackage` and its `ScenePlan`. The runtime
 4. THE team SHALL verify poke and grab interactions on the planned entities, and that no interaction fires on `none` entities.
 5. THE team SHALL verify previous, next and restart transitions, and shared-asset reuse between sentences 2 and 3.
 6. THE team SHALL verify that the generated rooster sound plays, replays, does not overlap, and plays after the XR session gesture.
-7. THE team SHALL record frame rate observations, load times and any defects in `docs/hackathon/spec5-live-validation.md`, with no credentials and no absolute user paths.
+7. THE team SHALL record frame rate observations, load times and any defects in the live validation notes, with no credentials and no absolute user paths.

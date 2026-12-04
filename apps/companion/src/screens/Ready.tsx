@@ -1,23 +1,17 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { BOOK_TITLE_FALLBACK, BOOK_TITLE_MAX } from '@wonderpages/shared';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ApiError, api } from '../api/client';
-import { LaunchCard } from '../ready/LaunchCard';
+import { api } from '../api/client';
+import { DeepLinkQr, LaunchCard } from '../ready/LaunchCard';
 import { AudioPreview, ModelPreview } from '../ready/Previews';
 import { fetchCoverUrl, fetchPackage } from '../ready/readyApi';
 import { CoverArt } from '../ready/CoverArt';
 import { summarize, type EntityCard, type ReadySummary } from '../ready/summary';
 import { useJob } from '../state/JobContext';
 import { Banner, Button, Card, Chip, Spinner } from '../ui/components';
-import { CheckIcon, TrashIcon } from '../ui/icons';
+import { ArrowRightIcon, BookIcon, ChatIcon, CubeIcon, PenIcon, SearchIcon, SpeakerIcon, StarIcon, TextIcon, TrashIcon } from '../ui/icons';
 import '../ready/ready.css';
-
-const SPARKS = Array.from({ length: 16 }, (_, i) => ({
-  left: `${(i * 37 + 8) % 96}%`,
-  delay: `${((i * 0.37) % 3).toFixed(2)}s`,
-  color: ['#eab510', '#2f8f6b', '#d4381c', '#3b6fd4'][i % 4],
-  y: `${(i * 23) % 140}px`,
-}));
+const TECH_TAGS = ['Multisensory Environment', 'WebXR', 'Immersive Web SDK', 'Hand Tracking', 'Meta Quest'];
 
 function EntityCardView({ e }: { e: EntityCard }) {
   return (
@@ -25,7 +19,7 @@ function EntityCardView({ e }: { e: EntityCard }) {
       <ModelPreview model={e.model} label={e.label} />
       <div>
         <h3>{e.persona?.name ?? e.label}{e.count > 1 ? ` ×${e.count}` : ''}</h3>
-        {e.persona && <p className="small muted">Voice: {e.persona.voice}{e.persona.enabled ? '' : ' (off for this page)'}</p>}
+        {e.persona && <p className="small muted">Voice: {e.persona.voice}</p>}
         {e.persona && <p className="rd-greeting">“{e.persona.greeting}”</p>}
       </div>
       <div className="row">
@@ -37,23 +31,50 @@ function EntityCardView({ e }: { e: EntityCard }) {
 }
 
 type Feature = keyof ReadySummary['features'];
-const ICON = {
-  narration: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12',
-  activities: 'M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.5 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z',
-  discoveries: 'M10 4a6 6 0 1 0 0 12 6 6 0 0 0 0-12zM15 15l5 5',
-  conversations: 'M4 5h16v11H9l-5 4z',
-} as const;
-function FeatureTile({ icon, tone, title, on, wanted, children }: { icon: string; tone: string; title: string; on: boolean; wanted: boolean; children: ReactNode }) {
+const CATEGORY_ICON: Record<string, () => ReactElement> = {
+  'see-and-speak': ChatIcon, 'spatial-placement': CubeIcon, 'sound-association': SpeakerIcon, 'word-building': TextIcon, 'color-and-paint': PenIcon,
+};
+function Sparks({ flip }: { flip?: boolean }) {
   return (
-    <div className={`rd-feature${on ? '' : ' off'}`}>
-      <div className="row between">
-        <span className={`icon ${tone}`}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg></span>
-        {on ? <Chip tone="teal"><CheckIcon />Included</Chip> : <Chip tone={wanted ? 'danger' : undefined}>{wanted ? 'Not generated' : 'Off'}</Chip>}
-      </div>
-      <h3>{title}</h3>
-      {children}
+    <svg className={`rd-sparks${flip ? ' flip' : ''}`} viewBox="0 0 40 40" fill="none" stroke="#EAB510" strokeWidth="3.4" strokeLinecap="round" aria-hidden="true">
+      <path d="M30 6 L24 14" /><path d="M16 4 L16 14" /><path d="M36 20 L26 22" />
+    </svg>
+  );
+}
+function Headset() {
+  return (
+    <svg className="rd-headset" viewBox="0 0 72 56" fill="none" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <g stroke="#EAB510" strokeWidth="3.4"><path d="M36 3v7" /><path d="M20 8l3 6" /><path d="M52 8l-3 6" /></g>
+      <g stroke="#242424" strokeWidth="3.2">
+        <rect x="6" y="20" width="60" height="28" rx="12" />
+        <path d="M27 48c3-6 15-6 18 0" />
+        <path d="M6 32H2M66 32h4" />
+      </g>
+    </svg>
+  );
+}
+const CONFETTI_COLORS = ['#D4381C', '#EAB510', '#2E9E5B', '#3B6FB6', '#8B6FD0', '#F4A27A'];
+const CONFETTI = Array.from({ length: 28 }, (_, i) => ({
+  left: ((i * 37) % 97) + 1.5,
+  color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+  round: i % 3 === 0,
+  size: 7 + ((i * 5) % 6),
+  delay: -(((i * 0.37) % 5.2)),
+  dur: 4.4 + ((i * 7) % 15) / 10,
+  sway: (i % 2 ? 1 : -1) * (10 + ((i * 3) % 14)),
+  spin: (i % 2 ? 1 : -1) * (180 + ((i * 41) % 260)),
+}));
+function Confetti() {
+  return (
+    <div className="rd-confetti" aria-hidden="true">
+      {CONFETTI.map((c, i) => (
+        <span key={i} className={`rd-conf${c.round ? ' round' : ''}`} style={{ left: `${c.left}%`, width: c.size, height: c.round ? c.size : c.size * 1.6, background: c.color, animationDelay: `${c.delay}s`, animationDuration: `${c.dur}s`, ['--sway' as string]: `${c.sway}px`, ['--spin' as string]: `${c.spin}deg` }} />
+      ))}
     </div>
   );
+}
+function Divider({ children }: { children: string }) {
+  return <h2 className="rd-divider"><span>{children}</span></h2>;
 }
 export function Ready() {
   const { state, dispatch } = useJob();
@@ -81,7 +102,7 @@ export function Ready() {
     setError(null);
     fetchPackage(bookId, pageId)
       .then((pkg) => { if (alive) { setSummary(summarize(pkg)); setTitle(pkg.title); } })
-      .catch((e: unknown) => alive && setError(e instanceof ApiError ? e.message : 'Could not load this story.'));
+      .catch((e: unknown) => { console.error('Could not load story', e); if (alive) setError('error'); });
     api.getPage(bookId, pageId).then((p) => alive && setHasImage(p.hasImage)).catch(() => undefined);
     void fetchCoverUrl(bookId, pageId).then((u) => { if (alive) setCoverUrl(u); });
     return () => { alive = false; };
@@ -90,8 +111,7 @@ export function Ready() {
     return (
       <Card className="stack fade-in">
         <h1>No story selected</h1>
-        <p className="muted">Open a finished story from the list, or make a new one.</p>
-        <Link to="/">Make a story</Link>
+        <Link to="/">Home</Link>
       </Card>
     );
   }
@@ -108,108 +128,109 @@ export function Ready() {
       setTitle(r.hasTitle ? r.title : undefined);
       setEditing(false);
     } catch (e) {
-      setTitleError(e instanceof Error ? e.message : 'We could not save the title.');
+      console.error('Could not save title', e);
+      setTitleError("Couldn't save the title.");
     } finally { setSavingTitle(false); }
   };
   const want = (k: Feature): boolean => (chosen ? chosen[k] : !!summary?.features[k]);
+  const cards: { key: string; label: string; Icon: () => ReactElement; tone: string }[] = [];
+  if (summary) {
+    if (summary.features.narration) cards.push({ key: 'narration', label: 'Read Aloud', Icon: SpeakerIcon, tone: 'peach' });
+    if (summary.features.discoveries) cards.push({ key: 'discoveries', label: 'Word Discovery', Icon: SearchIcon, tone: 'blue' });
+    if (summary.features.conversations) cards.push({ key: 'talk', label: 'Talk to the Story', Icon: ChatIcon, tone: 'lav' });
+    if (summary.features.activities) cards.push({ key: 'activities', label: 'Interactive Activities', Icon: StarIcon, tone: 'mint' });
+  }
+  const entities = summary ? [...summary.characters, ...summary.objects] : [];
   return (
-    <div className="stack fade-in">
+    <div className="stack fade-in rd-page">
+      <Confetti />
+      <h1 className="rd-h1"><Sparks /><span>Your Mixed Reality Experience is Ready!</span><Sparks flip /></h1>
       <section className="rd-hero">
-        {SPARKS.map((s, i) => (
-          <span key={i} className="rd-spark" aria-hidden="true" style={{ left: s.left, top: 0, animationDelay: s.delay, background: s.color, ['--y' as string]: s.y }} />
-        ))}
-        <h1>Your story is ready!</h1>
-        <div className="rd-title-row">
-          <CoverArt url={coverUrl} label={title ?? BOOK_TITLE_FALLBACK} size={120} />
-          <div className="rd-title-box">
-            {editing ? (
-              <form className="row" onSubmit={(e) => { e.preventDefault(); void saveTitle(); }}>
-                <input className="input" aria-label="Book title" value={draft} maxLength={BOOK_TITLE_MAX} autoFocus onChange={(e) => setDraft(e.target.value)} />
-                <Button small disabled={savingTitle}>{savingTitle ? 'Saving…' : 'Save'}</Button>
-                <Button small variant="ghost" type="button" disabled={savingTitle} onClick={() => setEditing(false)}>Cancel</Button>
-              </form>
-            ) : (
-              <>
-                <h2 className="rd-book-title">{title ?? BOOK_TITLE_FALLBACK}</h2>
-                <Button small variant="secondary" onClick={() => { setDraft(title ?? ''); setTitleError(null); setEditing(true); }}>{title ? 'Edit title' : 'Add a title'}</Button>
-              </>
-            )}
-            {titleError && <p className="hint warn" role="alert">{titleError}</p>}
+        <CoverArt url={coverUrl} label={title ?? BOOK_TITLE_FALLBACK} size={270} />
+        <div className="rd-info">
+          {editing ? (
+            <form className="row rd-edit" onSubmit={(e) => { e.preventDefault(); void saveTitle(); }}>
+              <input className="input" aria-label="Book title" value={draft} maxLength={BOOK_TITLE_MAX} autoFocus onChange={(e) => setDraft(e.target.value)} />
+              <Button small disabled={savingTitle}>{savingTitle ? 'Saving…' : 'Save'}</Button>
+              <Button small variant="ghost" type="button" disabled={savingTitle} onClick={() => setEditing(false)}>Cancel</Button>
+            </form>
+          ) : (
+            <div className="rd-title-row">
+              <h2 className="rd-book-title">{title ?? BOOK_TITLE_FALLBACK}</h2>
+              <button type="button" className="rd-link" onClick={() => { setDraft(title ?? ''); setTitleError(null); setEditing(true); }}>{title ? 'Edit title' : 'Add a title'}</button>
+            </div>
+          )}
+          {titleError && <p className="hint warn" role="alert">{titleError}</p>}
+          <ul className="rd-tech" aria-label="Built with">{TECH_TAGS.map((t, k) => <li key={t} className={`rd-tech-tag t${k % 5}`}>{t}</li>)}</ul>
+          <div className="rd-launch-simple">
+            <DeepLinkQr bookId={bookId} pageId={pageId} className="rd-hero-qr" />
+            <span className="rd-vsep" aria-hidden="true" />
+            <Headset />
+            <div className="rd-launch-text">
+              <p>Open Read2Reality in a WebXR-enabled browser on your VR headset to launch your experience.</p>
+              <span className="rd-url-label">Go to this on your Quest:</span>
+              <code className="rd-url-chip">https://localhost:5173</code>
+            </div>
           </div>
+          <details className="collapse wp-panel rd-more"><summary>More ways to launch</summary><LaunchCard bookId={bookId} pageId={pageId} /></details>
         </div>
-        <p className="rd-sub">Review it, then open it on your Meta Quest 3S.</p>
       </section>
-      {error && <Banner tone="error" title="We couldn't open this story">{error}</Banner>}
-      {!summary && !error && <div className="row"><Spinner label="Loading your story" /><span className="muted">Loading your story…</span></div>}
+      {error && <Banner tone="error" title="We couldn't open this story" />}
+      {!summary && !error && <div className="row rd-center"><Spinner label="Loading your story" /><span className="muted">Loading your story…</span></div>}
       {summary && (
         <>
-          <div className="rd-top">
-            <Card className="stack">
+          <section className="rd-section">
+            <Divider>What’s inside</Divider>
+            <ul className="rd-features">
+              {cards.map(({ key, label, Icon, tone }) => (
+                <li key={key} className={`rd-feat ${tone}`}><span className="rd-feat-ico"><Icon /></span><span>{label}</span></li>
+              ))}
+            </ul>
+            {summary.activities.length > 0 && (
+              <ul className="rd-pills">
+                {summary.activities.map((a) => { const I = CATEGORY_ICON[a.category] ?? StarIcon; return <li key={a.category} className="rd-pill"><I />{a.label}</li>; })}
+              </ul>
+            )}
+            {cards.length < 4 && <p className="cn-pill rd-center">Not generated: {(['narration', 'activities', 'discoveries', 'conversations'] as Feature[]).filter((k) => want(k) && !summary.features[k]).join(', ') || 'none'}</p>}
+            {summary.narration.available && summary.narration.sample && <div className="rd-center"><AudioPreview audio={summary.narration.sample} label="Hear first sentence" /></div>}
+          </section>
+          <section className="rd-story-card" aria-label="The story">
+            <span className="rd-story-tile"><BookIcon /></span>
+            <span className="rd-vsep" aria-hidden="true" />
+            <div className="rd-story-body">
               <h2>The story</h2>
-              <ol className="rd-story">{summary.sentences.map((s, i) => <li key={i}>{s}</li>)}</ol>
-              <div className="rd-stats">
-                <div className="rd-stat"><b>{summary.sentences.length}</b>sentences</div>
-                <div className="rd-stat"><b>{summary.characters.length}</b>characters</div>
-                <div className="rd-stat"><b>{summary.objects.length}</b>objects</div>
-                <div className="rd-stat"><b>{summary.vocabulary.length}</b>vocabulary words</div>
-              </div>
-              {summary.vocabulary.length > 0 && <div className="chip-group">{summary.vocabulary.map((w) => <Chip key={w}>{w}</Chip>)}</div>}
-            </Card>
-            <LaunchCard bookId={bookId} pageId={pageId} />
-          </div>
-          <section className="stack">
-            <h2>What your child can do</h2>
-            <div className="rd-features">
-              <FeatureTile icon={ICON.narration} tone="c-red" title="Read Aloud" on={summary.features.narration} wanted={want('narration')}>
-                {summary.narration.available ? (
-                  <>
-                    <p className="small muted">{summary.narration.sentences} sentences, about {summary.narration.seconds} seconds.</p>
-                    {summary.narration.sample && <AudioPreview audio={summary.narration.sample} label="Hear first sentence" />}
-                  </>
-                ) : <p className="small muted">Not included.</p>}
-              </FeatureTile>
-              <FeatureTile icon={ICON.activities} tone="c-gold" title="Vocabulary activities" on={summary.features.activities} wanted={want('activities')}>
-                {summary.activities.length === 0 ? <p className="small muted">No activities in this story.</p> : (
-                  <div className="chip-group">{summary.activities.map((a) => <Chip key={a.category} tone="teal">{a.label} · {a.count}</Chip>)}</div>
-                )}
-              </FeatureTile>
-              <FeatureTile icon={ICON.discoveries} tone="c-blue" title="Word Discovery" on={summary.features.discoveries} wanted={want('discoveries')}>
-                {summary.discoveries.count === 0 ? <p className="small muted">None in this story.</p> : (
-                  <p className="small muted">{summary.discoveries.count} words with {summary.discoveries.facts} facts: {summary.discoveries.words.join(', ')}.</p>
-                )}
-              </FeatureTile>
-              <FeatureTile icon={ICON.conversations} tone="c-plum" title="Talk to the Story" on={summary.features.conversations} wanted={want('conversations')}>
-                <p className="small muted">{summary.features.conversations ? 'Your child can chat with a story character. Stay nearby the first time.' : 'Off unless you turn it on before generating.'}</p>
-              </FeatureTile>
+              <ol className="rd-story">{summary.sentences.map((t, i) => <li key={i}><span className="rd-num">{i + 1}</span><span>{t}</span></li>)}</ol>
             </div>
           </section>
-          {summary.characters.length > 0 && (
-            <section className="stack"><h2>Characters</h2>
-              <div className="rd-cards">{summary.characters.map((e) => <EntityCardView key={e.slug} e={e} />)}</div>
+          {entities.length > 0 && (
+            <section className="rd-section">
+              <Divider>Characters &amp; objects</Divider>
+              <ul className="rd-mini-row">
+                {entities.map((e) => (
+                  <li key={e.slug} className="rd-mini"><span className="rd-mini-ico"><CubeIcon /></span>{e.persona?.name ?? e.label}{e.count > 1 ? ` ×${e.count}` : ''}</li>
+                ))}
+              </ul>
+              {(
+                <details className="collapse wp-panel rd-previews">
+                  <summary>Previews</summary>
+                  {summary.characters.length > 0 && <div className="rd-cards">{summary.characters.map((e) => <EntityCardView key={e.slug} e={e} />)}</div>}
+                  {summary.objects.length > 0 && <div className="rd-cards">{summary.objects.map((e) => <EntityCardView key={e.slug} e={e} />)}</div>}
+                </details>
+              )}
             </section>
           )}
-          {summary.objects.length > 0 && (
-            <section className="stack"><h2>Objects</h2>
-              <div className="rd-cards">{summary.objects.map((e) => <EntityCardView key={e.slug} e={e} />)}</div>
-            </section>
-          )}
-          <Banner tone="info" title="Before your child uses it">
-            AI-generated content should be reviewed by a parent first. Conversations only run when you turn them on.
-          </Banner>
         </>
       )}
-      <div className="row">
-        <Link to="/progress" className="btn btn-secondary">Open Learning Dashboard</Link>
-        <Button onClick={makeAnother}>Make another story</Button>
-        {hasImage && !imageGone && (
-          <Button variant="danger" onClick={deletePhoto} disabled={deleting}><TrashIcon />Delete my page photo</Button>
+      <div className="rd-actions">
+        <Link to="/progress" className="rd-cta">Open Learning Dashboard<ArrowRightIcon /></Link>
+        {(
+          <div className="rd-quiet">
+            <button type="button" className="rd-link" onClick={makeAnother}>Make another story</button>
+            {hasImage && !imageGone && <button type="button" className="rd-link" onClick={deletePhoto} disabled={deleting}><TrashIcon />Delete my page photo</button>}
+          </div>
         )}
       </div>
-      {imageGone && <Banner tone="success">The page photo was deleted from this computer.</Banner>}
-      <details className="collapse rd-details">
-        <summary>Technical details</summary>
-        <p className="small muted">Book <code>{bookId}</code> · page <code>{pageId}</code></p>
-      </details>
+      {imageGone && <Banner tone="success">Photo deleted.</Banner>}
     </div>
   );
 }

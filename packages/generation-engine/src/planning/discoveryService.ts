@@ -9,6 +9,7 @@ import {
 } from '@wonderpages/shared';
 import { runAgentForJson, type AgentRunOptions } from '../analysis/agentRun';
 import { makeError } from '../analysis/errors';
+import { creativeDirectionBlock } from '../analysis/prompt';
 import {
   compileDiscoveries,
   mergeDiscoveries,
@@ -25,7 +26,7 @@ const escapeJson = (json: string): string => json.replace(/</g, '\\u003c').repla
  * Discovery-mode prompt for `scene-architect`: the compiled story plan (entities and assets, as
  * data to reuse and never to change), the analysis discoveries and the planning limits.
  */
-export function buildDiscoveryPlanPrompt(plan: ScenePlan, analysis: StorybookAnalysis): string {
+export function buildDiscoveryPlanPrompt(plan: ScenePlan, analysis: StorybookAnalysis, creativeDirection?: string): string {
   const heights = new Map<string, number>();
   for (const s of plan.sentences) for (const e of s.entities) if (!heights.has(e.slug)) heights.set(e.slug, e.heightMeters);
   const story = {
@@ -51,7 +52,8 @@ export function buildDiscoveryPlanPrompt(plan: ScenePlan, analysis: StorybookAna
     maxProceduralParts: C.maxProceduralParts,
   };
   const block = (tag: string, data: unknown): string => `<${tag}>\n${escapeJson(JSON.stringify(data))}\n</${tag}>`;
-  return ['<mode>discoveries</mode>', block('story_plan', story), block('discoveries', discoveries), block('discovery_plan_config', config)].join('\n');
+  const direction = creativeDirectionBlock(creativeDirection);
+  return ['<mode>discoveries</mode>', block('story_plan', story), block('discoveries', discoveries), block('discovery_plan_config', config), ...(direction ? [direction] : [])].join('\n');
 }
 
 /**
@@ -98,7 +100,7 @@ export async function planDiscoveries(
   options: PlanDiscoveriesOptions = {},
 ): Promise<PlanDiscoveriesResult> {
   const t0 = performance.now();
-  const prompt = buildDiscoveryPlanPrompt(plan, analysis);
+  const prompt = buildDiscoveryPlanPrompt(plan, analysis, options.creativeDirection);
   const metrics: PlanMetrics = {
     durationMs: 0,
     inputChars: prompt.length,

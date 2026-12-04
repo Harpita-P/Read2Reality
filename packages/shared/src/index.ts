@@ -17,6 +17,10 @@ export interface SceneEntity {
   instanceCount?: number;
   /** Planned footprint in metres; for several instances, `widthMeters` spans the whole row. */
   footprint?: { widthMeters: number; depthMeters: number };
+  /** Per-instance model URLs (index order; "" or missing = `assetUrl`). Absent: every instance shares `assetUrl`. */
+  instanceAssetUrls?: string[];
+  /** Ambient procedural effects (no asset, no cost), e.g. `sleeping-z`. */
+  effects?: string[];
 }
 
 export interface SessionState {
@@ -45,3 +49,4 @@ export * from './page-reader';
 export * from './jobs';
 export * from './vocabulary-progress';
 export * from './book-meta';
+export * from './creative-direction';

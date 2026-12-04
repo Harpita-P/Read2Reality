@@ -47,7 +47,7 @@ for (const s of services) {
     const d = describe(pid);
     blocked = true;
     process.stderr.write(
-      `Port ${s.port} (${s.name}) is already in use by pid ${pid}${d.ours ? ' (a WonderPages process, probably an earlier run)' : ' (NOT a WonderPages process)'}:\n  ${d.command.slice(0, 160) || 'unknown command'}\n` +
+      `Port ${s.port} (${s.name}) is already in use by pid ${pid}${d.ours ? ' (a Read2Reality process, probably an earlier run)' : ' (NOT a Read2Reality process)'}:\n  ${d.command.slice(0, 160) || 'unknown command'}\n` +
         `  The stack will not stop it. ${d.ours ? `Stop it yourself (kill ${pid}) and run again.` : 'Free the port or stop that program, then run again.'}\n`,
     );
   }

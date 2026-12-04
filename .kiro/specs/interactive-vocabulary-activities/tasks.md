@@ -43,7 +43,7 @@ Five grouped tasks: planning contracts and farm migration, pure activity logic, 
 - [x] 5. Validation and release
   - [x] 5.1 Run typecheck and build for all touched packages, then stop and ask the user to validate all four activities on the Quest 3S (farm: hens on nests, NEST/BARN/BAT, rooster crow, black bats)
     - _Requirements: 3.1, 4.3, 5.3, 6.3, 7.6_
-  - [x] 5.2 Add the README Spec 7 section, update the `docs/hackathon/` usage log, run the full regression suite once, then commit and push
+  - [x] 5.2 Add the README Spec 7 section, update the the Kiro usage log, run the full regression suite once, then commit and push
 
 ## Notes
 

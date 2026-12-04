@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AudioPreview, ModelPreview } from '../ready/Previews';
-import { Banner, Button, Card } from '../ui/components';
+import { Button, Card } from '../ui/components';
 import { SKILL_LABELS } from './grouping';
 import type { Flashcard } from './flashcards';
 function Answer({ card }: { card: Flashcard }) {
@@ -14,7 +14,7 @@ function Answer({ card }: { card: Flashcard }) {
 }
 function Models({ card }: { card: Flashcard }) {
   if (card.media.models.length === 0 && card.cue) return null; // text-only front: the sentence cue is shown instead
-  if (card.media.models.length === 0) return <div className="rd-thumb"><b className="pg-big">{card.label}</b><span className="small muted">No picture for this word</span></div>;
+  if (card.media.models.length === 0) return <div className="rd-thumb"><b className="pg-big">{card.label}</b></div>;
   return (
     <div className="pg-models">
       {card.media.models.map((m, i) => (
@@ -29,13 +29,10 @@ export function Flashcards({ cards, onDone }: { cards: Flashcard[]; onDone: () =
   const [shown, setShown] = useState(false);
   useEffect(() => setShown(false), [i]);
   const card = cards[i];
-  if (!card) return <Card className="stack"><p>Nothing to practise right now.</p><Button onClick={onDone}>Done</Button></Card>;
+  if (!card) return <Card className="stack"><p>No flashcards.</p><Button onClick={onDone}>Done</Button></Card>;
   const front = card.media.modelsOnFront;
   return (
     <div className="stack fade-in">
-      <Banner tone="info">
-        A study aid to use together. Practising here does not change the recorded status; only activities on the Quest do.
-      </Banner>
       <Card key={i} className="stack pg-card">
         <p className="small muted">{SKILL_LABELS[card.skill]} · card {i + 1} of {cards.length}</p>
         <h2>{card.prompt}</h2>
@@ -44,7 +41,7 @@ export function Flashcards({ cards, onDone }: { cards: Flashcard[]; onDone: () =
         {card.skill === 'auditory-semantic' && (
           card.media.sound?.audio
             ? <div><AudioPreview audio={card.media.sound.audio} label="Play the sound" /></div>
-            : <p className="muted">No sound effect for this word</p>
+            : null
         )}
         {shown ? (
           <div className="pg-answer" aria-live="polite">

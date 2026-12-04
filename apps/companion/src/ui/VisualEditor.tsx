@@ -55,20 +55,11 @@ export function VisualEditor({ items, onChange, compact }: { items: VisualDraft[
           <Field label="Other features">
             {(id) => <input id={id} className="input" defaultValue={csv(v.attributes.features)} placeholder="fluffy tail, striped" onBlur={(e) => setAttr(v.id, { features: parseCsv(e.target.value) })} />}
           </Field>
-          {!compact && (
-            <Toggle
-              checked={v.confirmed}
-              onChange={(c) => set(v.id, { confirmed: c })}
-              title="Confirmed"
-              description="Confirmed colours can be used in Color & Paint. Leave this off if you're not sure the colours are right."
-            />
-          )}
-          {v.source === 'illustration' && <div className="hint">Suggested from the picture on your page.</div>}
+          {!compact && <Toggle checked={v.confirmed} onChange={(c) => set(v.id, { confirmed: c })} title="Confirmed" />}
         </div>
       ))}
       <div>
         <Button variant="secondary" small disabled={full} onClick={() => onChange([...items, emptyVisual()])}><PlusIcon /> Add a picture note</Button>
-        {full && <span className="hint" style={{ marginLeft: 12 }}>That's the most we can use ({VISUAL_CONTEXT_LIMITS.maxEntries}).</span>}
       </div>
     </div>
   );

@@ -61,9 +61,9 @@ describe('color-and-paint validation', () => {
     expect(codes(withColor({ distractorColors: ['brown', 'turquoise'] }))).toEqual(['distractorColors[1]:INVALID_ENUM']);
   });
 
-  it('allows at most three word-building activities per page', () => {
+  it('allows at most five word-building activities per page', () => {
     const i = structuredClone(INTENT);
-    i.sentences[0].activities.push({ category: 'word-building', word: 'nest', entitySlug: 'nest', grounding: 'sentence' });
+    for (let n = 0; n < 5; n++) i.sentences[0].activities.push({ category: 'word-building', word: 'nest', entitySlug: 'nest', grounding: 'sentence' });
     expect(validateScenePlanIntent(i, ANALYSIS).ok).toBe(false);
   });
 });

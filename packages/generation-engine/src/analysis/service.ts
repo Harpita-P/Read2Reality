@@ -18,7 +18,9 @@ import { validateAgentOutput } from './validator';
 
 export interface AnalyzeOptions extends InvokerOptions {
   /** Default false. When true, at most one extra attempt, only after a `TIMEOUT`. */
-  retryOnTimeout?: boolean;
+    retryOnTimeout?: boolean;
+  /** Sanitized creative direction passed to the analyst as a data block. */
+  creativeDirection?: string;
   /** Default `new NodeProcessRunner()`. */
   runner?: ProcessRunner;
   /** Per-line byte limit for the stream parser. Defaults to `maxStdoutBytes`. */
@@ -91,7 +93,8 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
   const known = { sentenceCount: sentences.length };
   const prompt = buildPrompt(sentences, {
     discoveries: options.includeDiscoveries === true,
-    ...(options.illustrationContext ? { illustrationContext: options.illustrationContext } : {}),
+        ...(options.illustrationContext ? { illustrationContext: options.illustrationContext } : {}),
+    ...(options.creativeDirection ? { creativeDirection: options.creativeDirection } : {}),
   });
 
   const inner = options.runner ?? new NodeProcessRunner();
@@ -104,7 +107,7 @@ export async function analyzeStory(source: string, options: AnalyzeOptions = {})
   };
   const maxStdout = options.maxStdoutBytes ?? INVOKER_DEFAULTS.maxStdoutBytes;
   const maxLineBytes = options.maxLineBytes ?? maxStdout;
-  const { retryOnTimeout: _r, runner: _n, maxLineBytes: _m, includeDiscoveries: _d, illustrationContext: _c, ...invokerOptions } = options;
+  const { retryOnTimeout: _r, runner: _n, maxLineBytes: _m, includeDiscoveries: _d, illustrationContext: _c, creativeDirection: _cd, ...invokerOptions } = options;
 
   let stream: RunFinishedInfo | undefined;
   let streamMetrics: Partial<AnalysisMetrics> = {};

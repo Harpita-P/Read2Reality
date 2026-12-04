@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { cleanBookTitle, type CostReport } from '@wonderpages/shared';
+import { cleanBookTitle, cleanCreativeDirection, type CostReport } from '@wonderpages/shared';
 import { readCoverInfo, writeBookTitle } from '../generation/bookMeta';
 import { requireSecret } from '../generation/env';
 import { assertId, bookPaths } from '../generation/paths';
@@ -91,6 +91,8 @@ export interface CreateJobInput {
   kiroBudget?: number;
   /** Start the Plan phase right away (default true). Task 3 passes false while the page is still being read. */
   autoStart?: boolean;
+  /** Free-text creative direction (<= 4000 chars) passed to the agents as data. */
+  creativeDirection?: string;
 }
 
 export class JobManager {
@@ -220,6 +222,7 @@ export class JobManager {
     if (input.kiroBudget !== undefined && !(Number.isFinite(input.kiroBudget) && input.kiroBudget >= 1 && input.kiroBudget <= 200)) {
       throw new ApiError(400, 'INVALID_REQUEST', 'kiroBudget must be between 1 and 200.');
     }
+    const creativeDirection = this.parseDirection(input.creativeDirection);
     const title = this.parseTitle(input.title);
     const bookId = input.bookId !== undefined ? assertId('book', String(input.bookId)) : slugBookId(typeof input.title === 'string' ? input.title : undefined);
     const pageId = assertId('page', input.pageId !== undefined ? String(input.pageId) : 'page-1');
@@ -237,6 +240,7 @@ export class JobManager {
       input: { kind },
       features,
       ...(title ? { title } : {}),
+      ...(creativeDirection ? { creativeDirection } : {}),
       ...(input.kiroBudget !== undefined ? { kiroBudget: input.kiroBudget } : {}),
       createdAt: t,
       updatedAt: t,
@@ -256,14 +260,26 @@ export class JobManager {
    * review -> planning: saves the feature toggles on the job and starts the Plan phase. The story must already be
    * stored through the stories endpoints (the pipeline's beforeRun hook checks).
    */
-  startPlan(id: string, features: Record<string, boolean> = {}, rawTitle?: unknown): JobState {
+  startPlan(id: string, features: Record<string, boolean> = {}, rawTitle?: unknown, rawDirection?: unknown): JobState {
     const job = this.load(id);
     if (job.status !== 'created' && job.status !== 'review') throw new ApiError(409, 'INVALID_TRANSITION', `A ${job.status} job cannot start planning.`);
     job.features = { ...job.features, ...features };
     if (rawTitle !== undefined) this.setTitle(job, rawTitle);
+    if (rawDirection !== undefined) {
+      const d = this.parseDirection(rawDirection);
+      if (d) job.creativeDirection = d;
+      else delete job.creativeDirection;
+    }
     return this.startRun(job, 'plan');
   }
 
+  private parseDirection(raw: unknown): string | undefined {
+    try {
+      return cleanCreativeDirection(raw);
+    } catch (e) {
+      throw new ApiError(400, 'INVALID_REQUEST', e instanceof Error ? e.message : 'Invalid creativeDirection.');
+    }
+  }
   private parseTitle(raw: unknown): string | undefined {
     try {
       return cleanBookTitle(raw);

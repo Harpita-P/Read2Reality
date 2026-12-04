@@ -17,6 +17,7 @@ import {
   type AgentRunOptions,
 } from '@wonderpages/generation-engine';
 import type { ScenePlan, StorybookAnalysis, VisualContext } from '@wonderpages/shared';
+import { readCreativeDirection } from './features';
 import { type Ledger, registerRequirement, totals } from './ledger';
 import { GenerationError, type Paths } from './paths';
 import { pageRequirements } from './narration';
@@ -101,7 +102,8 @@ export function readVisualContext(paths: Paths, pageId: string): VisualContext |
 /** The exact storybook-analyst input, built by the existing deterministic segmenter. */
 export function analysisSeed(paths: Paths, pageId: string): string {
   const illustrationContext = readVisualContext(paths, pageId);
-  return buildPrompt(segmentStory(readStory(paths, pageId)), illustrationContext ? { illustrationContext } : {});
+  const creativeDirection = readCreativeDirection(paths, pageId);
+  return buildPrompt(segmentStory(readStory(paths, pageId)), { ...(illustrationContext ? { illustrationContext } : {}), ...(creativeDirection ? { creativeDirection } : {}) });
 }
 
 /** Validates the analyst's raw reply against the deterministic segmentation and stores it. */
@@ -128,7 +130,7 @@ export function readAnalysis(paths: Paths, pageId: string): StorybookAnalysis {
 }
 
 export function planningSeed(paths: Paths, pageId: string): string {
-  return buildScenePlanPrompt(readAnalysis(paths, pageId));
+  return buildScenePlanPrompt(readAnalysis(paths, pageId), readCreativeDirection(paths, pageId));
 }
 
 /** Validates and compiles the architect's raw reply with the existing compiler, then records the plan. */
@@ -402,6 +404,17 @@ export interface PlanDiscoveriesPageOptions extends DiscoveryAgents {
   dryRun?: boolean;
 }
 
+/** Creative direction and the architect's discovery preference, as the analyst's discovery prompt options. */
+export function discoveryPromptOptions(paths: Paths, pageId: string): { creativeDirection?: string; preferredEntities?: string[] } {
+  const creativeDirection = readCreativeDirection(paths, pageId);
+  let preferred: string[] | undefined;
+  try {
+    preferred = readPlan(paths, pageId).featureAssignments?.discovery;
+  } catch {
+    preferred = undefined;
+  }
+  return { ...(creativeDirection ? { creativeDirection } : {}), ...(preferred && preferred.length > 0 ? { preferredEntities: preferred } : {}) };
+}
 /**
  * Enrichment of an existing page: analyst (discovery mode) then architect (discovery mode), merge,
  * assert the story part is byte-identical, then record the merged plan with the recompile mechanism
