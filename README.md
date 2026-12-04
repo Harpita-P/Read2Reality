@@ -91,15 +91,15 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 
 Seven technology domains, stitched into one pipeline that goes from a photo of a page to a hand-tracked 3D world.
 
-| Domain | How it contributes |
+| Technology Domain | Technical Implementation |
 |---|---|
-| **Multimodal AI & Vision**<br/>Gemini | Gemini reads each page photo in one schema-constrained call and returns two things: the printed sentences, and a typed description of the illustration (characters, objects and settings, with colors, size and features). The parent confirms or edits that description before it reaches the Storybook Analyst as quoted data, so generated models match the book's art. The story itself comes only from the text, never from the image. |
-| **Semantic Scene Construction**<br/>Scene Graphs, ECS | We treat the page as a physical space. Each sentence compiles to a metric stage with named anchors, a reach box and a height limit, so everything lands where a child can touch it. The Scene Architect only proposes entities and relations like on, under or behind. A compiler resolves the coordinates, checks footprints and enforces per-page caps, and it rejects a plan that doesn't fit instead of guessing. The validated graph loads in the headset as ECS entities and systems. |
-| **Generative 3D & Geometry**<br/>Meshy AI, glTF | Each new character or object gets a Meshy preview and refine pass, run through the official Meshy MCP server from a guarded step. Generation is the expensive part, so models are cached by book and entity and reused across sentences, pages and sessions. Oversized GLBs are optimized before they are rejected. Letters and paint palettes are simple enough to build as procedural Three.js geometry, so they never cost a Meshy credit. |
-| **Mixed Reality & Spatial Computing**<br/>IWSDK, WebXR | An IWSDK world runs in Quest Browser as a WebXR passthrough session with hand tracking, so a child works with the story using bare hands. One interaction system turns hands into poke and grab events and recovers from tracking loss. Each activity then judges those events against the scene graph: placement relations, sound-to-entity matches, letters in slots or a chosen color. |
-| **Speech & Generative Audio**<br/>ElevenLabs, Gemini | ElevenLabs covers sound effects, narration and character voices. Narration timestamps drive word-by-word highlighting, and each entity gets a short name clip for touch-to-hear. Live reading uses Scribe realtime with a single-use token, and a small pure tracker matches the transcript to the sentence. Characters answer through Gemini with a short, schema-bound reply that is validated first, with a pregenerated fallback line so a child never sees an error. |
-| **NLP & Semantic Understanding** | The Storybook Analyst turns each page into a schema-bound analysis: entities, actions, relationships and vocabulary with part of speech and exact surface form, such as "pecked". That one analysis drives everything downstream, including which assets to generate, which words to spell and which characters can talk. Validators check every field first, so nothing unvalidated reaches the child. |
-| **Multi-Agent Orchestration**<br/>Kiro Crew, MCP | A Crew conductor runs a plan phase with no spend, then generates after the parent approves. Seed tools hand it the exact text to dispatch and submit tools reject any deviation, which keeps the agents on script. Each worker gets only its own slice of our custom MCP server's tools. Paid steps reserve budget under a file lock and cache their results, and an uncertain outcome is never retried automatically, so a page is never paid for twice. Up to two workers run at once. |
+| **Mixed Reality & Spatial Computing** — IWSDK, WebXR | Browser-based mixed reality runtime with immersive passthrough, optical hand tracking, spatial interactions and real-time activity evaluation. |
+| **Multimodal AI & Vision** — Gemini | Schema-constrained multimodal analysis extracts textual content and visual attributes from storybook pages, preserving the visual context for downstream generation. |
+| **NLP & Semantic Understanding** | Structured semantic analysis identifies entities, actions, relationships and vocabulary, establishing the contextual foundation for spatial generation and interactive learning activities. |
+| **Semantic Scene Construction** — Scene Graphs, ECS | Semantic relationships are compiled into metric spatial layouts through deterministic validation, geometric constraints and spatial reasoning, with runtime entities managed through an Entity Component System. |
+| **Generative 3D & Geometry** — Meshy AI, glTF | MCP-integrated generative 3D pipeline incorporating model refinement, asset optimization, contextual caching and procedural geometry for interactive spatial content. |
+| **Speech & Generative Audio** — ElevenLabs, Gemini | Multisensory audio pipeline integrating synchronized narration, contextual sound effects, real-time speech recognition and story-grounded character conversations with agent guardrails. |
+| **Multi-Agent Orchestration** — Kiro Crew, MCP | Unconventional repurposing of Kiro Crew’s conductor-worker architecture for autonomous spatial experience generation, leveraging dynamic delegation, specialized agents, role-scoped MCP tools and deterministic execution guardrails. |
 
 ### Kiro Crew as the generation engine
 
@@ -111,7 +111,7 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 
 - **Six agents.** One conductor and five specialized workers: Storybook Analyst, Scene Architect, Asset Generator, Sound Designer and Persona Designer.
 - **Dynamic delegation.** The conductor reads a queue of requirements for the page and dispatches workers as needed, with a work ledger tracking completion.
-- **Plan, then generate.** Crew plans first with no provider spend. After the parent approves the estimate, it generates models, sounds and narration.
+- **Plan, then generate.** Crew plans first with no provider spend, then generates models, sounds and narration.
 - **Agents propose, code decides.** Agents return structured output that deterministic code validates. Code owns all coordinates and child-facing text.
 
 ## Built with Kiro
@@ -121,9 +121,9 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 | **11 feature specs** | Requirements-first specs in [`.kiro/specs/`](.kiro/specs/) cover the whole product, from the XR runtime and scene planner to Crew generation, live speech, Talk to the Story and parent flashcards. Together they hold about 100 requirements and 346 completed tasks, with design documents that define correctness properties. |
 | **Steering documents** | Three [steering documents](.kiro/steering/) (product, structure and tech) fixed the scope, package boundaries and hard constraints for every session, such as per-page limits and asset caching. |
 | **Property-based testing** | 91 fast-check properties across 34 test files verify scene-plan validators, placement rules, package validation, the reading tracker and spoken-answer matching. Run `npx vitest run`. |
-| **MCP integrations** | The official Meshy MCP server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)) generates 3D models through an MCP client. Our custom MCP server, `wonderpages-generation`, exposes 17 role-scoped tools to the conductor, asset and sound workers. Paid steps behind it run through a ledger with budgets, approvals and a cache. |
+| **MCP integrations** | The official Meshy MCP server ([`.kiro/settings/mcp.json`](.kiro/settings/mcp.json)) generates 3D models through an MCP client. Our custom MCP server, `wonderpages-generation`, exposes 17 role-scoped tools to the conductor, asset and sound workers. Paid steps behind it run through a ledger with budgets and a cache. |
 | **Kiro CLI, headless** | Custom agents in [`.kiro/agents/`](.kiro/agents/) run headlessly through `kiro-cli` for story analysis, scene planning and character personas. They return structured JSON that is validated and compiled into scene graphs, activities and asset requirements. |
-| **Kiro Crew orchestration** | We repurposed Crew as the generation engine itself. The conductor dispatches five specialist workers in rounds from a requirement queue, tracks them in a work ledger, plans first with no provider spend, then generates after approval. Finished work is cached, so re-runs make no provider calls. |
+| **Kiro Crew orchestration** | We repurposed Crew as the generation engine itself. The conductor dispatches five specialist workers in rounds from a requirement queue, tracks them in a work ledger, plans first with no provider spend, then generates. Finished work is cached, so re-runs make no provider calls. |
 
 ## Architecture
 
