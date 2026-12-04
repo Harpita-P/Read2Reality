@@ -8,7 +8,7 @@
 
 *Built for **Kiroween 2026** in the **Frankenstein** category.*
 
-[Quick Start](#quick-start---3-step-setup) · [What Can You Do?](#what-can-you-do) · [The Frankenstein Fusion](#the-frankenstein-fusion) · [Built with Kiro](#built-with-kiro) · [Architecture](#architecture) · [Documentation](#documentation) · [License](#license)
+[Quick Start](#quick-start---3-step-setup) · [What Can You Do?](#what-can-you-do) · [The Frankenstein Fusion](#the-frankenstein-fusion) · [Built with Kiro](#built-with-kiro) · [Technical Architecture & Experimentation](#technical-architecture--experimentation) · [Documentation](#documentation) · [License](#license)
 
 </div>
 
@@ -129,7 +129,7 @@ Kiro’s spec-driven development environment enabled us to accelerate the engine
 | **Kiro CLI — Headless Execution** | [Custom agent configurations](.kiro/agents/) enabling programmatic execution for semantic analysis, spatial planning and character persona generation through schema-validated structured outputs. |
 | **Kiro Crew — Multi-Agent Orchestration** | Unconventional repurposing of Crew's conductor-worker architecture for end-to-end spatial experience generation, leveraging dynamic delegation, specialized workers, work-ledger coordination and two-phase execution. |
 
-## Architecture
+## Technical Architecture & Experimentation
 
 <p align="center">
   <img src="docs/images/architecture.png" alt="Read2Reality architecture: Kiro Crew conductor and five workers generating a validated experience package for the Quest 3S runtime" width="900" />
