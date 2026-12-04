@@ -88,7 +88,7 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 
 ## **Supercharging Development with Kiro**
 
-Kiro’s spec-driven development environment enabled us to accelerate the engineering of Read2Reality through structured feature specifications, persistent architectural context, automated correctness testing and MCP integrations, maintaining technical consistency across a complex, multi-technology codebase.
+Through Kiro IDE, we accelerated the development of Read2Reality by leveraging spec-driven engineering, persistent architectural context, property-based testing and MCP integrations, maintaining technical consistency across a complex, multi-technology codebase.
 
 | **Kiro Feature** | **How We Leveraged It** |
 |---|---|
