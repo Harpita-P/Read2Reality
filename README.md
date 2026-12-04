@@ -93,13 +93,13 @@ Seven technology domains, stitched into one pipeline that goes from a photo of a
 
 | Domain | How it contributes |
 |---|---|
-| **Multimodal AI & Vision**<br/>Gemini | Reads the printed text and illustration details from a page photo. |
-| **Semantic Scene Construction**<br/>Scene Graphs, ECS | Turns each sentence into a validated scene graph. The runtime builds it as entities and systems. |
-| **Generative 3D & Geometry**<br/>Meshy AI, glTF | Generates a glTF model for each character and object. Letters for word building are procedural geometry. |
-| **Mixed Reality & Spatial Computing**<br/>IWSDK, WebXR | Runs the experience in the Quest 3S browser with hand tracking, grabbing and placement. |
-| **Speech & Generative Audio**<br/>ElevenLabs, Gemini | Creates sound effects, narration and character voices, tracks the child's reading aloud, and answers questions in character. |
-| **NLP & Semantic Understanding** | Extracts entities, actions, relationships and vocabulary from the story, so each word links to a thing the child can see and touch. |
-| **Multi-Agent Orchestration**<br/>Kiro Crew, MCP | A conductor coordinates specialist agents and guarded generation tools to build the whole experience. |
+| **Multimodal AI & Vision**<br/>Gemini | Gemini reads the whole page photo, not only its text. It returns the printed sentences plus a structured visual understanding of the illustration: every character, object and environment with its colors, size, distinguishing features, setting and a confidence score. The parent reviews and edits these notes, then they ground the Storybook Analyst and the 3D generation prompts, so models and Color & Paint answers match the book's artwork. The story itself still comes only from the printed text. |
+| **Semantic Scene Construction**<br/>Scene Graphs, ECS | The Scene Architect proposes entities, anchors, spatial relations and activities for each sentence. A deterministic compiler turns them into a validated scene graph that owns every coordinate, footprint and reach limit, and enforces per-page caps. The Quest runtime loads that graph as ECS entities and systems. |
+| **Generative 3D & Geometry**<br/>Meshy AI, glTF | Meshy generates a textured glTF model for each new character and object through preview and refine passes. Models are validated, optimized and cached by book and entity, then reused across sentences and pages. Word-building letters and paint palettes are procedural Three.js geometry. |
+| **Mixed Reality & Spatial Computing**<br/>IWSDK, WebXR | An IWSDK app runs in Quest Browser as a WebXR passthrough session with hand tracking. Children grab, poke, place, group and paint objects relative to each other in four activities: Place & Group, Listen & Identify, 3D Word Building and Color & Paint. |
+| **Speech & Generative Audio**<br/>ElevenLabs, Gemini | ElevenLabs creates sound effects, sentence narration with word-level highlighting, and character voices matched to each persona. It also transcribes the child's reading aloud in real time. Gemini answers a child's questions in character, and the replies are spoken in the character's voice. |
+| **NLP & Semantic Understanding** | The Storybook Analyst extracts entities, actions, relationships and vocabulary with parts of speech, flags which characters can talk, and drafts three facts per discovery word. Validators check every output, so each word links to a thing the child can see, hear and touch. |
+| **Multi-Agent Orchestration**<br/>Kiro Crew, MCP | A Kiro Crew conductor dispatches five specialist workers from a requirement queue, tracked in a work ledger. A custom MCP server gives each worker only its own guarded tools, and paid steps run under budgets, approvals and a cache. Meshy is reached through its official MCP server. |
 
 ### Kiro Crew as the generation engine
 
