@@ -117,7 +117,7 @@ Read2Reality brings together seven distinct technological domains within a unifi
 
 ### Kiro Crew as the generation engine
 
-As part of our Frankenstein experiment, we challenged the usual role of Kiro Crew. It is built to coordinate coding work, so we repurposed its conductor-worker architecture as the engine that generates the experience itself.
+As part of our Frankenstein experiment, we made an unconventional repurposing of Kiro Crew, using its conductor-worker architecture as the engine that generates the experience itself.
 
 <p align="center">
   <img src="docs/images/kiro-crew-generation.png" alt="Kiro Crew generation screen: the Kiro Conductor at 81% coordinating five agents, with Storybook Analyst, Scene Architect and Asset Generator done, Sound Designer active and Persona Designer queued" width="750" />
