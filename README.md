@@ -24,24 +24,23 @@ Unlike conventional AR storybooks that rely on predefined content, Read2Reality 
 
 ### **For Parents**
 
-- **Capture storybook content.** Photograph a page, upload an image or enter text, and review the content before generation.
-- **Customize learning experiences.** Select narration, vocabulary discoveries, interactive activities and character conversations.
-- **Track learning progress.** Monitor vocabulary mastery, review learning activity and identify words that require additional practice.
-- **Manage learning content.** Access and organize personalized learning experiences through the companion web app.
+- **Content Capture:** Scan storybook pages, upload images or enter text.
+- **Experience Customization:** Configure narration, vocabulary activities and character interactions.
+- **Learning Analytics:** Track vocabulary mastery, learning activity and words requiring further practice.
+- **Experience Management:** Organize and access generated experiences through the companion web app.
 
 ### **For Learners**
 
-- **Read & explore.** Experience sentences through interactive 3D scenes, synchronized narration and highlighted words.
-- **Engage through multiple senses.** Interact with 3D visualizations using hand tracking, hear word pronunciations and discover associated sounds.
-- **Practice vocabulary.** Complete interactive activities involving spelling, colors, spatial relationships and object recognition.
-- **Discover and converse.** Explore interesting facts and engage in real-time conversations with storybook characters, grounded in the story's context.
-- **Practice reading aloud.** Receive real-time feedback to support reading and pronunciation.
+- **Immersive Reading:** Explore dynamic 3D scenes with synchronized narration and word highlighting.
+- **Multisensory Interaction:** Engage with 3D objects, word pronunciations and associated sounds through hand tracking.
+- **Vocabulary Reinforcement:** Practice spelling, colors, spatial relationships and object recognition.
+- **Conversational Discovery:** Engage in real-time, context-grounded conversations with storybook characters.
+- **Reading Practice:** Read aloud with real-time speech recognition and feedback.
 
 ## Quick Start - 3 Step Setup
 
 ### Requirements
 
-- macOS, the only supported platform for now
 - [Node.js](https://nodejs.org/) 24 (tested version)
 - [Kiro CLI](https://kiro.dev) and Kiro Crew, set up once with `kirocrew setup`
 - Meta Quest 3S, USB data cable and [Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools)
