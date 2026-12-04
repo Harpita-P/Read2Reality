@@ -89,7 +89,9 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 
 ## The Frankenstein Fusion
 
-Seven technology domains, stitched into one pipeline that goes from a photo of a page to a hand-tracked 3D world.
+**How do you combine spatial computing, multimodal intelligence, generative 3D and agentic orchestration to transform ordinary storybooks into interactive mixed reality experiences?**
+
+Read2Reality brings together seven distinct technological domains within a unified, dynamically orchestrated generation pipeline, bridging digital content, semantic understanding and physical interaction.
 
 | Technology Domain | Technical Implementation |
 |---|---|
