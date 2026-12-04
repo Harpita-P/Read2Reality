@@ -111,10 +111,10 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
   <img src="docs/images/kiro-crew-generation.png" alt="Kiro Crew generation screen: the Kiro Conductor at 81% coordinating five agents, with Storybook Analyst, Scene Architect and Asset Generator done, Sound Designer active and Persona Designer queued" width="750" />
 </p>
 
-- **Six agents.** One conductor and five specialized workers: Storybook Analyst, Scene Architect, Asset Generator, Sound Designer and Persona Designer.
-- **Dynamic delegation.** The conductor reads a queue of requirements for the page and dispatches workers as needed, with a work ledger tracking completion.
-- **Plan, then generate.** Crew plans first with no provider spend, then generates models, sounds and narration.
-- **Agents propose, code decides.** Agents return structured output that deterministic code validates. Code owns all coordinates and child-facing text.
+- **Conductor–Worker Architecture:** One conductor orchestrates five specialized workers — Storybook Analyst, Scene Architect, Asset Generator, Sound Designer and Persona Designer.
+- **Dynamic Delegation:** Requirement-driven task allocation with a shared work ledger tracking execution and completion.
+- **Two-Phase Execution:** Structured planning followed by guarded asset and audio generation.
+- **Deterministic Compilation:** Agent-generated structured outputs are validated and compiled into spatial layouts, with deterministic control over coordinates and learner-facing content.
 
 ## Built with Kiro
 
