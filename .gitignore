@@ -58,6 +58,3 @@ presentation/
 
 # Local demo submission helper (story-specific, not part of the product)
 scripts/demo/
-
-# Local Kiro session data
-.kiro/sessions/
