@@ -8,7 +8,7 @@
 
 *Built for **Kiroween 2026** in the **Frankenstein** category.*
 
-[Quick Start](#quick-start---3-step-setup) · [What Can You Do?](#what-can-you-do) · [The Frankenstein Fusion](#the-frankenstein-fusion) · [Built with Kiro](#built-with-kiro) · [Technical Architecture & Experimentation](#technical-architecture--experimentation) · [Documentation](#documentation) · [License](#license)
+[Quick Start](#quick-start---3-step-setup) · [What Can You Do?](#what-can-you-do) · [Built with Kiro](#built-with-kiro) · [The Frankenstein Fusion](#the-frankenstein-fusion) · [Technical Architecture & Experimentation](#technical-architecture--experimentation) · [Documentation](#documentation) · [License](#license)
 
 </div>
 
@@ -86,6 +86,19 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 1. **Create it on your phone.** Scan the QR code, then scan or upload a storybook page and follow the steps to generate your experience.
 2. **Launch it on Quest.** Open Quest Browser, go to the address shown on the app's Ready screen, tap **Open your story**, then **Enter XR**. First-time Quest setup is covered in the [technical reference](docs/technical-reference.md#getting-started).
 
+## **Built with Kiro**
+
+Kiro’s spec-driven development environment enabled us to accelerate the engineering of Read2Reality through structured feature specifications, persistent architectural context, automated correctness testing and MCP integrations, maintaining technical consistency across a complex, multi-technology codebase.
+
+| **Kiro Feature** | **How We Leveraged It** |
+|---|---|
+| **Spec-Driven Development** | [11 comprehensive feature specs](.kiro/specs/), approximately 100 requirements and 346 completed implementation tasks, with structured technical designs and correctness properties driving modular development. |
+| **Steering Documents** | Three persistent [steering documents](.kiro/steering/) defining product requirements, architectural boundaries, technology standards and engineering constraints across development sessions. |
+| **Property-Based Testing** | 91 fast-check properties across 34 test files validating spatial placement, semantic scene construction, experience packaging, reading feedback and interaction logic. |
+| **MCP Integrations** | Official [Meshy MCP integration](.kiro/settings/mcp.json) for generative 3D prototyping, alongside a custom MCP server exposing 17 role-scoped tools with guarded execution, budget controls and asset caching. |
+| **Kiro CLI — Headless Execution** | [Custom agent configurations](.kiro/agents/) enabling programmatic execution for semantic analysis, spatial planning and character persona generation through schema-validated structured outputs. |
+| **Kiro Crew — Multi-Agent Orchestration** | Unconventional repurposing of Crew's conductor-worker architecture for end-to-end spatial experience generation, leveraging dynamic delegation, specialized workers, work-ledger coordination and two-phase execution. |
+
 ## The Frankenstein Fusion
 
 **How do you combine spatial computing, multimodal intelligence, generative 3D and agentic orchestration to transform ordinary storybooks into interactive mixed reality experiences?**
@@ -104,7 +117,7 @@ Read2Reality brings together seven distinct technological domains within a unifi
 
 ### Kiro Crew as the generation engine
 
-Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker architecture as the engine that generates the experience itself.
+As part of our Frankenstein experiment, we challenged the usual role of Kiro Crew. It is built to coordinate coding work, so we repurposed its conductor-worker architecture as the engine that generates the experience itself.
 
 <p align="center">
   <img src="docs/images/kiro-crew-generation.png" alt="Kiro Crew generation screen: the Kiro Conductor at 81% coordinating five agents, with Storybook Analyst, Scene Architect and Asset Generator done, Sound Designer active and Persona Designer queued" width="750" />
@@ -114,19 +127,6 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 - **Dynamic Delegation:** Requirement-driven task allocation with a shared work ledger tracking execution and completion.
 - **Two-Phase Execution:** Structured planning followed by guarded asset and audio generation.
 - **Deterministic Compilation:** Agent-generated structured outputs are validated and compiled into spatial layouts, with deterministic control over coordinates and learner-facing content.
-
-## **Built with Kiro**
-
-Kiro’s spec-driven development environment enabled us to accelerate the engineering of Read2Reality through structured feature specifications, persistent architectural context, automated correctness testing and MCP integrations, maintaining technical consistency across a complex, multi-technology codebase.
-
-| **Kiro Feature** | **How We Leveraged It** |
-|---|---|
-| **Spec-Driven Development** | [11 comprehensive feature specs](.kiro/specs/), approximately 100 requirements and 346 completed implementation tasks, with structured technical designs and correctness properties driving modular development. |
-| **Steering Documents** | Three persistent [steering documents](.kiro/steering/) defining product requirements, architectural boundaries, technology standards and engineering constraints across development sessions. |
-| **Property-Based Testing** | 91 fast-check properties across 34 test files validating spatial placement, semantic scene construction, experience packaging, reading feedback and interaction logic. |
-| **MCP Integrations** | Official [Meshy MCP integration](.kiro/settings/mcp.json) for generative 3D prototyping, alongside a custom MCP server exposing 17 role-scoped tools with guarded execution, budget controls and asset caching. |
-| **Kiro CLI — Headless Execution** | [Custom agent configurations](.kiro/agents/) enabling programmatic execution for semantic analysis, spatial planning and character persona generation through schema-validated structured outputs. |
-| **Kiro Crew — Multi-Agent Orchestration** | Unconventional repurposing of Crew's conductor-worker architecture for end-to-end spatial experience generation, leveraging dynamic delegation, specialized workers, work-ledger coordination and two-phase execution. |
 
 ## Technical Architecture & Experimentation
 
