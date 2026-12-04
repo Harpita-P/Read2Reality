@@ -8,7 +8,7 @@
 
 *Built for **Kiroween 2026** in the **Frankenstein** category.*
 
-[Quick Start](#quick-start---3-step-setup) · [What Can You Do?](#what-can-you-do) · [Built with Kiro](#built-with-kiro) · [The Frankenstein Fusion](#the-frankenstein-fusion) · [Technical Architecture & Experimentation](#technical-architecture--experimentation) · [Documentation](#documentation) · [License](#license)
+[Quick Start](#quick-start---3-step-setup) · [What Can You Do?](#what-can-you-do) · [Supercharging Development with Kiro](#supercharging-development-with-kiro) · [The Frankenstein Fusion](#the-frankenstein-fusion) · [Technical Architecture & Experimentation](#technical-architecture--experimentation) · [Documentation](#documentation) · [License](#license)
 
 </div>
 
@@ -86,7 +86,7 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 1. **Create it on your phone.** Scan the QR code, then scan or upload a storybook page and follow the steps to generate your experience.
 2. **Launch it on Quest.** Open Quest Browser, go to the address shown on the app's Ready screen, tap **Open your story**, then **Enter XR**. First-time Quest setup is covered in the [technical reference](docs/technical-reference.md#getting-started).
 
-## **Built with Kiro**
+## **Supercharging Development with Kiro**
 
 Kiro’s spec-driven development environment enabled us to accelerate the engineering of Read2Reality through structured feature specifications, persistent architectural context, automated correctness testing and MCP integrations, maintaining technical consistency across a complex, multi-technology codebase.
 
