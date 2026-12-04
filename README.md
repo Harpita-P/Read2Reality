@@ -25,36 +25,27 @@ Unlike conventional AR storybooks that rely on predefined content, Read2Reality 
 ### **For Parents**
 
 - **Capture storybook content.** Photograph a page, upload an image or enter text, and review the content before generation.
-
 - **Customize learning experiences.** Select narration, vocabulary discoveries, interactive activities and character conversations.
-
 - **Track learning progress.** Monitor vocabulary mastery, review learning activity and identify words that require additional practice.
-
 - **Manage learning content.** Access and organize personalized learning experiences through the companion web app.
 
 ### **For Learners**
 
 - **Read & explore.** Experience sentences through interactive 3D scenes, synchronized narration and highlighted words.
-
 - **Engage through multiple senses.** Interact with 3D visualizations using hand tracking, hear word pronunciations and discover associated sounds.
-
 - **Practice vocabulary.** Complete interactive activities involving spelling, colors, spatial relationships and object recognition.
-
 - **Discover and converse.** Explore interesting facts and engage in real-time conversations with storybook characters, grounded in the story's context.
-
 - **Practice reading aloud.** Receive real-time feedback to support reading and pronunciation.
 
 ## Quick Start - 3 Step Setup
 
 ### Requirements
 
-- [Node.js](https://nodejs.org/?utm_source=chatgpt.com) 24 (tested version)
-
-- [Kiro CLI](https://kiro.dev?utm_source=chatgpt.com) and Kiro Crew `kirocrew setup`)
-
-- Meta Quest 3S, USB data cable and [Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools?utm_source=chatgpt.com)
-
-- API keys for [Meshy](https://www.meshy.ai?utm_source=chatgpt.com), [ElevenLabs](https://elevenlabs.io?utm_source=chatgpt.com) and [Google Gemini](https://ai.google.dev?utm_source=chatgpt.com) 
+- macOS, the only supported platform for now
+- [Node.js](https://nodejs.org/) 24 (tested version)
+- [Kiro CLI](https://kiro.dev) and Kiro Crew, set up once with `kirocrew setup`
+- Meta Quest 3S, USB data cable and [Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools)
+- API keys for [Meshy](https://www.meshy.ai), [ElevenLabs](https://elevenlabs.io) and [Google Gemini](https://ai.google.dev)
 
 ### 1. Install Read2Reality
 
@@ -93,13 +84,10 @@ The terminal prints the companion app URL and a pairing QR code. The companion a
 
 ### 3. Create and Explore a Story
 
-1. **Create it on your phone.** Scan the QR code, accept the certificate warning, then scan or upload a page and follow the steps to generate it.
+1. **Create it on your phone.** Scan the QR code, then scan or upload a storybook page and follow the steps to generate your experience.
+2. **Launch it on Quest.** Open Quest Browser, go to the address shown on the app's Ready screen, tap **Open your story**, then **Enter XR**. First-time Quest setup is covered in the [technical reference](docs/technical-reference.md#getting-started).
 
-2. **Connect the Quest.** Plug it in by USB and run `adb reverse tcp:5173 tcp:5173`.
-
-3. **Enter the story.** In Quest Browser, open `https://localhost:5173/`, tap **Open your story**, then **Enter XR**.
-
-There is no wireless launch yet. Generation uses real credits on Meshy, ElevenLabs and Kiro, and the companion shows an estimate first.
+Generation uses real credits on Meshy, ElevenLabs and Kiro, and the companion shows an estimate first.
 
 ## The Frankenstein Fusion
 
@@ -124,11 +112,8 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 </p>
 
 - **Six agents.** One conductor and five specialized workers: Storybook Analyst, Scene Architect, Asset Generator, Sound Designer and Persona Designer.
-
 - **Dynamic delegation.** The conductor reads a queue of requirements for the page and dispatches workers as needed, with a work ledger tracking completion.
-
 - **Plan, then generate.** Crew plans first with no provider spend. After the parent approves the estimate, it generates models, sounds and narration.
-
 - **Agents propose, code decides.** Agents return structured output that deterministic code validates. Code owns all coordinates and child-facing text.
 
 ### How each service is integrated
@@ -144,11 +129,11 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 
 | Kiro feature | How we used it |
 |---|---|
-| **11 feature specs** | Each spec in `.kiro/specs/`](.kiro/specs/) has requirements, design and tasks, from the XR runtime to parent flashcards. |
+| **11 feature specs** | Each spec in [`.kiro/specs/`](.kiro/specs/) has requirements, design and tasks, from the XR runtime to parent flashcards. |
 | **Steering documents** | [Product, structure and tech steering](.kiro/steering/) kept every session within the product's scope and constraints. |
 | **Property-based testing** | fast-check properties cover validators, placement, reading and answer matching. Run `npx vitest run`. |
-| **MCP integrations** | The official Meshy MCP server in `.kiro/settings/mcp.json`](.kiro/settings/mcp.json), plus our custom MCP server for Crew workers. |
-| **Kiro CLI, headless** | Custom agents in `.kiro/agents/`](.kiro/agents/) run through `kiro-cli` for story analysis and scene planning. |
+| **MCP integrations** | The official Meshy MCP server in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json), plus our custom MCP server for Crew workers. |
+| **Kiro CLI, headless** | Custom agents in [`.kiro/agents/`](.kiro/agents/) run through `kiro-cli` for story analysis and scene planning. |
 | **Kiro Crew orchestration** | A conductor and five workers generate each experience end to end. |
 
 ## Architecture
@@ -171,7 +156,6 @@ The API binds to loopback and requires a pairing token. Generated files and voca
 ## Documentation
 
 - [Technical reference](docs/technical-reference.md): CLI commands, budgets, runtime details and known limitations
-
 - [Feature specs](.kiro/specs/) and [steering documents](.kiro/steering/)
 
 ### Troubleshooting
