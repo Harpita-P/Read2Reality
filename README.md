@@ -145,7 +145,7 @@ As part of our Frankenstein experiment, we made an unconventional repurposing of
 
 ## Documentation
 
-- [Technical reference](docs/technical-reference.md): CLI commands, budgets, runtime details and known limitations
+- [Technical reference](docs/technical-reference.md)
 - [Feature specs](.kiro/specs/) and [steering documents](.kiro/steering/)
 
 ## License
