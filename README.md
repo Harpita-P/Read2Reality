@@ -14,39 +14,47 @@
 
 ---
 
-**Read2Reality** turns a page of a physical storybook into a mixed reality world a child can explore on a Meta Quest 3S. A parent photographs the page, and every sentence becomes 3D characters, objects and sounds.
+**Read2Reality** transforms physical storybooks into interactive, multisensory learning experiences on the Meta Quest 3S. Parents simply capture storybook pages, and a multi-agent generation pipeline brings their content to life through 3D visualizations, characters, audio and vocabulary activities.
 
-Words are tied to what they mean. A child sees, hears and handles the thing a word names, so vocabulary builds through semantic associations and several senses at once. Every experience is generated from the page you scan. There is no fixed book catalog.
+Designed to support neurodivergent learners, Read2Reality bridges the gap between reading words and understanding their meaning. By seeing, hearing and interacting with the concepts they encounter, learners can explore semantic associations in an engaging spatial environment.
 
-Read2Reality is a reading aid for families, not a clinical tool.
+Unlike conventional AR storybooks that rely on predefined content, Read2Reality dynamically generates unique, custom spatial learning experiences from any storybook, enabling parents to personalize and enrich everyday reading.
 
-## What Can You Do?
+## **What Can You Do?**
 
-### For Parents
+### **For Parents**
 
-- **Scan a page.** Take a photo, upload a picture or type the text, then review and edit the sentences before anything is generated.
-- **Choose what to generate.** Pick features such as narration, word discoveries and character conversations, and see the estimated cost first.
-- **Follow progress.** See which words your child has mastered and which need practice, and review ready-made flashcards.
-- **Keep it private.** Uploads stay on your machine and can be deleted from the app.
+- **Capture storybook content.** Photograph a page, upload an image or enter text, and review the content before generation.
 
-### For Learners
+- **Customize learning experiences.** Select narration, vocabulary discoveries, interactive activities and character conversations.
 
-- **Read and explore.** Each sentence appears with its own 3D scene. Words highlight as they are read aloud, and the child can read along with the microphone.
-- **Touch to hear.** Poke the speaker button beside a word to hear its name, or hear a sound and find what made it.
-- **Play with words.** Place objects relative to each other, spell words with 3D letters and paint a model.
-- **Discover and talk.** Open a word to see three facts, or talk to a story character and ask it questions.
+- **Track learning progress.** Monitor vocabulary mastery, review learning activity and identify words that require additional practice.
 
-Feedback is always positive, and sound, motion and visual density are adjustable.
+- **Manage learning content.** Access and organize personalized learning experiences through the companion web app.
+
+### **For Learners**
+
+- **Read & explore.** Experience sentences through interactive 3D scenes, synchronized narration and highlighted words.
+
+- **Engage through multiple senses.** Interact with 3D visualizations using hand tracking, hear word pronunciations and discover associated sounds.
+
+- **Practice vocabulary.** Complete interactive activities involving spelling, colors, spatial relationships and object recognition.
+
+- **Discover and converse.** Explore interesting facts and engage in real-time conversations with storybook characters, grounded in the story's context.
+
+- **Practice reading aloud.** Receive real-time feedback to support reading and pronunciation.
 
 ## Quick Start - 3 Step Setup
 
 ### Requirements
 
-- macOS. It is the only supported platform for now, because the launch script uses `lsof`.
-- [Node.js](https://nodejs.org/) 24, the tested version. Other versions that IWSDK supports (20.19+, 22.12+) are untested.
-- [Kiro CLI](https://kiro.dev) and Kiro Crew, set up once with `kirocrew setup`
-- Meta Quest 3S, a USB data cable and [ADB](https://developer.android.com/tools/releases/platform-tools)
-- API keys for [Meshy](https://www.meshy.ai), [ElevenLabs](https://elevenlabs.io) and [Google Gemini](https://ai.google.dev). Gemini is needed for page photos and character conversations. Typed text works without it.
+- [Node.js](https://nodejs.org/?utm_source=chatgpt.com) 24 (tested version)
+
+- [Kiro CLI](https://kiro.dev?utm_source=chatgpt.com) and Kiro Crew `kirocrew setup`)
+
+- Meta Quest 3S, USB data cable and [Android Platform Tools (ADB)](https://developer.android.com/tools/releases/platform-tools?utm_source=chatgpt.com)
+
+- API keys for [Meshy](https://www.meshy.ai?utm_source=chatgpt.com), [ElevenLabs](https://elevenlabs.io?utm_source=chatgpt.com) and [Google Gemini](https://ai.google.dev?utm_source=chatgpt.com) 
 
 ### 1. Install Read2Reality
 
@@ -79,10 +87,16 @@ npm run stack
 
 The terminal prints the companion app URL and a pairing QR code. The companion app runs on `https://<your-LAN-IP>:5174` and the Quest runtime on `https://localhost:5173`.
 
+<p align="center">
+  <img src="docs/images/quest-pairing.png" alt="Read2Reality companion app Ready screen for the Big Red Barn story, showing the pairing QR code, the Quest address https://localhost:5173 and the experience features: Read Aloud, Word Discovery, Talk to the Story and Interactive Activities" width="650" />
+</p>
+
 ### 3. Create and Explore a Story
 
 1. **Create it on your phone.** Scan the QR code, accept the certificate warning, then scan or upload a page and follow the steps to generate it.
+
 2. **Connect the Quest.** Plug it in by USB and run `adb reverse tcp:5173 tcp:5173`.
+
 3. **Enter the story.** In Quest Browser, open `https://localhost:5173/`, tap **Open your story**, then **Enter XR**.
 
 There is no wireless launch yet. Generation uses real credits on Meshy, ElevenLabs and Kiro, and the companion shows an estimate first.
@@ -105,9 +119,16 @@ Seven technology domains, stitched into one pipeline that goes from a photo of a
 
 Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker architecture as the engine that generates the experience itself.
 
+<p align="center">
+  <img src="docs/images/kiro-crew-generation.png" alt="Kiro Crew generation screen: the Kiro Conductor at 81% coordinating five agents, with Storybook Analyst, Scene Architect and Asset Generator done, Sound Designer active and Persona Designer queued" width="750" />
+</p>
+
 - **Six agents.** One conductor and five specialized workers: Storybook Analyst, Scene Architect, Asset Generator, Sound Designer and Persona Designer.
+
 - **Dynamic delegation.** The conductor reads a queue of requirements for the page and dispatches workers as needed, with a work ledger tracking completion.
+
 - **Plan, then generate.** Crew plans first with no provider spend. After the parent approves the estimate, it generates models, sounds and narration.
+
 - **Agents propose, code decides.** Agents return structured output that deterministic code validates. Code owns all coordinates and child-facing text.
 
 ### How each service is integrated
@@ -123,11 +144,11 @@ Kiro Crew is built to coordinate coding work. We repurposed its conductor-worker
 
 | Kiro feature | How we used it |
 |---|---|
-| **11 feature specs** | Each spec in [`.kiro/specs/`](.kiro/specs/) has requirements, design and tasks, from the XR runtime to parent flashcards. |
+| **11 feature specs** | Each spec in `.kiro/specs/`](.kiro/specs/) has requirements, design and tasks, from the XR runtime to parent flashcards. |
 | **Steering documents** | [Product, structure and tech steering](.kiro/steering/) kept every session within the product's scope and constraints. |
 | **Property-based testing** | fast-check properties cover validators, placement, reading and answer matching. Run `npx vitest run`. |
-| **MCP integrations** | The official Meshy MCP server in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json), plus our custom MCP server for Crew workers. |
-| **Kiro CLI, headless** | Custom agents in [`.kiro/agents/`](.kiro/agents/) run through `kiro-cli` for story analysis and scene planning. |
+| **MCP integrations** | The official Meshy MCP server in `.kiro/settings/mcp.json`](.kiro/settings/mcp.json), plus our custom MCP server for Crew workers. |
+| **Kiro CLI, headless** | Custom agents in `.kiro/agents/`](.kiro/agents/) run through `kiro-cli` for story analysis and scene planning. |
 | **Kiro Crew orchestration** | A conductor and five workers generate each experience end to end. |
 
 ## Architecture
@@ -150,6 +171,7 @@ The API binds to loopback and requires a pairing token. Generated files and voca
 ## Documentation
 
 - [Technical reference](docs/technical-reference.md): CLI commands, budgets, runtime details and known limitations
+
 - [Feature specs](.kiro/specs/) and [steering documents](.kiro/steering/)
 
 ### Troubleshooting
